@@ -7,6 +7,7 @@ const db = admin.database();
 const MULTS = [45, 25, 15, 10, 5, 5, 5, 5];
 const EMOJIS = ["🍗", "🐙", "🦈", "🥩", "🍇", "🥬", "🌽", "🍓"];
 const RTP_FIXED = 0.92;
+const ROUND_DURATION_MS = 30000;
 
 function getTodayKey() {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Riyadh" }));
@@ -78,7 +79,6 @@ exports.placeBet = onValueCreated("/game_bets/{roundId}/{betId}", async (event) 
   });
   await db.ref("companyWallet/totalBet").transaction((c) => (c || 0) + betAmount);
   await db.ref("companyWallet/balance").transaction((c) => (c || 0) + betAmount);
-  // FIX 1 - Prothom Bet e createdAt bosbe, pore ar bodlabe na
   const roundUpdate = {
     totalBet: admin.database.ServerValue.increment(betAmount),
     status: "open",
@@ -91,11 +91,12 @@ exports.placeBet = onValueCreated("/game_bets/{roundId}/{betId}", async (event) 
   return null;
 });
 
-// ============ AUTO DRAW - 30 SEC POR NIJE NIJE ============
+// ============ AUTO DRAW - GLOBAL 92% + INSTANT ============
 exports.globalDraw = onSchedule("every 1 minutes", async () => {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // 1 minute er vitore 6 bar check - 10 sec por por - jate 30 sec sesh howa matro Draw hoy
+  for (let attempt = 0; attempt < 6; attempt++) {
     await runAutoDrawIfNeeded();
-    if (attempt === 0) await new Promise(r => setTimeout(r, 30000));
+    if (attempt < 5) await new Promise(r => setTimeout(r, 10000));
   }
 });
 
@@ -108,7 +109,7 @@ async function runAutoDrawIfNeeded() {
     const r = rounds[roundId] || {};
     if (r.status !== "open") continue;
     const created = Number(r.createdAt || r.updatedAt || 0);
-    if (created > 0 && now - created < 30000) continue;
+    if (created > 0 && now - created < ROUND_DURATION_MS) continue;
     const trigSnap = await db.ref("game_admin/triggerSettle/" + roundId).once("value");
     if (trigSnap.exists()) continue;
     await db.ref("game_admin/triggerSettle/" + roundId).set({
@@ -119,17 +120,15 @@ async function runAutoDrawIfNeeded() {
   }
 }
 
-// ============ settleRoundAuto - SAME + EMPTY + DOUBLE FIX ============
+// ============ settleRoundAuto - GLOBAL RTP 92% ============
 exports.settleRoundAuto = onValueCreated("/game_admin/triggerSettle/{roundId}", async (event) => {
   const roundId = event.params.roundId;
   const today = getTodayKey();
-  // FIX 2 - Ager theke settled hoile 2 bar Draw hobe na
   const alreadySnap = await db.ref("game_rounds/" + roundId + "/status").once("value");
   if (alreadySnap.val() === "settled") return null;
   const betsSnap = await db.ref("game_bets/" + roundId).once("value");
   const bets = betsSnap.val() || {};
   const betIds = Object.keys(bets);
-  // FIX 2 - Khali round - Result chara settled kore dao, atke thakbe na
   if (betIds.length === 0) {
     await db.ref("game_rounds/" + roundId).update({ status: "settled", settledAt: Date.now(), totalBet: 0, totalPayout: 0, houseProfit: 0 });
     await db.ref("game_state/current").update({ bettingOpen: true, lastRound: roundId });
@@ -146,7 +145,27 @@ exports.settleRoundAuto = onValueCreated("/game_admin/triggerSettle/{roundId}", 
       totalBetThisRound += amt;
     }
   }
-  const allowedPayout = Math.floor(totalBetThisRound * RTP_FIXED);
+
+  // ===== GLOBAL 92% HISAB - SUDHU EI ROUND NA, AJKER SOB ROUND =====
+  const rtpSnap = await db.ref("game_rtp/" + today).once("value");
+  const rtpData = rtpSnap.val() || {};
+  const globalTotalBet = Number(rtpData.totalBet || 0);
+  const globalTotalPaid = Number(rtpData.totalPaid || 0);
+  // Ajke etokhon porjonto kototuku deya uchit chilo 92% hisabe
+  // Ei round er Bet soho total target
+  const globalTargetPaid = Math.floor(globalTotalBet * RTP_FIXED);
+  // Ekhono kototuku deya jabe ei round e, jate 92% cross na kore
+  let allowedPayout = globalTargetPaid - globalTotalPaid;
+  // Jodi ager round e beshi deya hoye jay, tahole ei round e kom dibe - company loss hobe na
+  // Kintu ekdom 0 kore dile game moira jabe, tai minimum 30% rakhlam
+  const minPayout = Math.floor(totalBetThisRound * 0.30);
+  if (allowedPayout < minPayout) allowedPayout = minPayout;
+  // Jodi ager round e kom deya hoy, tahole ei round e ektu beshi dite parbe
+  // Kintu kokhonoi ei round er Bet er 92% + ager baki ta er beshi na
+  const maxPayout = Math.floor(totalBetThisRound * RTP_FIXED) + Math.max(0, globalTargetPaid - globalTotalPaid - Math.floor(totalBetThisRound * RTP_FIXED));
+  if (allowedPayout > maxPayout && globalTotalPaid > 0) allowedPayout = maxPayout;
+  if (allowedPayout < 0) allowedPayout = minPayout;
+
   let candidates = [];
   for (let slot = 0; slot < 8; slot++) {
     candidates.push({ winner: slot, special: "", displayEmoji: EMOJIS[slot], payout: betPerSlot[slot] * MULTS[slot] });
@@ -215,6 +234,7 @@ exports.settleRoundAuto = onValueCreated("/game_admin/triggerSettle/{roundId}", 
     lastTotalBet: totalBetThisRound,
     lastProfit: totalBetThisRound - totalPaidThisRound,
     lastBetPerSlot: betPerSlot,
+    lastAllowedPayout: allowedPayout,
     updatedAt: Date.now()
   });
   await db.ref("game_rounds/" + roundId).update({
@@ -319,7 +339,6 @@ exports.onGiftCreated = onValueCreated("/coin_transactions/{giftId}", async (eve
   const fromUid = g.fromUid, toUid = g.toUid;
   const amount = Number(g.amount || 0);
   if (!fromUid || !toUid || amount <= 0) return null;
-  // FIX 3 - Taka na thakle Gift batil, Minus hobe na
   let hasBalance = false;
   await db.ref("users/" + fromUid + "/coins").transaction((cur) => {
     const bal = cur || 0;
