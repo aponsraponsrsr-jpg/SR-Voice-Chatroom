@@ -71,6 +71,26 @@
       ".read": "auth != null",
       ".write": false
     },
+    "game_settlements": {
+      ".read": "auth != null",
+      ".write": false,
+      "$roundId": {
+        ".read": "auth != null",
+        ".write": false,
+        "$profileId": {
+          ".read": "auth != null",
+          ".write": false
+        }
+      }
+    },
+    "game_draw_requests": {
+      ".read": true,
+      "$roundId": {
+        ".read": true,
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['round', 'requestedAt']) && newData.child('round').isNumber()"
+      }
+    },
     "game_rtp": {
       ".read": "auth != null",
       ".write": false
