@@ -33,8 +33,8 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
     private ValueEventListener coinEventListenerProfileId;
     private SharedPreferences prefs;
 
-    // UNIFIED WALLET - ANY DIGIT PROFILE ID - NO LENGTH CHECK - 2 / 5 / 9 / 10 / ANY - SOB CHOLBE
-    // Profile ID Dilei - Firebase Theke Auto UID Milbe - Tumi UID Likhba Na
+    // UNIFIED WALLET - MAIN IS PROFILE ID - UID IS ONLY BACKUP
+    // VIP / BAND / SELLER / TARGET - SOB PROFILE ID ER UPORE
     private long balanceUidNode = 0;
     private long balanceProfileNode = 0;
 
@@ -54,8 +54,7 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
         if (firebaseUid == null || firebaseUid.isEmpty()) firebaseUid = prefs.getString("FIREBASE_UID", "");
         if (firebaseUid == null) firebaseUid = "";
 
-        // PROFILE ID - ANY DIGIT - NO LENGTH CHECK - KHALI CHECK SUDHU - LENGTH CHECK NAI
-        // Purano Key Gulao Pori - Jate Purano User Der ID Haray Na Jay
+        // PROFILE ID - ANY DIGIT - NO LENGTH CHECK - ETAI MAIN ID
         String profileId = prefs.getString("PROFILE_ID", "");
         if (profileId == null || profileId.isEmpty()) profileId = prefs.getString("MY_9_DIGIT_ID", "");
         if (profileId == null || profileId.isEmpty()) profileId = prefs.getString("MY_ID", "");
@@ -63,7 +62,6 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
         if (profileId == null || profileId.isEmpty()) profileId = prefs.getString("DISPLAY_ID", "");
         if (profileId == null) profileId = "";
         profileId = profileId.trim();
-        // EKHANE KONO LENGTH CHECK NAI - 2 Digit Holeo Cholbe - 20 Digit Holeo Cholbe
 
         if (!firebaseUid.isEmpty()) {
             userRef = FirebaseDatabase.getInstance().getReference().child("users").child(firebaseUid);
@@ -223,6 +221,8 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
             userRefProfileId.addValueEventListener(coinEventListenerProfileId);
         }
 
+        // Prothomei local coin dekhaw - 0 dekhabe na
+        refreshBalanceUI();
         return root;
     }
 
@@ -233,6 +233,15 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
         max = Math.max(max, getLong(snap, "walletCoins"));
         max = Math.max(max, getLong(snap, "sendingCoins"));
         max = Math.max(max, getLong(snap, "totalCoins"));
+        max = Math.max(max, getLong(snap, "balance"));
+        max = Math.max(max, getLong(snap, "goldCoins"));
+        if (snap.hasChild("wallet")) {
+            DataSnapshot w = snap.child("wallet");
+            max = Math.max(max, getLong(w, "coins"));
+            max = Math.max(max, getLong(w, "coinBalance"));
+            max = Math.max(max, getLong(w, "walletCoins"));
+            max = Math.max(max, getLong(w, "balance"));
+        }
         return max;
     }
 
@@ -247,7 +256,28 @@ public class WalletRechargeDialog extends BottomSheetDialogFragment {
 
     private void refreshBalanceUI() {
         if (tvCoinBalance == null || !isAdded()) return;
-        long real = Math.max(balanceUidNode, balanceProfileNode);
+        long real;
+        // PROFILE ID MAIN - Profile e coin thakle oitai dekhabe
+        if (balanceProfileNode > 0) {
+            real = balanceProfileNode;
+        } else if (balanceUidNode > 0) {
+            real = balanceUidNode;
+        } else {
+            // Firebase e 0 hole prefs theke naw - Game er coin
+            long prefCoin = 0;
+            if (prefs != null) {
+                prefCoin = Math.max(prefCoin, prefs.getLong("COINS", 0));
+                prefCoin = Math.max(prefCoin, prefs.getLong("WALLET_COINS", 0));
+                prefCoin = Math.max(prefCoin, prefs.getLong("coinBalance", 0));
+                prefCoin = Math.max(prefCoin, prefs.getLong("walletCoins", 0));
+                // Profile ID diye save kora coin - eitao check
+                String pid = prefs.getString("PROFILE_ID", "");
+                if (pid != null && !pid.isEmpty()) {
+                    prefCoin = Math.max(prefCoin, prefs.getLong("COINS_" + pid, 0));
+                }
+            }
+            real = prefCoin;
+        }
         tvCoinBalance.setText(String.format("%,d", real));
     }
 
