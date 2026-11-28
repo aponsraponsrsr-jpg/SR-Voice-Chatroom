@@ -92,7 +92,6 @@ public class GreedyLionActivity extends AppCompatActivity {
     ValueEventListener resultListener;
     ValueEventListener stateListener;
     Set<Integer> handledResultRounds = new HashSet<>();
-    // FIX: Coins 2 bar listen hobe na, profileId resolve hole 1 bar
     boolean coinsListenerAttached = false;
     String coinsListenKey = "";
 
@@ -208,47 +207,51 @@ public class GreedyLionActivity extends AppCompatActivity {
         }
     }
 
-    // ===== 1 WALLET - Me er Wallet tai Game er Wallet =====
-    // MeActivity: users/{profileId}/coins + main_wallet/wallet_coins
-    // Game: age profileId diye shunbe, na paile uid diye, surute main_wallet theke dekhabe jate 0 na dekhay
-    void attachCoinsListener(String key) {
-        if (key == null || key.isEmpty() || dbRef == null) return;
-        if (coinsListenerAttached && key.equals(coinsListenKey)) return;
+    // ===== UNIFIED WALLET - PROFILE ID MAIN - UID SUDHU FIREBASE AUTO CONNECT =====
+    // Sob kaj Profile ID diye. UID diye alada kore coin er kaj hobe na.
+    // Bet = sathe sathe minus, Win = sathe sathe plus, Harle ferot nai.
+    void syncCoinsToFirebase() {
+        try {
+            if (dbRef == null) return;
+            String pid = myProfileId;
+            if (pid == null || pid.isEmpty()) pid = userId;
+            if (pid == null || pid.isEmpty()) return;
+            if (balance < 0) balance = 0;
+            dbRef.child("users").child(pid).child("coins").setValue(balance);
+            dbRef.child("users").child(pid).child("coinBalance").setValue(balance);
+            dbRef.child("users").child(pid).child("walletCoins").setValue(balance);
+            // Local mirror - Wallet / Me / Game sobai eita dekhbe
+            getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", balance).apply();
+            getSharedPreferences("SR_USER", MODE_PRIVATE).edit().putLong("WALLET_COINS", balance).putLong("COINS", balance).putString("COINS", String.valueOf(balance)).apply();
+        } catch (Exception ignored) {}
+    }
+
+    void attachCoinsListener(String profileIdKey) {
+        if (profileIdKey == null || profileIdKey.isEmpty() || dbRef == null) return;
+        if (coinsListenerAttached && profileIdKey.equals(coinsListenKey)) return;
         try {
             if (coinsRef != null && coinsListener != null) coinsRef.removeEventListener(coinsListener);
         } catch (Exception ignored) {}
-        coinsListenKey = key;
-        coinsRef = dbRef.child("users").child(key).child("coins");
+        coinsListenKey = profileIdKey;
+        myProfileId = profileIdKey;
+        coinsRef = dbRef.child("users").child(profileIdKey).child("coins");
         coinsListener = new ValueEventListener() {
             @Override public void onDataChange(DataSnapshot s) {
-                if (!s.exists() || s.getValue() == null) {
-                    // Ei node e coins nai - vul node hote pare, uid diye try korbo, balance 0 korbo na
-                    if (mAuth != null && mAuth.getCurrentUser() != null) {
-                        String uid = mAuth.getCurrentUser().getUid();
-                        if (!uid.equals(key) && !coinsListenerAttached) {
-                            // 1 bar e uid fallback - loop hobe na
-                            coinsListenerAttached = true;
-                            attachCoinsListener(uid);
-                        }
-                    }
-                    return;
-                }
+                if (!s.exists() || s.getValue() == null) return;
                 try {
                     long v = Long.parseLong(String.valueOf(s.getValue()).replace(",", "").trim());
                     if (v < 0) v = 0;
-                    // Server er coin tai asol. Tobe server 0 bolle ar local e boro coin thakle hotat 0 korbo na,
-                    // karon bet er somoy server ek muhurter jonno purano value dite pare. Server 0 + local >0 hole local tai rakhi,
-                    // porer update e server abar thik value dile tokhon milbe.
+                    // Bet er somoy ami nijei balance komai, server purano value dile hotat 0 / baraite dibo na
+                    // Kintu server er value jodi amar balance theke onek boro hoy (Seller coin dilo / Win), tokhon nibo
+                    // Simple rule: server value tai asol, tobe ami bet korar muhurte server 0 dile ignore
                     if (v == 0 && balance > 0) {
-                        // UI te purano tai thakbe, overwrite korbo na
                         updateWalletUI();
                         return;
                     }
                     balance = v;
-                    // Local mirror miliye rakhi - Me / Game / Wallet dialog sobai eita dekhbe
                     try {
                         getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", balance).apply();
-                        getSharedPreferences("SR_USER", MODE_PRIVATE).edit().putLong("WALLET_COINS", balance).putString("COINS", String.valueOf(balance)).apply();
+                        getSharedPreferences("SR_USER", MODE_PRIVATE).edit().putLong("WALLET_COINS", balance).putLong("COINS", balance).apply();
                     } catch (Exception ignored) {}
                     updateWalletUI();
                 } catch (Exception ignored) {}
@@ -263,41 +266,37 @@ public class GreedyLionActivity extends AppCompatActivity {
         try {
             mAuth = FirebaseAuth.getInstance();
             dbRef = FirebaseDatabase.getInstance().getReference();
-            // Surute local mirror theke balance - Firebase asle overwrite hobe, 0 dekhabe na
             long localMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0);
             long localSr = getSharedPreferences("SR_USER", MODE_PRIVATE).getLong("WALLET_COINS", 0);
             if (balance <= 0) balance = Math.max(localMain, localSr);
             if (mAuth.getCurrentUser() != null) {
                 String uid = mAuth.getCurrentUser().getUid();
-                // 1. SR_USER theke profileId - Me er sathe mil
                 SharedPreferences sr = getSharedPreferences("SR_USER", MODE_PRIVATE);
-                String pid = sr.getString("MY_PROFILE_ID", "");
-                if (pid == null || pid.isEmpty()) pid = sr.getString("PROFILE_ID", "");
-                if (pid == null || pid.isEmpty()) pid = sr.getString("MY_ANY_ID", "");
+                String pid = sr.getString("PROFILE_ID", "");
+                if (pid == null || pid.isEmpty()) pid = sr.getString("MY_PROFILE_ID", "");
                 if (pid == null || pid.isEmpty()) pid = sr.getString("MY_9_DIGIT_ID", "");
+                if (pid == null || pid.isEmpty()) pid = sr.getString("MY_ANY_ID", "");
+                if (pid == null || pid.isEmpty()) pid = sr.getString("MY_ID", "");
                 if (pid != null && !pid.isEmpty()) {
                     myProfileId = pid;
                     attachCoinsListener(pid);
                 } else {
-                    // 2. Firebase theke profileId ene tarpor coins shunbo
-                    coinsListenerAttached = false;
+                    // Profile ID local e nai - Firebase theke 1 bar ene naw. UID sudhu eita anar jonno.
                     dbRef.child("users").child(uid).child("profileId").addListenerForSingleValueEvent(new ValueEventListener() {
                         @Override public void onDataChange(DataSnapshot s) {
                             if (s.exists() && s.getValue() != null && !String.valueOf(s.getValue()).isEmpty()) {
                                 myProfileId = String.valueOf(s.getValue());
                                 attachCoinsListener(myProfileId);
-                            } else {
-                                attachCoinsListener(uid);
+                            } else if (userId != null && !userId.isEmpty()) {
+                                myProfileId = userId;
+                                attachCoinsListener(myProfileId);
                             }
                         }
-                        @Override public void onCancelled(DatabaseError e) { attachCoinsListener(uid); }
+                        @Override public void onCancelled(DatabaseError e) {
+                            if (userId != null && !userId.isEmpty()) attachCoinsListener(userId);
+                        }
                     });
                 }
-                // profileId pore update holeo coins listener thik thakbe
-                dbRef.child("users").child(uid).child("profileId").addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override public void onDataChange(DataSnapshot s) { if (s.exists() && s.getValue() != null) myProfileId = String.valueOf(s.getValue()); }
-                    @Override public void onCancelled(DatabaseError e) {}
-                });
             }
             if (stateListener == null) {
                 stateListener = new ValueEventListener() {
@@ -358,29 +357,10 @@ public class GreedyLionActivity extends AppCompatActivity {
             resultRef.addValueEventListener(resultListener);
         } catch (Exception e) {}
     }
+    // FLOATING +100K / +10K BANDHO - Ekhon kichui vasbe na, chupchap bet hobe
     void showBigPlus(long amount) {
-        try {
-            if (rootFrame == null) return;
-            final TextView plus = new TextView(this);
-            plus.setText("+" + fmtBet(amount));
-            plus.setTextSize(48);
-            plus.setTextColor(0xFFFF0000);
-            plus.setTypeface(null, android.graphics.Typeface.BOLD);
-            plus.getPaint().setFakeBoldText(true);
-            plus.setGravity(Gravity.CENTER);
-            plus.setBackground(roundBg(0xFFFFFFFF, 50));
-            plus.setPadding(30, 10, 30, 10);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.gravity = Gravity.CENTER;
-            lp.topMargin = -200;
-            plus.setLayoutParams(lp);
-            rootFrame.addView(plus);
-            plus.animate().alpha(0f).translationY(-180).setDuration(900).withEndAction(() -> {
-                try { rootFrame.removeView(plus); } catch (Exception e) {}
-            }).start();
-        } catch (Exception e) {}
+        // Ichha kore khali rakha - ager moto majhkhane +100K vasbe na
     }
-    // ===== NO BUDGET / RECHARGE - Bet er somoy coin na thakle =====
     void showNoBudgetDialog(long remaining) {
         try {
             new AlertDialog.Builder(this)
@@ -420,7 +400,15 @@ public class GreedyLionActivity extends AppCompatActivity {
             if (i == winner) boothViews[i].setBackground(roundStroke(0xFFFFD700, 0xFFFF0000, 10, 70));
             else boothViews[i].setBackground(roundBg(0xFFDDDDDD, 70));
         }
-        if (myWinForUI > 0) totalToday += myWinForUI;
+        // WIN HOLE SATHE SATHE PLUS - Wallet e auto jabe
+        if (myWinForUI > 0) {
+            totalToday += myWinForUI;
+            balance += myWinForUI;
+            syncCoinsToFirebase();
+        } else {
+            // Harle kichu ferot nai - Bet er somoy e minus hoye geche, ekhane ar kichu korbo na
+            syncCoinsToFirebase();
+        }
         saveWallet(); addResult(displayEmoji);
         showResultPopup(winner, myWinForUI, totalBet, special, displayEmoji);
         if (myWinForUI > 0) showWinBanner(myWinForUI);
@@ -466,13 +454,12 @@ public class GreedyLionActivity extends AppCompatActivity {
             else userName = game.getString("user_name", "Guest");
         }
         if (userId == null || userId.isEmpty()) {
-            String id = sr.getString("MY_9_DIGIT_ID", "");
+            String id = sr.getString("PROFILE_ID", "");
             if (id == null || id.isEmpty()) id = sr.getString("MY_PROFILE_ID", "");
-            if (id == null || id.isEmpty()) id = sr.getString("PROFILE_ID", "");
+            if (id == null || id.isEmpty()) id = sr.getString("MY_9_DIGIT_ID", "");
             if (id == null || id.isEmpty()) id = game.getString("user_id", "");
             userId = id != null ? id : "";
         }
-        // FIX: userId khali hole profileId tai userId - Dynamic nam er jonno
         if ((myProfileId == null || myProfileId.isEmpty()) && userId != null && !userId.isEmpty()) myProfileId = userId;
         if (userPhoto == null || userPhoto.isEmpty() || userPhoto.equals("👤")) {
             String ph = sr.getString("USER_PHOTO", "");
@@ -482,7 +469,6 @@ public class GreedyLionActivity extends AppCompatActivity {
             if (ph != null && (ph.equals("👤") || ph.length() < 5)) ph = "";
             userPhoto = ph != null ? ph : "";
         }
-        // Coin: surute local mirror theke - Server asle overwrite hobe, 0 dekhabe na
         long localMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0);
         long localSr = sr.getLong("WALLET_COINS", 0);
         if (balance <= 0) balance = Math.max(localMain, localSr);
@@ -844,7 +830,6 @@ public class GreedyLionActivity extends AppCompatActivity {
         top.addView(back); top.addView(roundTxt); top.addView(music); top.addView(help); root.addView(top);
         LinearLayout rankRow = new LinearLayout(this); rankRow.setOrientation(LinearLayout.HORIZONTAL); rankRow.setPadding(16, 0, 16, 0);
         TextView rank = new TextView(this); rank.setText("🏆\nRanking"); rank.setGravity(Gravity.CENTER); rank.setTextSize(14); rank.setTextColor(0xFFFFD700); rank.setOnClickListener(v -> showRanking()); rank.setPadding(4, 2, 4, 2); rankRow.addView(rank); root.addView(rankRow);
-        // FIX DESIGN - Wheel choto kore nicher jayga fanka kora holo, age 880 chilo
         FrameLayout wheel = new FrameLayout(this); wheel.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 720));
         TextView wheelRing = new TextView(this); FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(600, 600); ringLp.leftMargin = 240; ringLp.topMargin = 60; wheelRing.setLayoutParams(ringLp); wheelRing.setBackground(circleStroke(0x00FFFFFF, 0xFFFFD700, 10)); wheel.addView(wheelRing);
         int centerX = 540, centerY = 340, radius = 270;
@@ -878,7 +863,6 @@ public class GreedyLionActivity extends AppCompatActivity {
         extraRow.addView(saladPizzaItem("🥗", "salad"));
         extraRow.addView(saladPizzaItem("🍕", "pizza"));
         root.addView(extraRow);
-        // FIX DESIGN - Niche namanor jonno spacer: Result er jonno fanka jayga
         View spacerTop = new View(this);
         spacerTop.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 28));
         root.addView(spacerTop);
@@ -892,7 +876,6 @@ public class GreedyLionActivity extends AppCompatActivity {
         myHist.setMinimumWidth(400);
         LinearLayout.LayoutParams mhp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f); mhp.setMargins(6, 0, 0, 0); myHist.setLayoutParams(mhp);
         myRow.addView(todayRankTxt); myRow.addView(myHist); bottom.addView(myRow);
-        // FIX DESIGN - Result row e fanka jayga: minHeight + padding, jate Live Result dekha jay
         LinearLayout resRow = new LinearLayout(this); resRow.setOrientation(LinearLayout.HORIZONTAL); resRow.setGravity(Gravity.CENTER_VERTICAL);
         resRow.setPadding(0, 14, 0, 14); resRow.setMinimumHeight(140);
         resultTxt = new TextView(this); resultTxt.setText("Result  "); resultTxt.setTextColor(0xFFFFFFFF); resultTxt.setTextSize(13); resRow.addView(resultTxt);
@@ -960,8 +943,6 @@ public class GreedyLionActivity extends AppCompatActivity {
     void placeBet(int idx) {
         if (idx < 0 || idx >= 8) return;
         if (!bettingOpen) { Toast.makeText(this, "Wait for next Round", Toast.LENGTH_SHORT).show(); return; }
-        // FIX: Bet limit - Balance - ei round e ja bet korsi = baki coin. Baki coin er beshi bet hobe na.
-        // Udahoron: Balance 1000, 1st ghore 1000 bet -> baki 0 -> 2nd ghore touch korle No Budget / Recharge
         long remaining = balance - myBetThisRound;
         if (remaining < 0) remaining = 0;
         if (balance <= 0 || remaining < chip) { showNoBudgetDialog(remaining); return; }
@@ -972,7 +953,11 @@ public class GreedyLionActivity extends AppCompatActivity {
         }
         bets[idx] += chip; myBetThisRound += chip; lastBetSlot = idx;
         rankingPoints += chip / 100;
-        showBigPlus(chip);
+        // BET = SATHE SATHE MINUS - Wallet theke kete gelo, harle ar ferot nai
+        balance -= chip;
+        if (balance < 0) balance = 0;
+        syncCoinsToFirebase();
+        // showBigPlus ekhon ar vasbe na - khali function
         sendBetToFirebase(idx, chip);
         saveWallet();
         updateBetUI();
