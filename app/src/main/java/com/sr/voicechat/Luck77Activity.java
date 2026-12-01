@@ -1,161 +1,339 @@
 package com.sr.voicechat;
-
+import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.os.Handler;
-import android.text.TextUtils;
-import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import android.graphics.drawable.GradientDrawable;
-import com.bumptech.glide.Glide;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TimeZone;
+import java.util.Random;
 
 public class Luck77Activity extends AppCompatActivity {
-    TextView roundTxt, balanceTxt, walletNameTxt, timerTxt;
-    TextView[] betTotalTxt = new TextView[3];
-    TextView[] betMyTxt = new TextView[3];
-    TextView[] chipViews = new TextView[4];
-    LinearLayout resultHistoryLayout;
-    LinearLayout[] wheelViews = new LinearLayout[12];
-    TextView[] wheelEmojis = new TextView[12];
-    long[] bets = new long[3];
-    long[] totalBets = new long[3];
-    int[] chipVals = {1000, 10000, 50000, 1000000};
-    String[] chipLabels = {"1K", "10K", "50K", "1M"};
-    int chip = 100000; int selectedChipIndex = 2;
-    long balance = 0; long serverBalance = 0; long myBetThisRound = 0;
-    String userName = "Guest"; String userId = ""; String userPhoto = ""; String myProfileId = "";
-    String resolvedUid = "";
-    ImageView walletPicView; boolean walletLoadedOnce = false;
-    int round = 2865; int timeLeft = 15; boolean bettingOpen = true;
-    boolean isSpinning = false; boolean popupShowing = false;
-    Handler handler = new Handler();
-    Runnable roundRunnable = null;
-    FrameLayout rootFrame; View resultPopup, historyPopup, howToPopup, settingsPopup, myCostPopup;
-    ArrayList<String> resultHistory = new ArrayList<>();
-    static class HistoryItem { String date; int round; long cost; String result; long revenue; HistoryItem(String d, int r, long c, String res, long rev) { date = d; round = r; cost = c; result = res; revenue = rev; } }
-    ArrayList<HistoryItem> myCostList = new ArrayList<>();
-    static class WinnerItem { String name; String avatar; long cost; long win; WinnerItem(String n, String a, long c, long w) { name = n; avatar = a; cost = c; win = w; } }
-    ArrayList<WinnerItem> winnerList = new ArrayList<>();
-    FirebaseAuth mAuth; DatabaseReference dbRef;
-    Set<Integer> handledResultRounds = new HashSet<>();
-    long maxCoinsSeen = 0;
-    boolean soundOn = true;
-    float soundVol = 0.8f;
-    // Wheel: 12 slots - 5 Watermelon, 6 Grape, 1 77 - SAME AS VIDEO
-    // Index: 0=77(PINK), 1=Grape, 2=Watermelon, 3=Grape, 4=Watermelon, 5=Grape, 6=Watermelon, 7=Grape, 8=Watermelon, 9=Grape, 10=Watermelon, 11=Grape
-    int[] wheelType = {1, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2}; // 0=Watermelon, 1=77, 2=Grape
-    String[] wheelEmoji = {"🍉", "🍇", "77", "🍇", "🍉", "🍇", "🍉", "🍇", "🍉", "🍇", "🍉", "🍇"};
-    String[] betNames = {"Watermelon", "77", "Grape"};
-    String[] betEmojis = {"🍉", "77", "🍇"};
-    String[] betMults = {"x2", "x8", "x2"};
-    int[] betOdds = {2, 8, 2};
-    int PURPLE_BG = 0xFF2A0A4A; int PURPLE_DARK = 0xFF1A0533; int PURPLE_BOX = 0xFF4A1A6B; int GOLD = 0xFFFFD700; int PINK = 0xFFFF69B4; int GHIYA = 0xFFFFE9A8;
-    int SW = 1080; int SH = 1920;
-    int pxH(float p) { return (int)(SH * p); }
-    GradientDrawable roundBg(int c, int r) { GradientDrawable d = new GradientDrawable(); d.setColor(c); d.setCornerRadius(r); return d; }
-    GradientDrawable roundStroke(int c, int sc, int sw, int r) { GradientDrawable d = new GradientDrawable(); d.setColor(c); d.setStroke(sw, sc); d.setCornerRadius(r); return d; }
-    GradientDrawable circleBg(int c) { GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(c); return d; }
-    GradientDrawable circleStroke(int c, int sc, int sw) { GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(c); d.setStroke(sw, sc); return d; }
-    String fmt(long v) { return String.format(Locale.US, "%,d", v); }
-    int calcGlobalRound() { Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Riyadh")); int hour = cal.get(Calendar.HOUR_OF_DAY); int minute = cal.get(Calendar.MINUTE); int sec = cal.get(Calendar.SECOND); int s2; if (hour >= 19) s2 = (hour - 19) * 3600 + minute * 60 + sec; else s2 = (hour + 5) * 3600 + minute * 60 + sec; return 2865 + (s2 / 20); }
-    int calcTimeLeft() { Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Riyadh")); int sec = cal.get(Calendar.SECOND); int passed = sec % 20; if (passed < 15) return 15 - passed; return 15; }
-    void loadWallet() { SharedPreferences sr = getSharedPreferences("SR_USER", MODE_PRIVATE); SharedPreferences game = getSharedPreferences("greedy_lion_wallet", MODE_PRIVATE); if (walletLoadedOnce) return; walletLoadedOnce = true; if (getIntent() != null) { if (getIntent().hasExtra("user_name")) userName = getIntent().getStringExtra("user_name"); if (getIntent().hasExtra("user_id")) userId = getIntent().getStringExtra("user_id"); if (getIntent().hasExtra("user_pic")) userPhoto = getIntent().getStringExtra("user_pic"); } if (userName == null || userName.equals("Guest") || userName.isEmpty()) { String n = sr.getString("USER_NAME", ""); if (n == null || n.isEmpty()) n = sr.getString("PROFILE_NAME", ""); if (n != null && !n.isEmpty()) userName = n; else userName = game.getString("user_name", "Guest"); } if (userId == null || userId.isEmpty()) { String id = sr.getString("PROFILE_ID", ""); if (id == null || id.isEmpty()) id = sr.getString("MY_PROFILE_ID", ""); if (id == null || id.isEmpty()) id = game.getString("user_id", ""); userId = id != null ? id : ""; } if (userPhoto == null || userPhoto.isEmpty()) { String ph = sr.getString("USER_PHOTO", ""); if (ph == null || ph.isEmpty()) ph = game.getString("user_pic", ""); userPhoto = ph != null ? ph : ""; } long localMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0); long localSr = sr.getLong("WALLET_COINS", 0); long localSr2 = sr.getLong("COINS", 0); if (balance <= 0) balance = Math.max(localMain, Math.max(localSr, localSr2)); maxCoinsSeen = Math.max(maxCoinsSeen, balance); myProfileId = userId; round = calcGlobalRound(); }
-    void saveWallet() { try { getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", balance).apply(); getSharedPreferences("SR_USER", MODE_PRIVATE).edit().putLong("WALLET_COINS", balance).putLong("COINS", balance).apply(); } catch (Exception ignored) {} updateWalletUI(); }
-    void setProfileImage(ImageView iv) { if (iv == null) return; try { if (userPhoto != null && !userPhoto.isEmpty() && !userPhoto.equals("👤")) { if (userPhoto.startsWith("http")) Glide.with(this).load(userPhoto).circleCrop().into(iv); else { byte[] b = Base64.decode(userPhoto, Base64.DEFAULT); Bitmap bmp = BitmapFactory.decodeByteArray(b, 0, b.length); if (bmp != null) { iv.setImageBitmap(bmp); return; } } } else iv.setImageResource(R.mipmap.ic_launcher); } catch (Exception e) { iv.setImageResource(R.mipmap.ic_launcher); } }
-    void updateWalletUI() { if (walletNameTxt != null) walletNameTxt.setText("-" + userName); if (balanceTxt != null) { balanceTxt.setText("🪙 " + fmt(balance)); balanceTxt.setTextSize(balance > 999999 ? 12 : 14); } setProfileImage(walletPicView); }
-    void onCoinsMax(long v) { if (v < 0) v = 0; if (v > maxCoinsSeen) maxCoinsSeen = v; long localMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0); long localSr = getSharedPreferences("SR_USER", MODE_PRIVATE).getLong("WALLET_COINS", 0); long best = Math.max(maxCoinsSeen, Math.max(localMain, localSr)); if (best <= 0) return; serverBalance = best; if (myBetThisRound > 0) balance = Math.max(0, best - myBetThisRound); else balance = best; saveWallet(); }
-    void initFirebase() { try { mAuth = FirebaseAuth.getInstance(); dbRef = FirebaseDatabase.getInstance().getReference(); if (mAuth.getCurrentUser() != null) { String uid = mAuth.getCurrentUser().getUid(); dbRef.child("users").child(uid).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(DataSnapshot s) { if (!s.exists()) return; try { Object v = s.child("coins").getValue(); if (v != null) onCoinsMax(Long.parseLong(String.valueOf(v).replace(",", ""))); } catch (Exception ignored) {} } @Override public void onCancelled(DatabaseError e) {} }); } } catch (Exception ignored) {} }
-    @Override protected void onCreate(Bundle savedInstanceState) { super.onCreate(savedInstanceState); loadWallet(); requestWindowFeature(Window.FEATURE_NO_TITLE); SW = getResources().getDisplayMetrics().widthPixels; SH = getResources().getDisplayMetrics().heightPixels; rootFrame = new FrameLayout(this); rootFrame.addView(createUI()); setContentView(rootFrame); updateWalletUI(); updateChipUI(); refreshResultHistory(); updateBetUI(); if (getWindow() != null) { getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); getWindow().setGravity(Gravity.BOTTOM); getWindow().setBackgroundDrawableResource(android.R.color.transparent); } initFirebase(); startRound(); }
-    @Override protected void onResume() { super.onResume(); loadWallet(); updateWalletUI(); updateBetUI(); }
-    @Override protected void onDestroy() { super.onDestroy(); if (roundRunnable != null) handler.removeCallbacks(roundRunnable); }
-    void updateChipUI() { for (int i = 0; i < 4; i++) { if (chipViews[i] == null) continue; if (i == selectedChipIndex) { chipViews[i].setBackground(roundStroke(0xFFFFD700, 0xFFFFFFFF, 4, 50)); chipViews[i].setTextColor(0xFF333333); } else { int[] cols = {0xFFFF9800, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63}; chipViews[i].setBackground(roundBg(cols[i], 50)); chipViews[i].setTextColor(0xFFFFFFFF); } } }
-    void refreshResultHistory() { if (resultHistoryLayout == null) return; resultHistoryLayout.removeAllViews(); for (String h : resultHistory) { TextView hv = new TextView(this); hv.setText(h); hv.setTextSize(18); hv.setGravity(Gravity.CENTER); hv.setBackground(circleBg(0xFFFFFFFF)); hv.setPadding(6, 6, 6, 6); LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(62, 62); hp.setMargins(4, 0, 4, 0); hv.setLayoutParams(hp); resultHistoryLayout.addView(hv); } }
-    void addResult(String emoji) { resultHistory.add(0, emoji); if (resultHistory.size() > 20) resultHistory.remove(20); refreshResultHistory(); }
-    void updateBetUI() { for (int i = 0; i < 3; i++) { if (betTotalTxt[i] != null) betTotalTxt[i].setText(fmt(totalBets[i])); if (betMyTxt[i] != null) betMyTxt[i].setText(fmt(bets[i])); } }
-    void placeBet(int idx) { if (idx < 0 || idx > 2) return; if (!bettingOpen || isSpinning) { Toast.makeText(this, "Wait for next Round", Toast.LENGTH_SHORT).show(); return; } long remaining = balance - myBetThisRound; if (remaining < 0) remaining = 0; if (balance <= 0 || remaining < chip) { new AlertDialog.Builder(this).setTitle("No Budget").setMessage("Your balance: 🪙 " + fmt(balance) + "\nAlready bet: 🪙 " + fmt(myBetThisRound) + "\nRemaining: 🪙 " + fmt(remaining) + "\n\nPlease Recharge.").setPositiveButton("Recharge", (d, w) -> openRecharge()).setNegativeButton("Cancel", null).show(); return; } bets[idx] += chip; totalBets[idx] += chip; myBetThisRound += chip; balance -= chip; if (balance < 0) balance = 0; sendBetToFirebase(idx, chip); saveWallet(); updateBetUI(); }
-    void repeatBet() { if (!bettingOpen || isSpinning) return; // Repeat = same as last round - for now re-bet same chips if balance allows
-        Toast.makeText(this, "Repeat - Place your bet again", Toast.LENGTH_SHORT).show(); }
-    void openRecharge() { try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); } catch (Exception e) { Toast.makeText(this, "Recharge - Go to Me > Wallet", Toast.LENGTH_SHORT).show(); } }
-    void sendBetToFirebase(int slot, long amount) { try { if (dbRef == null || mAuth == null || mAuth.getCurrentUser() == null) return; String pid = (myProfileId != null && !myProfileId.isEmpty()) ? myProfileId : userId; String key = dbRef.child("luck77_bets").child("Round_" + round).push().getKey(); if (key == null) return; Map<String, Object> bet = new HashMap<>(); bet.put("profileId", pid); bet.put("betAmount", amount); bet.put("slot", slot); bet.put("userName", userName); bet.put("timestamp", System.currentTimeMillis()); bet.put("uid", mAuth.getCurrentUser().getUid()); dbRef.child("luck77_bets").child("Round_" + round).child(key).setValue(bet); } catch (Exception ignored) {} }
-    void startRound() { if (roundRunnable != null) handler.removeCallbacks(roundRunnable); round = calcGlobalRound(); bettingOpen = true; timeLeft = calcTimeLeft(); isSpinning = false; myBetThisRound = 0; for (int i = 0; i < 3; i++) { bets[i] = 0; totalBets[i] = 0; } updateBetUI(); if (roundTxt != null) roundTxt.setText("Round:" + round); if (timerTxt != null) timerTxt.setText("" + timeLeft); roundRunnable = new Runnable() { @Override public void run() { timeLeft--; if (timerTxt != null) timerTxt.setText("" + Math.max(0, timeLeft)); if (timeLeft > 0) { handler.postDelayed(this, 1000); } else { bettingOpen = false; startSpin(); } } }; handler.postDelayed(roundRunnable, 1000); }
-    void startSpin() { if (isSpinning) return; isSpinning = true; // Server will decide winner - for demo, random weighted: Watermelon 5/12, Grape 6/12, 77 1/12
-        int rand = (int)(Math.random() * 12); int winnerSlot = wheelType[rand]; // 0=Watermelon, 1=77, 2=Grape
-        // Animate wheel: highlight each slot quickly then slow down to winner
-        final int[] step = {0}; final int totalSteps = 24 + rand; final Handler spinHandler = new Handler(); spinHandler.postDelayed(new Runnable() { @Override public void run() { int cur = step[0] % 12; for (int i = 0; i < 12; i++) { if (wheelViews[i] != null) { if (i == cur) wheelViews[i].setBackground(roundStroke(0xFFFFD700, 0xFFFF0000, 6, 60)); else wheelViews[i].setBackground(roundBg(0xFF1E88E5, 60)); } } step[0]++; if (step[0] <= totalSteps) { long delay = step[0] < 15 ? 80 : step[0] < 22 ? 150 : 280; spinHandler.postDelayed(this, delay); } else { onResult(winnerSlot, rand); } } }, 80); }
-    void onResult(int winnerSlot, int wheelIndex) { isSpinning = false; long winAmount = 0; long totalCost = myBetThisRound; if (bets[winnerSlot] > 0) winAmount = bets[winnerSlot] * betOdds[winnerSlot]; String resultEmoji = betEmojis[winnerSlot]; addResult(resultEmoji); String date = new SimpleDateFormat("MM/dd/yyyy HH:mm", Locale.getDefault()).format(new Date()); myCostList.add(0, new HistoryItem(date, round, totalCost, resultEmoji, winAmount)); if (winAmount > 0) { balance += winAmount; saveWallet(); showWinBanner(userName, winAmount); } else { saveWallet(); } winnerList.clear(); if (winAmount > 0) winnerList.add(new WinnerItem(userName, "🦁", totalCost, winAmount)); // Clear bets for UI but keep for popup
-        long showWin = winAmount; long showCost = totalCost; for (int i = 0; i < 3; i++) { bets[i] = 0; totalBets[i] = 0; } updateBetUI(); showGoodLuckPopup(showCost, showWin); }
-    void showWinBanner(String name, long win) { TextView banner = new TextView(this); banner.setText("🏆 Win  " + name + "  x" + fmt(win)); banner.setTextColor(0xFF4B0082); banner.setTextSize(18); banner.setGravity(Gravity.CENTER); banner.setBackground(roundStroke(GOLD, 0xFFFFFFFF, 4, 30)); banner.setPadding(20, 12, 20, 12); FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); lp.setMargins(20, 20, 20, 0); lp.gravity = Gravity.TOP; banner.setLayoutParams(lp); rootFrame.addView(banner); handler.postDelayed(() -> { try { rootFrame.removeView(banner); } catch (Exception ignored) {} }, 3000); }
-    FrameLayout.LayoutParams popupParams() { return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); }
-    void showGoodLuckPopup(long cost, long win) { if (popupShowing) return; popupShowing = true; LinearLayout bg = new LinearLayout(this); bg.setOrientation(LinearLayout.VERTICAL); bg.setGravity(Gravity.CENTER); bg.setBackgroundColor(0xAA000000); bg.setLayoutParams(popupParams()); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackground(roundBg(0xFF2A0A5A, 24)); box.setPadding(20, 20, 20, 20); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams((int)(SW * 0.88), ViewGroup.LayoutParams.WRAP_CONTENT); box.setLayoutParams(bp); TextView t = new TextView(this); t.setText("Good Luck"); t.setTextSize(24); t.setGravity(Gravity.CENTER); t.setTextColor(GOLD); t.setTypeface(null, android.graphics.Typeface.BOLD); box.addView(t); TextView sub = new TextView(this); sub.setText("Congratulations to the following winners"); sub.setTextSize(13); sub.setGravity(Gravity.CENTER); sub.setTextColor(0xFFFFFFFF); sub.setPadding(0, 6, 0, 16); box.addView(sub); if (winnerList.isEmpty()) { TextView empty = new TextView(this); empty.setText("No Winner in this Round"); empty.setGravity(Gravity.CENTER); empty.setTextColor(0xFFAAAAAA); empty.setPadding(0, 10, 0, 10); box.addView(empty); } else { for (WinnerItem w : winnerList) { LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(10, 10, 10, 10); TextView av = new TextView(this); av.setText("🦁"); av.setTextSize(32); av.setBackground(circleBg(0xFFFFFFFF)); av.setPadding(10, 10, 10, 10); TextView nm = new TextView(this); nm.setText(w.name); nm.setTextColor(0xFFFFFFFF); nm.setTextSize(14); nm.setPadding(10, 0, 10, 0); nm.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.RIGHT); TextView c = new TextView(this); c.setText("Cost: " + fmt(w.cost)); c.setTextColor(0xFFFFFFFF); c.setTextSize(12); c.setGravity(Gravity.RIGHT); TextView ww = new TextView(this); ww.setText("Win: " + fmt(w.win)); ww.setTextColor(GOLD); ww.setTextSize(12); ww.setGravity(Gravity.RIGHT); col.addView(c); col.addView(ww); row.addView(av); row.addView(nm); row.addView(col); box.addView(row); } } resultPopup = bg; bg.addView(box); bg.setOnClickListener(v -> hideGoodLuck()); rootFrame.addView(bg); handler.postDelayed(() -> { hideGoodLuck(); startRound(); }, 3000); }
-    void hideGoodLuck() { if (resultPopup != null) { try { rootFrame.removeView(resultPopup); } catch (Exception ignored) {} resultPopup = null; } popupShowing = false; }
-    void showGameHistory() { hideHistory(); LinearLayout bg = new LinearLayout(this); bg.setOrientation(LinearLayout.VERTICAL); bg.setGravity(Gravity.CENTER); bg.setBackgroundColor(0xAA000000); bg.setLayoutParams(popupParams()); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackground(roundBg(0xFF2A0A5A, 24)); box.setPadding(16, 16, 16, 16); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams((int)(SW * 0.92), (int)(SH * 0.6)); box.setLayoutParams(bp); TextView t = new TextView(this); t.setText("Game History"); t.setGravity(Gravity.CENTER); t.setTextSize(20); t.setTextColor(GOLD); t.setPadding(0, 0, 0, 12); box.addView(t); ScrollView sv = new ScrollView(this); LinearLayout grid = new LinearLayout(this); grid.setOrientation(LinearLayout.VERTICAL); for (int r = 0; r < 5; r++) { LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER); for (int c = 0; c < 7; c++) { int idx = r * 7 + c; String em = idx < resultHistory.size() ? resultHistory.get(idx) : "🍉"; TextView tv = new TextView(this); tv.setText(em); tv.setTextSize(16); tv.setGravity(Gravity.CENTER); tv.setBackground(roundBg(0xFF4A1A6B, 12)); tv.setPadding(6, 6, 6, 6); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 80, 1f); lp.setMargins(4, 4, 4, 4); tv.setLayoutParams(lp); row.addView(tv); } grid.addView(row); } sv.addView(grid); box.addView(sv); TextView close = new TextView(this); close.setText("✕ Close"); close.setGravity(Gravity.CENTER); close.setTextColor(0xFFFFFFFF); close.setPadding(0, 12, 0, 0); close.setOnClickListener(v -> hideHistory()); box.addView(close); bg.addView(box); bg.setOnClickListener(v -> hideHistory()); historyPopup = bg; rootFrame.addView(bg); }
-    void hideHistory() { if (historyPopup != null) { try { rootFrame.removeView(historyPopup); } catch (Exception ignored) {} historyPopup = null; } }
-    void showHowToPlay() { hideHowTo(); LinearLayout bg = new LinearLayout(this); bg.setOrientation(LinearLayout.VERTICAL); bg.setGravity(Gravity.CENTER); bg.setBackgroundColor(0xAA000000); bg.setLayoutParams(popupParams()); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackground(roundBg(0xFF2A0A5A, 24)); box.setPadding(20, 20, 20, 20); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams((int)(SW * 0.9), ViewGroup.LayoutParams.WRAP_CONTENT); box.setLayoutParams(bp); TextView t = new TextView(this); t.setText("How to play"); t.setGravity(Gravity.CENTER); t.setTextSize(20); t.setTextColor(GOLD); box.addView(t); TextView body = new TextView(this); body.setText("1. Players can place bets on the fruit or 77 they predict the wheel will stop on, in order to earn rewards.\n\n2. Players need to select the cost amount before starting the game.\n\n3. When you choose fruit or 77 on the wheel.\n\n4. If the result matches the player's choice, they will receive rewards based on the odds.\n\n5. Different options have different odds, players can analyze the probability of options by observing the game history.\n\n6. When lucky 77 occurs, there is a chance to hit multiple awards."); body.setTextSize(13); body.setTextColor(0xFFFFFFFF); body.setPadding(0, 12, 0, 12); box.addView(body); TextView close = new TextView(this); close.setText("✕ Close"); close.setGravity(Gravity.CENTER); close.setTextColor(0xFFFFFFFF); close.setPadding(0, 8, 0, 0); close.setOnClickListener(v -> hideHowTo()); box.addView(close); bg.addView(box); bg.setOnClickListener(v -> hideHowTo()); howToPopup = bg; rootFrame.addView(bg); }
-    void hideHowTo() { if (howToPopup != null) { try { rootFrame.removeView(howToPopup); } catch (Exception ignored) {} howToPopup = null; } }
-    void showSettings() { hideSettings(); LinearLayout bg = new LinearLayout(this); bg.setOrientation(LinearLayout.VERTICAL); bg.setGravity(Gravity.CENTER); bg.setBackgroundColor(0xAA000000); bg.setLayoutParams(popupParams()); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackground(roundBg(0xFF1A0533, 24)); box.setPadding(20, 20, 20, 20); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams((int)(SW * 0.85), ViewGroup.LayoutParams.WRAP_CONTENT); box.setLayoutParams(bp); TextView t = new TextView(this); t.setText("Settings"); t.setGravity(Gravity.CENTER); t.setTextSize(18); t.setTextColor(0xFFFFFFFF); box.addView(t); LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0, 16, 0, 16); TextView s = new TextView(this); s.setText("Sound"); s.setTextColor(0xFFFFFFFF); s.setTextSize(15); Button toggle = new Button(this); toggle.setText(soundOn ? "ON" : "OFF"); toggle.setBackground(roundBg(soundOn ? 0xFF4CAF50 : 0xFF888888, 30)); toggle.setTextColor(0xFFFFFFFF); toggle.setOnClickListener(v -> { soundOn = !soundOn; toggle.setText(soundOn ? "ON" : "OFF"); toggle.setBackground(roundBg(soundOn ? 0xFF4CAF50 : 0xFF888888, 30)); }); row.addView(s); row.addView(toggle); box.addView(row); TextView close = new TextView(this); close.setText("✕ Close"); close.setGravity(Gravity.CENTER); close.setTextColor(0xFFFFFFFF); close.setPadding(0, 8, 0, 0); close.setOnClickListener(v -> hideSettings()); box.addView(close); bg.addView(box); bg.setOnClickListener(v -> hideSettings()); settingsPopup = bg; rootFrame.addView(bg); }
-    void hideSettings() { if (settingsPopup != null) { try { rootFrame.removeView(settingsPopup); } catch (Exception ignored) {} settingsPopup = null; } }
-    void showMyCost() { hideMyCost(); LinearLayout bg = new LinearLayout(this); bg.setOrientation(LinearLayout.VERTICAL); bg.setGravity(Gravity.CENTER); bg.setBackgroundColor(0xAA000000); bg.setLayoutParams(popupParams()); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackground(roundBg(0xFF2A0A5A, 24)); box.setPadding(16, 16, 16, 16); LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams((int)(SW * 0.94), (int)(SH * 0.62)); box.setLayoutParams(bp); TextView t = new TextView(this); t.setText("My Cost"); t.setGravity(Gravity.CENTER); t.setTextSize(20); t.setTextColor(GOLD); t.setPadding(0, 0, 0, 10); box.addView(t); LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.HORIZONTAL); String[] hs = {"Time", "Cost", "Result", "Revenue"}; float[] ws = {1.4f, 0.8f, 0.8f, 0.9f}; for (int i = 0; i < 4; i++) { TextView h = new TextView(this); h.setText(hs[i]); h.setGravity(Gravity.CENTER); h.setTextColor(0xFFFFFFFF); h.setTextSize(12); h.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, ws[i])); head.addView(h); } box.addView(head); ScrollView sv = new ScrollView(this); LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); if (myCostList.isEmpty()) { TextView empty = new TextView(this); empty.setText("No cost yet.\nPlay a round to see here."); empty.setGravity(Gravity.CENTER); empty.setTextColor(0xFFAAAAAA); empty.setPadding(0, 20, 0, 20); list.addView(empty); } else { for (HistoryItem it : myCostList) { LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0, 8, 0, 8); TextView d = new TextView(this); d.setText(it.date); d.setGravity(Gravity.CENTER); d.setTextColor(0xFFFFFFFF); d.setTextSize(11); d.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f)); TextView c = new TextView(this); c.setText(fmt(it.cost)); c.setGravity(Gravity.CENTER); c.setTextColor(0xFFFFFFFF); c.setTextSize(12); c.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f)); TextView r = new TextView(this); r.setText(it.result); r.setGravity(Gravity.CENTER); r.setTextSize(14); r.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f)); TextView rev = new TextView(this); rev.setText(fmt(it.revenue)); rev.setGravity(Gravity.CENTER); rev.setTextColor(GOLD); rev.setTextSize(12); rev.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)); row.addView(d); row.addView(c); row.addView(r); row.addView(rev); list.addView(row); } } sv.addView(list); box.addView(sv); TextView close = new TextView(this); close.setText("✕ Close"); close.setGravity(Gravity.CENTER); close.setTextColor(0xFFFFFFFF); close.setPadding(0, 10, 0, 0); close.setOnClickListener(v -> hideMyCost()); box.addView(close); bg.addView(box); bg.setOnClickListener(v -> hideMyCost()); myCostPopup = bg; rootFrame.addView(bg); }
-    void hideMyCost() { if (myCostPopup != null) { try { rootFrame.removeView(myCostPopup); } catch (Exception ignored) {} myCostPopup = null; } }
-    LinearLayout createUI() {
-        LinearLayout outer = new LinearLayout(this); outer.setOrientation(LinearLayout.VERTICAL); outer.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); outer.setBackgroundColor(PURPLE_BG);
-        LinearLayout top = new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(12, 8, 12, 4);
-        TextView back = new TextView(this); back.setText("⬅"); back.setTextSize(22); back.setTextColor(0xFFFFFFFF); back.setPadding(0, 0, 8, 0); back.setOnClickListener(v -> finish());
-        roundTxt = new TextView(this); roundTxt.setText("Round:" + round); roundTxt.setTextSize(13); roundTxt.setTextColor(0xFFFFFFFF); roundTxt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView sound = new TextView(this); sound.setText(soundOn ? "🔊" : "🔇"); sound.setTextSize(20); sound.setPadding(0, 0, 12, 0); sound.setOnClickListener(v -> { soundOn = !soundOn; sound.setText(soundOn ? "🔊" : "🔇"); });
-        TextView myCostBtn = new TextView(this); myCostBtn.setText("👤"); myCostBtn.setTextSize(20); myCostBtn.setPadding(0, 0, 12, 0); myCostBtn.setOnClickListener(v -> showMyCost());
-        TextView help = new TextView(this); help.setText("❓"); help.setTextSize(20); help.setPadding(0, 0, 12, 0); help.setOnClickListener(v -> showHowToPlay());
-        TextView hist = new TextView(this); hist.setText("📜"); hist.setTextSize(20); hist.setOnClickListener(v -> showGameHistory());
-        top.addView(back); top.addView(roundTxt); top.addView(sound); top.addView(myCostBtn); top.addView(help); top.addView(hist); outer.addView(top);
-        int boardSize = Math.min((int)(SW * 0.98), (int)(SH * 0.48));
-        FrameLayout wheel = new FrameLayout(this); wheel.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, boardSize));
-        TextView ring = new TextView(this); int ringSize = (int)(boardSize * 0.88); FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(ringSize, ringSize); ringLp.leftMargin = (SW - ringSize) / 2; ringLp.topMargin = (int)(boardSize * 0.06); ring.setLayoutParams(ringLp); ring.setBackground(circleStroke(0xFF1E88E5, GOLD, 12)); wheel.addView(ring);
-        int centerX = SW / 2; int centerY = (int)(boardSize * 0.5); int radius = (int)(boardSize * 0.36); int boothW = (int)(boardSize * 0.17); int boothH = (int)(boardSize * 0.17);
-        for (int i = 0; i < 12; i++) { double angle = Math.toRadians(-90 + i * 30); int x = (int)(centerX + radius * Math.cos(angle)) - boothW / 2; int y = (int)(centerY + radius * Math.sin(angle)) - boothH / 2; FrameLayout f = new FrameLayout(this); FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(boothW, boothH); fp.leftMargin = x; fp.topMargin = y; f.setLayoutParams(fp); LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER); b.setBackground(roundBg(0xFF1E88E5, 60)); b.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); TextView e = new TextView(this); e.setText(wheelEmoji[i]); if (wheelEmoji[i].equals("77")) { e.setTextColor(0xFFFF69B4); e.setTextSize(16); e.setTypeface(null, android.graphics.Typeface.BOLD); } else { e.setTextSize(18); } e.setGravity(Gravity.CENTER); b.addView(e); f.addView(b); wheelViews[i] = b; wheelEmojis[i] = e; wheel.addView(f); }
-        // Pointer - Golden triangle on top
-        TextView pointer = new TextView(this); pointer.setText("▼"); pointer.setTextSize(32); pointer.setTextColor(GOLD); pointer.setGravity(Gravity.CENTER); FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(80, 80); pLp.leftMargin = centerX - 40; pLp.topMargin = (int)(boardSize * 0.02); pointer.setLayoutParams(pLp); wheel.addView(pointer);
-        int centerSize = (int)(boardSize * 0.32); LinearLayout center = new LinearLayout(this); center.setOrientation(LinearLayout.VERTICAL); center.setGravity(Gravity.CENTER); center.setBackground(circleStroke(0xFF2A0A5A, GOLD, 6)); center.setPadding(6, 6, 6, 6); FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(centerSize, centerSize); cp.leftMargin = (SW - centerSize) / 2; cp.topMargin = centerY - centerSize / 2; center.setLayoutParams(cp); timerTxt = new TextView(this); timerTxt.setText("" + timeLeft); timerTxt.setTextSize(28); timerTxt.setGravity(Gravity.CENTER); timerTxt.setTextColor(0xFFFFFFFF); timerTxt.setTypeface(null, android.graphics.Typeface.BOLD); center.addView(timerTxt); wheel.addView(center);
-        outer.addView(wheel);
-        LinearLayout histRow = new LinearLayout(this); histRow.setOrientation(LinearLayout.HORIZONTAL); histRow.setGravity(Gravity.CENTER_VERTICAL); histRow.setPadding(10, 4, 10, 4); TextView newBadge = new TextView(this); newBadge.setText("NEW"); newBadge.setTextSize(10); newBadge.setTextColor(0xFFFFFFFF); newBadge.setBackground(roundBg(0xFFE91E63, 20)); newBadge.setPadding(10, 4, 10, 4); histRow.addView(newBadge); HorizontalScrollView hs = new HorizontalScrollView(this); hs.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); resultHistoryLayout = new LinearLayout(this); resultHistoryLayout.setOrientation(LinearLayout.HORIZONTAL); resultHistoryLayout.setPadding(8, 4, 8, 4); hs.addView(resultHistoryLayout); histRow.addView(hs); outer.addView(histRow);
-        LinearLayout betRow = new LinearLayout(this); betRow.setOrientation(LinearLayout.HORIZONTAL); betRow.setGravity(Gravity.CENTER); betRow.setPadding(8, 4, 8, 4);
-        for (int i = 0; i < 3; i++) { final int idx = i; LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setBackground(roundStroke(PURPLE_BOX, GOLD, 3, 16)); box.setPadding(6, 8, 6, 8); LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); blp.setMargins(4, 0, 4, 0); box.setLayoutParams(blp); TextView tot = new TextView(this); tot.setText("0"); tot.setTextColor(0xFFFFFFFF); tot.setTextSize(13); tot.setGravity(Gravity.CENTER); betTotalTxt[i] = tot; LinearLayout mid = new LinearLayout(this); mid.setOrientation(LinearLayout.HORIZONTAL); mid.setGravity(Gravity.CENTER); TextView em = new TextView(this); em.setText(betEmojis[i]); if (betEmojis[i].equals("77")) { em.setTextColor(0xFFFF69B4); em.setTextSize(22); em.setTypeface(null, android.graphics.Typeface.BOLD); } else em.setTextSize(22); TextView mult = new TextView(this); mult.setText(betMults[i]); mult.setTextColor(GOLD); mult.setTextSize(18); mult.setTypeface(null, android.graphics.Typeface.BOLD); mult.setPadding(4, 0, 0, 0); mid.addView(em); mid.addView(mult); TextView my = new TextView(this); my.setText("0"); my.setTextColor(0xFFAAAAAA); my.setTextSize(13); my.setGravity(Gravity.CENTER); betMyTxt[i] = my; box.addView(tot); box.addView(mid); box.addView(my); box.setOnClickListener(v -> placeBet(idx)); betRow.addView(box); }
-        Button repeat = new Button(this); repeat.setText("Repeat"); repeat.setTextSize(12); repeat.setTextColor(0xFFFFFFFF); repeat.setBackground(roundBg(PINK, 30)); repeat.setPadding(10, 12, 10, 12); repeat.setOnClickListener(v -> repeatBet()); betRow.addView(repeat); outer.addView(betRow);
-        View spacer = new View(this); spacer.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)); outer.addView(spacer);
-        LinearLayout bottom = new LinearLayout(this); bottom.setOrientation(LinearLayout.HORIZONTAL); bottom.setGravity(Gravity.CENTER_VERTICAL); bottom.setPadding(10, 6, 10, 10);
-        LinearLayout walletCol = new LinearLayout(this); walletCol.setOrientation(LinearLayout.HORIZONTAL); walletCol.setGravity(Gravity.CENTER_VERTICAL); walletCol.setBackground(roundBg(GHIYA, 30)); walletCol.setPadding(6, 6, 6, 6); walletCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f)); walletPicView = new ImageView(this); walletPicView.setLayoutParams(new LinearLayout.LayoutParams(64, 64)); walletPicView.setBackground(roundBg(0xFFFFFFFF, 20)); walletPicView.setScaleType(ImageView.ScaleType.CENTER_CROP); walletCol.addView(walletPicView); LinearLayout nameCol = new LinearLayout(this); nameCol.setOrientation(LinearLayout.VERTICAL); nameCol.setPadding(6, 0, 0, 0); walletNameTxt = new TextView(this); walletNameTxt.setText("-" + userName); walletNameTxt.setTextSize(11); walletNameTxt.setSingleLine(true); walletNameTxt.setEllipsize(TextUtils.TruncateAt.END); balanceTxt = new TextView(this); balanceTxt.setText("🪙 " + fmt(balance)); balanceTxt.setTextSize(14); balanceTxt.setTypeface(null, android.graphics.Typeface.BOLD); nameCol.addView(walletNameTxt); nameCol.addView(balanceTxt); walletCol.addView(nameCol); bottom.addView(walletCol);
-        LinearLayout chips = new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL); chips.setGravity(Gravity.CENTER); chips.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f)); int[] chipCols = {0xFFFF9800, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63}; for (int i = 0; i < 4; i++) { final int idx = i; final int v = chipVals[i]; TextView b = new TextView(this); b.setText("🪙\n" + chipLabels[i]); b.setGravity(Gravity.CENTER); b.setTextSize(11); b.setTextColor(0xFFFFFFFF); b.setBackground(roundBg(chipCols[i], 50)); b.setPadding(6, 8, 6, 8); LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); clp.setMargins(3, 0, 3, 0); b.setLayoutParams(clp); b.setOnClickListener(vv -> { chip = v; selectedChipIndex = idx; updateChipUI(); }); chipViews[i] = b; chips.addView(b); } TextView plus = new TextView(this); plus.setText("+"); plus.setGravity(Gravity.CENTER); plus.setTextSize(18); plus.setTextColor(0xFFFFFFFF); plus.setBackground(circleBg(0xFF4CAF50)); plus.setPadding(12, 6, 12, 6); plus.setOnClickListener(v -> openRecharge()); chips.addView(plus); bottom.addView(chips); outer.addView(bottom);
-        return outer;
-    }
+private String roomId="",roomOwnerId="",myId="",myName="",myPhoto="";
+private SharedPreferences prefs;
+private long myBalance=100000;
+private TextView tvBalance,tvTimer,tvRound,tvWin;
+private WheelView wheel;
+private LinearLayout historyRow;
+private TextView tvBetMelon,tvBetSeven,tvBetPlum;
+private long betMelon=0,betSeven=0,betPlum=0;
+private long selectedChip=100;
+private String lastBetType="";
+private long lastBetMelon=0,lastBetSeven=0,lastBetPlum=0;
+private boolean bettingOpen=true;
+private int roundNo=1;
+private List<String> history=new ArrayList<>();
+private Random rnd=new Random();
+private Handler handler=new Handler();
+
+// 8 ঘর - 2 নম্বর ছবির মতো
+private String[] items={"MELON","PLUM","SEVEN","MELON","PLUM","MELON","PLUM","MELON"};
+private String[] itemEmoji={"🍉","🍇","7️⃣7️⃣","🍉","🍇","🍉","🍇","🍉"};
+private int[] itemMult={2,2,8,2,2,2,2,2};
+private String[] itemLabel={"WATERMELON","PLUM","77","WATERMELON","PLUM","WATERMELON","PLUM","WATERMELON"};
+
+@Override protected void onCreate(Bundle s){
+super.onCreate(s);
+prefs=getSharedPreferences("SR_USER",MODE_PRIVATE);
+myId=prefs.getString("PROFILE_ID",""); if(myId.isEmpty()) myId=prefs.getString("MY_9DIGIT_ID","");
+myName=prefs.getString("USER_NAME","User");
+myPhoto=prefs.getString("USER_PHOTO","");
+roomId=getIntent().getStringExtra("ROOM_ID"); if(roomId==null) roomId="";
+roomOwnerId=getIntent().getStringExtra("ROOM_OWNER_ID"); if(roomOwnerId==null) roomOwnerId=roomId;
+String n=getIntent().getStringExtra("user_name"); if(n!=null&&!n.isEmpty()) myName=n;
+String id=getIntent().getStringExtra("user_id"); if(id!=null&&!id.isEmpty()) myId=id;
+loadBalance();
+buildUI();
+startRound();
+}
+
+private void loadBalance(){
+try{ myBalance=prefs.getLong("MY_COINS",100000); }catch(Exception e){ myBalance=100000; }
+if(myId!=null&&!myId.isEmpty()){
+try{
+FirebaseDatabase.getInstance().getReference("users").child(myId).child("coins").addListenerForSingleValueEvent(new ValueEventListener(){
+@Override public void onDataChange(DataSnapshot snap){ try{ if(snap.exists()&&snap.getValue()!=null){ myBalance=Long.parseLong(String.valueOf(snap.getValue())); updateBalanceUI(); } }catch(Exception e){} }
+@Override public void onCancelled(DatabaseError e){}
+});
+}catch(Exception e){}
+}
+}
+private void saveBalance(){
+try{ prefs.edit().putLong("MY_COINS",myBalance).apply(); }catch(Exception e){}
+if(myId!=null&&!myId.isEmpty()){
+try{ FirebaseDatabase.getInstance().getReference("users").child(myId).child("coins").setValue(myBalance); }catch(Exception e){}
+}
+updateBalanceUI();
+}
+private void updateBalanceUI(){ if(tvBalance!=null) tvBalance.setText("🪙 "+format(myBalance)); }
+private String format(long v){ if(v>=1000000) return String.format("%.1fM",v/1000000.0); if(v>=1000) return String.format("%.1fK",v/1000.0); return String.valueOf(v); }
+
+private void buildUI(){
+ScrollView sv=new ScrollView(this); sv.setBackgroundColor(0xFF0B0B2E);
+LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(16,16,16,16);
+sv.addView(root); setContentView(sv);
+
+// ===== TOP BAR =====
+LinearLayout top=new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL);
+top.setBackgroundColor(0xFF1A0B3D); top.setPadding(16,14,16,14);
+TextView back=new TextView(this); back.setText("⬅"); back.setTextSize(22); back.setTextColor(0xFFFFFFFF); back.setPadding(0,0,16,0);
+back.setOnClickListener(v->finish());
+TextView title=new TextView(this); title.setText("🎰 LUCK 77"); title.setTextSize(20); title.setTextColor(0xFFFFD700); title.setTypeface(null,android.graphics.Typeface.BOLD);
+LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); title.setLayoutParams(tp);
+tvBalance=new TextView(this); tvBalance.setText("🪙 "+format(myBalance)); tvBalance.setTextSize(16); tvBalance.setTextColor(0xFFFFD700); tvBalance.setTypeface(null,android.graphics.Typeface.BOLD);
+tvBalance.setBackgroundColor(0xFF2A1B4E); tvBalance.setPadding(18,8,18,8);
+top.addView(back); top.addView(title); top.addView(tvBalance); root.addView(top);
+
+// ===== ROUND + HISTORY =====
+LinearLayout row2=new LinearLayout(this); row2.setOrientation(LinearLayout.HORIZONTAL); row2.setPadding(0,14,0,6);
+tvRound=new TextView(this); tvRound.setText("Round #1"); tvRound.setTextColor(0xFFFFFFFF); tvRound.setTextSize(14);
+tvWin=new TextView(this); tvWin.setText(""); tvWin.setTextColor(0xFF00FF00); tvWin.setTextSize(14); tvWin.setGravity(Gravity.END);
+LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); tvWin.setLayoutParams(rp);
+row2.addView(tvRound); row2.addView(tvWin); root.addView(row2);
+
+TextView hLabel=new TextView(this); hLabel.setText("Recent Results:"); hLabel.setTextColor(0xFFAAAAAA); hLabel.setTextSize(12); root.addView(hLabel);
+historyRow=new LinearLayout(this); historyRow.setOrientation(LinearLayout.HORIZONTAL); historyRow.setPadding(0,6,0,6); root.addView(historyRow);
+refreshHistory();
+
+// ===== WHEEL - GOLDEN PREMIUM =====
+FrameLayout wheelWrap=new FrameLayout(this);
+FrameLayout.LayoutParams wp=new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 760);
+wheelWrap.setLayoutParams(wp);
+wheel=new WheelView(this); wheel.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+wheelWrap.addView(wheel);
+// Center Timer Circle
+LinearLayout center=new LinearLayout(this); center.setOrientation(LinearLayout.VERTICAL); center.setGravity(Gravity.CENTER);
+center.setBackgroundColor(0xFF0B0B2E); center.setPadding(28,28,28,28);
+FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(220,220); cp.gravity=Gravity.CENTER; center.setLayoutParams(cp);
+tvTimer=new TextView(this); tvTimer.setText("12"); tvTimer.setTextSize(48); tvTimer.setTextColor(0xFFFFD700); tvTimer.setTypeface(null,android.graphics.Typeface.BOLD); tvTimer.setGravity(Gravity.CENTER);
+TextView tvSec=new TextView(this); tvSec.setText("SECONDS"); tvSec.setTextColor(0xFFFFFFFF); tvSec.setTextSize(12); tvSec.setGravity(Gravity.CENTER);
+center.addView(tvTimer); center.addView(tvSec);
+wheelWrap.addView(center);
+root.addView(wheelWrap);
+
+TextView hint=new TextView(this); hint.setText("⏰ Betting open - Place your bet!"); hint.setTextColor(0xFFFFD700); hint.setGravity(Gravity.CENTER); hint.setPadding(0,8,0,14); hint.setTextSize(14); root.addView(hint);
+
+// ===== 3 BET CARDS - 2 নম্বর ছবির মতো =====
+LinearLayout betRow=new LinearLayout(this); betRow.setOrientation(LinearLayout.HORIZONTAL); betRow.setWeightSum(3);
+betRow.addView(makeBetCard("MELON","🍉","WATERMELON","x2",0xFF2E7D32));
+betRow.addView(makeBetCard("SEVEN","7️⃣7️⃣","LUCK 77","x8",0xFFFFD700));
+betRow.addView(makeBetCard("PLUM","🍇","PLUM","x2",0xFF6A1B9A));
+root.addView(betRow);
+
+// Bet amounts under cards
+LinearLayout amtRow=new LinearLayout(this); amtRow.setOrientation(LinearLayout.HORIZONTAL); amtRow.setWeightSum(3); amtRow.setPadding(0,6,0,0);
+tvBetMelon=makeAmtText(); tvBetSeven=makeAmtText(); tvBetPlum=makeAmtText();
+amtRow.addView(tvBetMelon); amtRow.addView(tvBetSeven); amtRow.addView(tvBetPlum); root.addView(amtRow);
+
+// ===== CHIPS =====
+TextView chipLabel=new TextView(this); chipLabel.setText("Select Chip:"); chipLabel.setTextColor(0xFFFFFFFF); chipLabel.setPadding(0,18,0,8); root.addView(chipLabel);
+LinearLayout chipRow=new LinearLayout(this); chipRow.setOrientation(LinearLayout.HORIZONTAL); chipRow.setWeightSum(4);
+chipRow.addView(makeChip("100",100,0xFFFFD700));
+chipRow.addView(makeChip("1K",1000,0xFFFF9800));
+chipRow.addView(makeChip("10K",10000,0xFFE91E63));
+chipRow.addView(makeChip("100K",100000,0xFF9C27B0));
+root.addView(chipRow);
+
+// ===== BUTTONS =====
+LinearLayout btnRow=new LinearLayout(this); btnRow.setOrientation(LinearLayout.HORIZONTAL); btnRow.setPadding(0,18,0,10);
+Button btnRepeat=new Button(this); btnRepeat.setText("🔁 REPEAT"); btnRepeat.setBackgroundColor(0xFFE91E63); btnRepeat.setTextColor(0xFFFFFFFF);
+Button btnClear=new Button(this); btnClear.setText("❌ CLEAR"); btnClear.setBackgroundColor(0xFF444444); btnClear.setTextColor(0xFFFFFFFF);
+Button btnAll=new Button(this); btnAll.setText("💰 ALL IN"); btnAll.setBackgroundColor(0xFFFF9800); btnAll.setTextColor(0xFFFFFFFF);
+LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); bp.setMargins(6,0,6,0);
+btnRepeat.setLayoutParams(bp); btnClear.setLayoutParams(bp); btnAll.setLayoutParams(bp);
+btnRepeat.setOnClickListener(v->doRepeat());
+btnClear.setOnClickListener(v->{ if(!bettingOpen){ Toast.makeText(this,"Betting closed",Toast.LENGTH_SHORT).show(); return; } clearBets(); });
+btnAll.setOnClickListener(v->{ if(!bettingOpen) return; placeBet("SEVEN", myBalance/2); });
+btnRow.addView(btnRepeat); btnRow.addView(btnClear); btnRow.addView(btnAll); root.addView(btnRow);
+
+TextView note=new TextView(this); note.setText("🍉 Watermelon x2  •  7️⃣7️⃣ LUCK 77 x8  •  🍇 Plum x2\nWin = Bet x Multiplier  •  Good Luck! 🍀"); note.setTextColor(0xFFAAAAAA); note.setGravity(Gravity.CENTER); note.setPadding(0,8,0,20); root.addView(note);
+}
+
+private TextView makeAmtText(){ TextView t=new TextView(this); t.setText("Bet: 0"); t.setTextColor(0xFFFFFFFF); t.setGravity(Gravity.CENTER); t.setTextSize(13); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); t.setLayoutParams(p); return t; }
+
+private View makeBetCard(String type,String emoji,String name,String mult,int color){
+LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setGravity(Gravity.CENTER); card.setPadding(8,16,8,16);
+card.setBackgroundColor(0xFF1A1333);
+LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); p.setMargins(6,0,6,0); card.setLayoutParams(p);
+TextView e=new TextView(this); e.setText(emoji); e.setTextSize(42); e.setGravity(Gravity.CENTER);
+TextView n=new TextView(this); n.setText(name); n.setTextColor(0xFFFFFFFF); n.setGravity(Gravity.CENTER); n.setTypeface(null,android.graphics.Typeface.BOLD); n.setTextSize(13);
+TextView m=new TextView(this); m.setText(mult); m.setTextColor(0xFFFFD700); m.setGravity(Gravity.CENTER); m.setTextSize(20); m.setTypeface(null,android.graphics.Typeface.BOLD);
+TextView tap=new TextView(this); tap.setText("TAP TO BET"); tap.setTextColor(0xFF00FF00); tap.setGravity(Gravity.CENTER); tap.setTextSize(11);
+card.addView(e); card.addView(n); card.addView(m); card.addView(tap);
+card.setOnClickListener(v->placeBet(type, selectedChip));
+return card;
+}
+private View makeChip(String label,long val,int color){
+TextView c=new TextView(this); c.setText(label); c.setTextSize(16); c.setTypeface(null,android.graphics.Typeface.BOLD); c.setGravity(Gravity.CENTER);
+c.setTextColor(val==selectedChip?0xFF000000:0xFFFFFFFF);
+c.setBackgroundColor(val==selectedChip?0xFFFFD700:0xFF2A1B4E); c.setPadding(0,18,0,18);
+LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); p.setMargins(6,0,6,0); c.setLayoutParams(p);
+c.setOnClickListener(v->{ selectedChip=val; buildUI(); startRoundKeepTime(); });
+return c;
+}
+private void startRoundKeepTime(){ /* chip click rebuild - keep timer running, do nothing */ }
+
+private void placeBet(String type,long amount){
+if(!bettingOpen){ Toast.makeText(this,"Betting closed - Wait for next round",Toast.LENGTH_SHORT).show(); return; }
+if(amount<=0){ Toast.makeText(this,"Select chip first",Toast.LENGTH_SHORT).show(); return; }
+if(amount>myBalance){ Toast.makeText(this,"Not enough coins!",Toast.LENGTH_SHORT).show(); return; }
+myBalance-=amount; saveBalance();
+if(type.equals("MELON")) betMelon+=amount;
+else if(type.equals("SEVEN")) betSeven+=amount;
+else if(type.equals("PLUM")) betPlum+=amount;
+updateBetUI();
+Toast.makeText(this,"Bet "+format(amount)+" on "+type+" 🎰",Toast.LENGTH_SHORT).show();
+}
+private void updateBetUI(){
+if(tvBetMelon!=null) tvBetMelon.setText("Bet: "+format(betMelon));
+if(tvBetSeven!=null) tvBetSeven.setText("Bet: "+format(betSeven));
+if(tvBetPlum!=null) tvBetPlum.setText("Bet: "+format(betPlum));
+}
+private void clearBets(){
+long total=betMelon+betSeven+betPlum; myBalance+=total; saveBalance();
+betMelon=0; betSeven=0; betPlum=0; updateBetUI();
+}
+private void doRepeat(){
+if(!bettingOpen) return;
+if(lastBetMelon==0&&lastBetSeven==0&&lastBetPlum==0){ Toast.makeText(this,"No previous bet",Toast.LENGTH_SHORT).show(); return; }
+long total=lastBetMelon+lastBetSeven+lastBetPlum;
+if(total>myBalance){ Toast.makeText(this,"Not enough coins for repeat",Toast.LENGTH_SHORT).show(); return; }
+myBalance-=total; saveBalance();
+betMelon+=lastBetMelon; betSeven+=lastBetSeven; betPlum+=lastBetPlum; updateBetUI();
+Toast.makeText(this,"Repeated last bet 🔁",Toast.LENGTH_SHORT).show();
+}
+
+// ===== ROUND LOGIC =====
+private CountDownTimer timer;
+private void startRound(){
+bettingOpen=true; betMelon=0; betSeven=0; betPlum=0; updateBetUI();
+if(tvRound!=null) tvRound.setText("Round #"+roundNo);
+if(tvWin!=null) tvWin.setText("");
+if(timer!=null) timer.cancel();
+timer=new CountDownTimer(15000,1000){
+@Override public void onTick(long ms){ if(tvTimer!=null) tvTimer.setText(String.valueOf(ms/1000)); }
+@Override public void onFinish(){ if(tvTimer!=null) tvTimer.setText("0"); spinWheel(); }
+};
+timer.start();
+}
+private void spinWheel(){
+bettingOpen=false;
+if(betMelon==0&&betSeven==0&&betPlum==0){
+Toast.makeText(this,"No bet - Auto spinning...",Toast.LENGTH_SHORT).show();
+}
+lastBetMelon=betMelon; lastBetSeven=betSeven; lastBetPlum=betPlum;
+int winIdx=rnd.nextInt(8);
+// 77 কে একটু রেয়ার করি - স্ট্রং সিস্টেম
+if(winIdx==2 && rnd.nextInt(100)<55){ winIdx=rnd.nextInt(8); if(winIdx==2) winIdx=0; }
+wheel.spinTo(winIdx, ()->{
+String winType=items[winIdx];
+int mult=itemMult[winIdx];
+long winAmount=0;
+if(winType.equals("MELON")) winAmount=betMelon*mult;
+else if(winType.equals("SEVEN")) winAmount=betSeven*mult;
+else if(winType.equals("PLUM")) winAmount=betPlum*mult;
+history.add(0, winType); if(history.size()>10) history.remove(history.size()-1);
+refreshHistory();
+if(winAmount>0){
+myBalance+=winAmount; saveBalance();
+if(tvWin!=null) tvWin.setText("WIN +"+format(winAmount)+" 🎉");
+Toast.makeText(Luck77Activity.this,"🎉 YOU WIN "+format(winAmount)+"! "+itemEmoji[winIdx]+" "+itemLabel[winIdx],Toast.LENGTH_LONG).show();
+}else{
+if(tvWin!=null) tvWin.setText("No Win - Try Again");
+Toast.makeText(Luck77Activity.this,itemEmoji[winIdx]+" "+itemLabel[winIdx]+" - Better luck next round!",Toast.LENGTH_SHORT).show();
+}
+roundNo++;
+handler.postDelayed(()->startRound(), 3000);
+});
+}
+private void refreshHistory(){
+if(historyRow==null) return; historyRow.removeAllViews();
+for(String h: history){
+TextView t=new TextView(this); t.setText(h.equals("SEVEN")?"77":h.equals("MELON")?"🍉":"🍇"); t.setTextSize(18); t.setGravity(Gravity.CENTER);
+t.setBackgroundColor(h.equals("SEVEN")?0xFFFFD700:0xFF2A1B4E); t.setTextColor(h.equals("SEVEN")?0xFF000000:0xFFFFFFFF);
+t.setPadding(16,10,16,10);
+LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(92,92); p.setMargins(6,0,6,0); t.setLayoutParams(p);
+historyRow.addView(t);
+}
+if(history.isEmpty()){ TextView e=new TextView(this); e.setText("No history yet"); e.setTextColor(0xFF888888); historyRow.addView(e); }
+}
+
+// ===== WHEEL VIEW - GOLDEN PREMIUM =====
+private class WheelView extends View {
+private Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+private float currentAngle=0;
+public WheelView(android.content.Context c){ super(c); }
+public void spinTo(int targetIdx, Runnable onDone){
+float segment=360f/8f;
+float targetCenter=targetIdx*segment + segment/2f;
+// Pointer উপরে (270 deg) - ওইখানে থামাতে হবে
+float need = (270f - targetCenter - currentAngle % 360 + 360*5) % 360 + 360*5;
+ValueAnimator anim=ValueAnimator.ofFloat(currentAngle, currentAngle+need);
+anim.setDuration(4000); anim.setInterpolator(new DecelerateInterpolator());
+anim.addUpdateListener(a->{ currentAngle=(float)a.getAnimatedValue(); invalidate(); });
+anim.addListener(new android.animation.AnimatorListenerAdapter(){ @Override public void onAnimationEnd(android.animation.Animator a){ onDone.run(); } });
+anim.start();
+}
+@Override protected void onDraw(Canvas canvas){
+super.onDraw(canvas);
+int w=getWidth(), h=getHeight(); int cx=w/2, cy=h/2; int radius=Math.min(w,h)/2-10;
+// Outer Gold Ring
+paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFFFD700);
+canvas.drawCircle(cx,cy,radius,paint);
+// Inner Dark
+paint.setColor(0xFF1A0B3D); canvas.drawCircle(cx,cy,radius-18,paint);
+// Bulbs - চারপাশে লাইট
+paint.setColor(0xFFFFEB3B);
+for(int i=0;i<16;i++){ double a=Math.toRadians(i*22.5); float bx=(float)(cx+Math.cos(a)*(radius-9)); float by=(float)(cy+Math.sin(a)*(radius-9)); canvas.drawCircle(bx,by,10,paint); }
+// Segments
+for(int i=0;i<8;i++){
+float start=currentAngle + i*45f;
+paint.setStyle(Paint.Style.FILL);
+paint.setColor(i%2==0?0xFF2A1B4E:0xFF3A1B6E);
+Path p=new Path(); p.moveTo(cx,cy); p.arcTo(new RectF(cx-radius+28,cy-radius+28,cx+radius-28,cy+radius-28), start, 45f); p.close();
+canvas.drawPath(p,paint);
+paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFFFFD700); paint.setStrokeWidth(3); canvas.drawPath(p,paint);
+// Emoji + Label
+double mid=Math.toRadians(start+22.5);
+float tx=(float)(cx+Math.cos(mid)*(radius*0.62f));
+float ty=(float)(cy+Math.sin(mid)*(radius*0.62f));
+paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFFFFFFF); paint.setTextSize(58); paint.setTextAlign(Paint.Align.CENTER);
+canvas.drawText(itemEmoji[i], tx, ty, paint);
+paint.setTextSize(20); paint.setColor(0xFFFFD700);
+canvas.drawText(itemLabel[i], tx, ty+38, paint);
+paint.setTextSize(22); paint.setColor(0xFF00FF00);
+canvas.drawText("x"+itemMult[i], tx, ty+64, paint);
+}
+// Top Pointer - GOLD
+paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFFFD700);
+Path tri=new Path(); tri.moveTo(cx-28, 8); tri.lineTo(cx+28, 8); tri.lineTo(cx, 68); tri.close();
+canvas.drawPath(tri,paint);
+paint.setColor(0xFFFF0000); canvas.drawCircle(cx, 26, 10, paint);
+}
+}
+@Override protected void onDestroy(){ super.onDestroy(); if(timer!=null) timer.cancel(); handler.removeCallbacksAndMessages(null); }
 }
