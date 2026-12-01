@@ -4,4 +4,15 @@
         <item name="android:statusBarColor">#FF4081</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- GREEDY LION - TRANSLUCENT - DEMO ER MOTO UPORE ROOM ER HEADER + SEAT DEKHA JABE, KALO THAKBE NA -->
+    <style name="Theme.TranslucentGame" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>
