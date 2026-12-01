@@ -75,14 +75,17 @@ public class MeActivity extends AppCompatActivity {
     private long sellerBusinessCoins = 0;
     private boolean sellerListenerStarted = false;
     private String cachedPhoto = "";
-
-    // ===== EKTAI WALLET - REALTIME + DATABASE =====
-    // Source of Truth: Firebase users/{ProfileID}/coins
-    // Local Mirror: main_wallet / wallet_coins - Game er sathe milanor jonno
-    // Seller Wallet alada - eita touch kora hobe na
-    // FIX: Firebase theke 0 / khali asle kokhono local coin muchbe na
     private long walletCoins = 0;
     private boolean walletSyncing = false;
+    // ===== GLOBAL FIX - Profile ID <-> UID =====
+    // Profile ID = user er permanent ID (1 digit / jekono digit). UID = Firebase er vitorer ID.
+    // Kono ID hardcode kora nai. Jekono user, jekono country - sobar jonno eki niyom.
+    private ValueEventListener uidWalletListener = null;
+    private DatabaseReference uidWalletRef = null;
+    private ValueEventListener mappingListener = null;
+    private DatabaseReference mappingRef = null;
+    private ValueEventListener uidVipListener = null;
+    private boolean globalWalletStarted = false;
 
     private BroadcastReceiver profileReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -91,73 +94,123 @@ public class MeActivity extends AppCompatActivity {
         }
     };
 
-    // ===== WALLET SYNC - Firebase -> Local (main_wallet) - FIXED =====
+    // ===== GLOBAL: Jekono node theke coin asle - sobcheye boro ta nibo =====
+    private void onCoinFromAnyNode(long coins){
+        if(coins < 0) coins = 0;
+        if(coins == 0 && walletCoins > 0) return; // Firebase 0 bolle purano coin muchbo na
+        if(coins < walletCoins && walletCoins > 0) return; // purano delayed value ignore
+        syncWalletLocal(coins);
+    }
     private void syncWalletLocal(long coins){
         if(coins < 0) coins = 0;
-        // FIX 1: Firebase khali / 0 asle purano coin rakhbo, 0 diye muchbo na
-        // Jodi local e age theke boro coin thake ar Firebase 0 bole, tahole Firebase kei ignore korbo
-        if(coins == 0 && walletCoins > 0){
-            // UI te purano tai dekhai, local overwrite korbo na
-            if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + walletCoins);
-            return;
-        }
-        // FIX 2: Jodi Firebase er coin local er cheye choto hoy kintu 0 na, tobuo hotat komabo na
-        // Karon bet/win transaction er majhkhane purano value aste pare. Sudhu boro holei update, choto hole transaction diye kombe
-        // Tobe first load e walletCoins==0 hole ja asbe tai nibo
-        if(walletCoins > 0 && coins > 0 && coins < walletCoins){
-            // Eta purano delayed value hote pare, ignore kore local tai rakhi
-            // Jodi sotti sotti komate hoy, seta addWalletCoins(-delta) transaction diye kombe
-            if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + walletCoins);
-            return;
-        }
+        if(coins == 0 && walletCoins > 0){ if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + walletCoins); return; }
+        if(walletCoins > 0 && coins > 0 && coins < walletCoins){ if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + walletCoins); return; }
         walletCoins = coins;
         try{ prefs.edit().putLong("WALLET_COINS", coins).putString("COINS", String.valueOf(coins)).apply(); }catch(Exception ignored){}
         try{ getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", coins).putString("user_name", prefs.getString("USER_NAME","User")).putString("user_id", myProfileId).putString("user_pic", getCachedPhoto()).apply(); }catch(Exception ignored){}
         if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + coins);
     }
-
-    // Helper: Firebase theke asol coin ber kora - 0 hole -1 return korbe jate bujha jay khali
     private long getCoinsFromSnap(DataSnapshot s){
-        // Sudhu "coins" ar "walletCoins" - sendingCoins ekhane anbo na, ota level er jonno
-        if(s.hasChild("coins") && s.child("coins").getValue()!=null){
-            long v = getLongVal(s, "coins");
-            if(v>0) return v;
-            // coins field ache kintu 0 - eta sotti 0 o hote pare, kintu amra -1 dibo na, 0 dibo jate caller decide korte pare
-            // Jodi field ta string "0" hoy, taholeo 0
-            return 0;
-        }
-        if(s.hasChild("walletCoins") && s.child("walletCoins").getValue()!=null){
-            long v = getLongVal(s, "walletCoins");
-            if(v>0) return v;
-            return 0;
-        }
-        return -1; // field e nai
+        if(s.hasChild("coins") && s.child("coins").getValue()!=null){ long v = getLongVal(s, "coins"); return v; }
+        if(s.hasChild("walletCoins") && s.child("walletCoins").getValue()!=null){ long v = getLongVal(s, "walletCoins"); return v; }
+        return -1;
     }
-
-    // ===== WALLET PLUS / MINUS - SOB JAYGA THEKE EKHANEI ASBE =====
-    public static void addWalletCoins(Context ctx, String profileId, long delta){
-        if(profileId==null || profileId.isEmpty() || delta==0) return;
-        DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(profileId).child("coins");
-        ref.runTransaction(new Transaction.Handler(){
-            @NonNull @Override public Transaction.Result doTransaction(@NonNull MutableData cur){
-                long oldVal = 0;
-                try{ Object v = cur.getValue(); if(v!=null) oldVal = Long.parseLong(String.valueOf(v).replace(",","").trim()); }catch(Exception ignored){}
-                long nw = oldVal + delta;
-                if(nw < 0) nw = 0;
-                cur.setValue(nw);
-                return Transaction.success(cur);
+    // ===== GLOBAL: UID node er wallet listener =====
+    private void attachUidWalletListener(String uid){
+        if(uid==null || uid.isEmpty() || uid.equals(myProfileId)) return;
+        try{ if(uidWalletRef!=null && uidWalletListener!=null) uidWalletRef.removeEventListener(uidWalletListener); }catch(Exception ignored){}
+        myUidResolved = uid;
+        uidWalletRef = FirebaseDatabase.getInstance().getReference("users").child(uid);
+        uidWalletListener = new ValueEventListener(){
+            @Override public void onDataChange(@NonNull DataSnapshot snap){
+                if(!snap.exists()) return;
+                long c = getCoinsFromSnap(snap);
+                if(c >= 0) onCoinFromAnyNode(c);
+                // UID node theke VIP / Seller / Role o porbo - jate Admin UID te dileo Me te ase
+                int v = (int) getLongVal(snap, "vipLevel");
+                long exp = getLongVal(snap, "vipExpireAt"); if(exp==0) exp = getLongVal(snap, "vipExpireTs");
+                if(exp>0 && System.currentTimeMillis()>exp) v=0;
+                if(v>myVipLevel){ myVipLevel=v; try{prefs.edit().putInt("VIP_LEVEL", v).apply();}catch(Exception ignored){} updateVipUI(); }
+                long sb = getMaxSellerBalance(snap);
+                if(getBool(snap,"isSeller",false) || getBool(snap,"showSellerWallet",false)){ if(sb>0) applySellerBalance(sb,true); }
             }
-            @Override public void onComplete(@Nullable DatabaseError e, boolean committed, @Nullable DataSnapshot snap){
-                if(committed && snap!=null && snap.getValue()!=null){
-                    try{ long nw = Long.parseLong(String.valueOf(snap.getValue())); ctx.getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", nw).apply(); ctx.getSharedPreferences("SR_USER", MODE_PRIVATE).edit().putLong("WALLET_COINS", nw).putString("COINS", String.valueOf(nw)).apply(); }catch(Exception ignored){}
+            @Override public void onCancelled(@NonNull DatabaseError e){}
+        };
+        uidWalletRef.addValueEventListener(uidWalletListener);
+        // VIP assignments UID node
+        try{
+            FirebaseDatabase.getInstance().getReference("vip_assignments").child(uid).addValueEventListener(new ValueEventListener(){
+                @Override public void onDataChange(@NonNull DataSnapshot snap){ if(snap.exists()) applyVipSnap(snap); }
+                @Override public void onCancelled(@NonNull DatabaseError e){}
+            });
+        }catch(Exception ignored){}
+    }
+    // ===== GLOBAL: Profile ID -> UID link - auto =====
+    private void startGlobalWalletListeners(){
+        if(globalWalletStarted) return;
+        globalWalletStarted = true;
+        // 1. Auth UID theke
+        try{
+            FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+            if(fu!=null && fu.getUid()!=null && !fu.getUid().isEmpty()){
+                firebaseUid = fu.getUid(); myUidResolved = firebaseUid;
+                attachUidWalletListener(firebaseUid);
+                // Mapping likhe rakhi - Admin / Seller jate Profile ID diye UID khuje pay
+                if(myProfileId!=null && !myProfileId.isEmpty() && !myProfileId.equals(firebaseUid)){
+                    try{ FirebaseDatabase.getInstance().getReference("profileIdToUid").child(myProfileId).setValue(firebaseUid); }catch(Exception ignored){}
+                    try{ FirebaseDatabase.getInstance().getReference("users").child(firebaseUid).child("profileId").setValue(myProfileId); }catch(Exception ignored){}
                 }
             }
-        });
+        }catch(Exception ignored){}
+        // 2. profileIdToUid mapping theke - jodi Auth UID ar Profile ID alada hoy, ba Admin age UID te likhe thake
+        if(myProfileId!=null && !myProfileId.isEmpty()){
+            try{
+                if(mappingRef!=null && mappingListener!=null) mappingRef.removeEventListener(mappingListener);
+                mappingRef = FirebaseDatabase.getInstance().getReference("profileIdToUid").child(myProfileId);
+                mappingListener = new ValueEventListener(){
+                    @Override public void onDataChange(@NonNull DataSnapshot s){
+                        if(!s.exists() || s.getValue()==null) return;
+                        String mappedUid = String.valueOf(s.getValue());
+                        if(mappedUid!=null && !mappedUid.isEmpty() && !mappedUid.equals(myProfileId)) attachUidWalletListener(mappedUid);
+                    }
+                    @Override public void onCancelled(@NonNull DatabaseError e){}
+                };
+                mappingRef.addValueEventListener(mappingListener);
+            }catch(Exception ignored){}
+        }
+    }
+
+    public static void addWalletCoins(Context ctx, String profileId, long delta){
+        if(profileId==null || profileId.isEmpty() || delta==0) return;
+        // GLOBAL: Profile ID + Auth UID - 2 jaygay e transaction, jate Me + Game 2 jaygay e mile
+        runCoinTransaction(profileId, delta);
+        try{
+            FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+            if(fu!=null && fu.getUid()!=null && !fu.getUid().isEmpty() && !fu.getUid().equals(profileId)){
+                runCoinTransaction(fu.getUid(), delta);
+            }
+        }catch(Exception ignored){}
         try{
             SharedPreferences mw = ctx.getSharedPreferences("main_wallet", MODE_PRIVATE);
             long local = mw.getLong("wallet_coins", 0) + delta; if(local < 0) local = 0;
             mw.edit().putLong("wallet_coins", local).apply();
         }catch(Exception ignored){}
+    }
+    private static void runCoinTransaction(String key, long delta){
+        DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(key).child("coins");
+        ref.runTransaction(new Transaction.Handler(){
+            @NonNull @Override public Transaction.Result doTransaction(@NonNull MutableData cur){
+                long oldVal = 0;
+                try{ Object v = cur.getValue(); if(v!=null) oldVal = Long.parseLong(String.valueOf(v).replace(",","").trim()); }catch(Exception ignored){}
+                long nw = oldVal + delta; if(nw < 0) nw = 0;
+                cur.setValue(nw); return Transaction.success(cur);
+            }
+            @Override public void onComplete(@Nullable DatabaseError e, boolean committed, @Nullable DataSnapshot snap){
+                if(committed && snap!=null && snap.getValue()!=null){
+                    try{ long nw = Long.parseLong(String.valueOf(snap.getValue())); }catch(Exception ignored){}
+                }
+            }
+        });
     }
     private void addMyWallet(long delta){ if(!myProfileId.isEmpty()) addWalletCoins(this, myProfileId, delta); }
 
@@ -166,30 +219,22 @@ public class MeActivity extends AppCompatActivity {
         txtWealthBadge.setText("💎 " + myWealthLevel);
         GradientDrawable bgW = new GradientDrawable();
         try { bgW.setColors(LevelUtils.getLevelColors(myWealthLevel)); } catch(Exception e){ bgW.setColors(new int[]{Color.parseColor("#2196F3"), Color.parseColor("#00BCD4")}); }
-        bgW.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        bgW.setCornerRadius(20);
-        txtWealthBadge.setBackground(bgW);
-        txtWealthBadge.setTextColor(Color.WHITE);
-        txtWealthBadge.setVisibility(View.VISIBLE);
+        bgW.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); bgW.setCornerRadius(20);
+        txtWealthBadge.setBackground(bgW); txtWealthBadge.setTextColor(Color.WHITE); txtWealthBadge.setVisibility(View.VISIBLE);
         txtWealthBadge.setOnClickListener(v->showLevelDialog());
         txtCharmBadge.setText("💖 " + myCharmLevel);
         GradientDrawable bgC = new GradientDrawable();
         try { bgC.setColors(LevelUtils.getLevelColors(myCharmLevel)); } catch(Exception e){ bgC.setColors(new int[]{Color.parseColor("#E91E63"), Color.parseColor("#FF4081")}); }
-        bgC.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        bgC.setCornerRadius(20);
-        txtCharmBadge.setBackground(bgC);
-        txtCharmBadge.setTextColor(Color.WHITE);
-        txtCharmBadge.setVisibility(View.VISIBLE);
+        bgC.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); bgC.setCornerRadius(20);
+        txtCharmBadge.setBackground(bgC); txtCharmBadge.setTextColor(Color.WHITE); txtCharmBadge.setVisibility(View.VISIBLE);
         txtCharmBadge.setOnClickListener(v->showLevelDialog());
         if(levelIconsRow!=null) levelIconsRow.setVisibility(View.VISIBLE);
     }
     private void showLevelDialog(){
         try{
             AlertDialog.Builder b=new AlertDialog.Builder(this);
-            ScrollView sv=new ScrollView(this); sv.setPadding(24,24,24,24);
-            sv.setBackgroundColor(Color.parseColor("#0A0518"));
-            LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-            sv.addView(root);
+            ScrollView sv=new ScrollView(this); sv.setPadding(24,24,24,24); sv.setBackgroundColor(Color.parseColor("#0A0518"));
+            LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); sv.addView(root);
             TextView title=new TextView(this); title.setText("⭐ My Level - 1 to 150"); title.setTextColor(Color.WHITE); title.setTextSize(22); title.setTypeface(null,Typeface.BOLD); title.setGravity(Gravity.CENTER); title.setPadding(0,0,0,16); root.addView(title);
             root.addView(makeLevelCard("💰 Wealth Level", myWealthLevel, myTotalSending, "Sending"));
             root.addView(makeLevelCard("💎 Charm Level", myCharmLevel, myTotalReceiving, "Receiving"));
@@ -237,14 +282,10 @@ public class MeActivity extends AppCompatActivity {
     }
     private void saveMyAnyId(String id) {
         if (id == null || id.isEmpty()) return;
-        myAnyId = id.trim();
-        myProfileId = myAnyId;
+        myAnyId = id.trim(); myProfileId = myAnyId;
         prefs.edit().putString("MY_PROFILE_ID", myAnyId).putString("PROFILE_ID", myAnyId).putString("MY_ANY_ID", myAnyId).putString("MY_9_DIGIT_ID", myAnyId).apply();
     }
-    private String safeStr(DataSnapshot s, String k) {
-        if (s.hasChild(k) && s.child(k).getValue() != null) return String.valueOf(s.child(k).getValue()).trim();
-        return "";
-    }
+    private String safeStr(DataSnapshot s, String k) { if (s.hasChild(k) && s.child(k).getValue() != null) return String.valueOf(s.child(k).getValue()).trim(); return ""; }
     private boolean profileIdMatches(DataSnapshot u, String target) {
         if (target == null || target.isEmpty()) return false;
         String t = target.trim().toLowerCase();
@@ -281,968 +322,224 @@ public class MeActivity extends AppCompatActivity {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user != null) firebaseUid = user.getUid();
         if (firebaseUid.isEmpty()) firebaseUid = prefs.getString("FIREBASE_UID", "");
-        myAnyId = getMyAnyIdFromPrefs();
-        myProfileId = myAnyId;
-        myUidResolved = firebaseUid;
+        myAnyId = getMyAnyIdFromPrefs(); myProfileId = myAnyId; myUidResolved = firebaseUid;
         cachedPhoto=getCachedPhoto();
-        if (!myAnyId.isEmpty()) {
-            userRef = FirebaseDatabase.getInstance().getReference("users").child(myAnyId);
-        } else if (!firebaseUid.isEmpty()) {
-            userRef = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid);
-        }
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Color.parseColor("#0A0518"));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(root);
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(30, 40, 30, 25);
-        header.setBackgroundColor(Color.parseColor("#1B1035"));
-        root.addView(header);
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(topRow);
+        if (!myAnyId.isEmpty()) { userRef = FirebaseDatabase.getInstance().getReference("users").child(myAnyId); }
+        else if (!firebaseUid.isEmpty()) { userRef = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid); }
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(Color.parseColor("#0A0518"));
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); scroll.addView(root);
+        LinearLayout header = new LinearLayout(this); header.setOrientation(LinearLayout.VERTICAL); header.setPadding(30, 40, 30, 25); header.setBackgroundColor(Color.parseColor("#1B1035")); root.addView(header);
+        LinearLayout topRow = new LinearLayout(this); topRow.setOrientation(LinearLayout.HORIZONTAL); topRow.setGravity(Gravity.CENTER_VERTICAL); header.addView(topRow);
         CardView cardAvatar = new CardView(this);
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(170, 170);
-        cardParams.setMargins(0, 0, 25, 0);
-        cardAvatar.setLayoutParams(cardParams);
-        cardAvatar.setRadius(85);
-        cardAvatar.setCardElevation(10);
-        cardAvatar.setCardBackgroundColor(Color.parseColor("#FFD700"));
-        cardAvatar.setPreventCornerOverlap(false);
-        cardAvatar.setUseCompatPadding(false);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(170, 170); cardParams.setMargins(0, 0, 25, 0);
+        cardAvatar.setLayoutParams(cardParams); cardAvatar.setRadius(85); cardAvatar.setCardElevation(10); cardAvatar.setCardBackgroundColor(Color.parseColor("#FFD700")); cardAvatar.setPreventCornerOverlap(false); cardAvatar.setUseCompatPadding(false);
         cardAvatar.setOnClickListener(v -> goProfile());
-        cardAvatar.setOnLongClickListener(v -> {
-            startActivity(new Intent(MeActivity.this, SuperPanelLoginActivity.class));
-            return true;
-        });
-        imgAvatar = new ImageView(this);
-        imgAvatar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        imgAvatar.setImageResource(android.R.drawable.ic_menu_my_calendar);
-        imgAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        imgAvatar.setBackgroundColor(Color.TRANSPARENT);
-        cardAvatar.addView(imgAvatar);
-        topRow.addView(cardAvatar);
-        imgAvatar.setOnLongClickListener(v -> {
-            startActivity(new Intent(MeActivity.this, SuperPanelLoginActivity.class));
-            return true;
-        });
-        LinearLayout nameBox = new LinearLayout(this);
-        nameBox.setOrientation(LinearLayout.VERTICAL);
-        nameBox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        nameBox.setOnClickListener(v -> goProfile());
-        topRow.addView(nameBox);
-        txtName = new TextView(this);
-        txtName.setText(prefs.getString("USER_NAME", "User"));
-        txtName.setTextColor(Color.WHITE);
-        txtName.setTextSize(20);
-        txtName.setTypeface(null, Typeface.BOLD);
-        nameBox.addView(txtName);
-        LinearLayout idRow = new LinearLayout(this);
-        idRow.setOrientation(LinearLayout.HORIZONTAL);
-        idRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameBox.addView(idRow);
-        txtId = new TextView(this);
-        txtId.setText("ID: " + myAnyId);
-        txtId.setTextColor(Color.parseColor("#FFD700"));
-        txtId.setTextSize(14);
-        txtId.setTypeface(null, Typeface.BOLD);
-        idRow.addView(txtId);
-        TextView txtCopy = new TextView(this);
-        txtCopy.setText("  📋 Copy");
-        txtCopy.setTextColor(Color.parseColor("#FFD700"));
-        txtCopy.setTextSize(13);
-        txtCopy.setTypeface(null, Typeface.BOLD);
-        txtCopy.setOnClickListener(v -> copyId());
-        idRow.addView(txtCopy);
-        txtGenderCountry = new TextView(this);
-        txtGenderCountry.setText(getGenderCountryText());
-        txtGenderCountry.setTextColor(Color.parseColor("#B0BEC5"));
-        txtGenderCountry.setTextSize(12);
-        nameBox.addView(txtGenderCountry);
-        levelIconsRow = new LinearLayout(this);
-        levelIconsRow.setOrientation(LinearLayout.HORIZONTAL);
-        levelIconsRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams iconsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        iconsLp.setMargins(0,10,0,0);
-        levelIconsRow.setLayoutParams(iconsLp);
-        nameBox.addView(levelIconsRow);
-        txtVipBadge = new TextView(this);
-        txtVipBadge.setText("");
-        txtVipBadge.setTextColor(Color.parseColor("#0A0518"));
-        txtVipBadge.setTextSize(11);
-        txtVipBadge.setTypeface(null, Typeface.BOLD);
-        txtVipBadge.setVisibility(View.GONE);
-        txtVipBadge.setPadding(14,6,14,6);
-        txtVipBadge.setGravity(Gravity.CENTER);
-        levelIconsRow.addView(txtVipBadge);
-        txtWealthBadge = new TextView(this);
-        txtWealthBadge.setText("💎 1");
-        txtWealthBadge.setTextColor(Color.WHITE);
-        txtWealthBadge.setTextSize(11);
-        txtWealthBadge.setTypeface(null, Typeface.BOLD);
-        txtWealthBadge.setGravity(Gravity.CENTER);
-        txtWealthBadge.setPadding(14,6,14,6);
-        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wLp.setMargins(8,0,0,0);
-        txtWealthBadge.setLayoutParams(wLp);
-        txtWealthBadge.setOnClickListener(v->showLevelDialog());
-        levelIconsRow.addView(txtWealthBadge);
-        txtCharmBadge = new TextView(this);
-        txtCharmBadge.setText("💖 1");
-        txtCharmBadge.setTextColor(Color.WHITE);
-        txtCharmBadge.setTextSize(11);
-        txtCharmBadge.setTypeface(null, Typeface.BOLD);
-        txtCharmBadge.setGravity(Gravity.CENTER);
-        txtCharmBadge.setPadding(14,6,14,6);
-        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cLp.setMargins(8,0,0,0);
-        txtCharmBadge.setLayoutParams(cLp);
-        txtCharmBadge.setOnClickListener(v->showLevelDialog());
-        levelIconsRow.addView(txtCharmBadge);
-        TextView btnProfileArrow = new TextView(this);
-        btnProfileArrow.setText(">");
-        btnProfileArrow.setTextSize(26);
-        btnProfileArrow.setTypeface(null, Typeface.BOLD);
-        btnProfileArrow.setTextColor(Color.parseColor("#FFD700"));
-        btnProfileArrow.setPadding(20, 20, 20, 20);
-        btnProfileArrow.setOnClickListener(v -> goProfile());
-        topRow.addView(btnProfileArrow);
-        LinearLayout copyIdBar = new LinearLayout(this);
-        copyIdBar.setOrientation(LinearLayout.HORIZONTAL);
-        copyIdBar.setBackgroundColor(Color.parseColor("#140B26"));
-        copyIdBar.setPadding(30, 15, 30, 15);
-        copyIdBar.setOnClickListener(v -> copyId());
-        TextView tvCopyTitle = new TextView(this);
-        tvCopyTitle.setText("Copy ID");
-        tvCopyTitle.setTextColor(Color.parseColor("#FFD700"));
-        tvCopyTitle.setTextSize(14);
-        tvCopyTitle.setTypeface(null, Typeface.BOLD);
-        copyIdBar.addView(tvCopyTitle);
-        root.addView(copyIdBar);
-        LinearLayout countRow = new LinearLayout(this);
-        countRow.setOrientation(LinearLayout.HORIZONTAL);
-        countRow.setGravity(Gravity.CENTER);
-        countRow.setBackgroundColor(Color.parseColor("#1B1035"));
-        countRow.setPadding(15, 20, 15, 20);
-        root.addView(countRow);
+        cardAvatar.setOnLongClickListener(v -> { startActivity(new Intent(MeActivity.this, SuperPanelLoginActivity.class)); return true; });
+        imgAvatar = new ImageView(this); imgAvatar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); imgAvatar.setImageResource(android.R.drawable.ic_menu_my_calendar); imgAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP); imgAvatar.setBackgroundColor(Color.TRANSPARENT); cardAvatar.addView(imgAvatar); topRow.addView(cardAvatar);
+        imgAvatar.setOnLongClickListener(v -> { startActivity(new Intent(MeActivity.this, SuperPanelLoginActivity.class)); return true; });
+        LinearLayout nameBox = new LinearLayout(this); nameBox.setOrientation(LinearLayout.VERTICAL); nameBox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); nameBox.setOnClickListener(v -> goProfile()); topRow.addView(nameBox);
+        txtName = new TextView(this); txtName.setText(prefs.getString("USER_NAME", "User")); txtName.setTextColor(Color.WHITE); txtName.setTextSize(20); txtName.setTypeface(null, Typeface.BOLD); nameBox.addView(txtName);
+        LinearLayout idRow = new LinearLayout(this); idRow.setOrientation(LinearLayout.HORIZONTAL); idRow.setGravity(Gravity.CENTER_VERTICAL); nameBox.addView(idRow);
+        txtId = new TextView(this); txtId.setText("ID: " + myAnyId); txtId.setTextColor(Color.parseColor("#FFD700")); txtId.setTextSize(14); txtId.setTypeface(null, Typeface.BOLD); idRow.addView(txtId);
+        TextView txtCopy = new TextView(this); txtCopy.setText("  📋 Copy"); txtCopy.setTextColor(Color.parseColor("#FFD700")); txtCopy.setTextSize(13); txtCopy.setTypeface(null, Typeface.BOLD); txtCopy.setOnClickListener(v -> copyId()); idRow.addView(txtCopy);
+        txtGenderCountry = new TextView(this); txtGenderCountry.setText(getGenderCountryText()); txtGenderCountry.setTextColor(Color.parseColor("#B0BEC5")); txtGenderCountry.setTextSize(12); nameBox.addView(txtGenderCountry);
+        levelIconsRow = new LinearLayout(this); levelIconsRow.setOrientation(LinearLayout.HORIZONTAL); levelIconsRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams iconsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); iconsLp.setMargins(0,10,0,0); levelIconsRow.setLayoutParams(iconsLp); nameBox.addView(levelIconsRow);
+        txtVipBadge = new TextView(this); txtVipBadge.setText(""); txtVipBadge.setTextColor(Color.parseColor("#0A0518")); txtVipBadge.setTextSize(11); txtVipBadge.setTypeface(null, Typeface.BOLD); txtVipBadge.setVisibility(View.GONE); txtVipBadge.setPadding(14,6,14,6); txtVipBadge.setGravity(Gravity.CENTER); levelIconsRow.addView(txtVipBadge);
+        txtWealthBadge = new TextView(this); txtWealthBadge.setText("💎 1"); txtWealthBadge.setTextColor(Color.WHITE); txtWealthBadge.setTextSize(11); txtWealthBadge.setTypeface(null, Typeface.BOLD); txtWealthBadge.setGravity(Gravity.CENTER); txtWealthBadge.setPadding(14,6,14,6);
+        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); wLp.setMargins(8,0,0,0); txtWealthBadge.setLayoutParams(wLp); txtWealthBadge.setOnClickListener(v->showLevelDialog()); levelIconsRow.addView(txtWealthBadge);
+        txtCharmBadge = new TextView(this); txtCharmBadge.setText("💖 1"); txtCharmBadge.setTextColor(Color.WHITE); txtCharmBadge.setTextSize(11); txtCharmBadge.setTypeface(null, Typeface.BOLD); txtCharmBadge.setGravity(Gravity.CENTER); txtCharmBadge.setPadding(14,6,14,6);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); cLp.setMargins(8,0,0,0); txtCharmBadge.setLayoutParams(cLp); txtCharmBadge.setOnClickListener(v->showLevelDialog()); levelIconsRow.addView(txtCharmBadge);
+        TextView btnProfileArrow = new TextView(this); btnProfileArrow.setText(">"); btnProfileArrow.setTextSize(26); btnProfileArrow.setTypeface(null, Typeface.BOLD); btnProfileArrow.setTextColor(Color.parseColor("#FFD700")); btnProfileArrow.setPadding(20, 20, 20, 20); btnProfileArrow.setOnClickListener(v -> goProfile()); topRow.addView(btnProfileArrow);
+        LinearLayout copyIdBar = new LinearLayout(this); copyIdBar.setOrientation(LinearLayout.HORIZONTAL); copyIdBar.setBackgroundColor(Color.parseColor("#140B26")); copyIdBar.setPadding(30, 15, 30, 15); copyIdBar.setOnClickListener(v -> copyId());
+        TextView tvCopyTitle = new TextView(this); tvCopyTitle.setText("Copy ID"); tvCopyTitle.setTextColor(Color.parseColor("#FFD700")); tvCopyTitle.setTextSize(14); tvCopyTitle.setTypeface(null, Typeface.BOLD); copyIdBar.addView(tvCopyTitle); root.addView(copyIdBar);
+        LinearLayout countRow = new LinearLayout(this); countRow.setOrientation(LinearLayout.HORIZONTAL); countRow.setGravity(Gravity.CENTER); countRow.setBackgroundColor(Color.parseColor("#1B1035")); countRow.setPadding(15, 20, 15, 20); root.addView(countRow);
         txtFollow = addCountItem(countRow, "0", "Follow", () -> showCountDialog("Follow", followCount));
         txtFans = addCountItem(countRow, "0", "Fans", () -> showCountDialog("Fans", fansCount));
         txtVisitor = addCountItem(countRow, "0", "Visitor", () -> showCountDialog("Visitor", visitorCount));
-        LinearLayout menuContainer = new LinearLayout(this);
-        menuContainer.setOrientation(LinearLayout.VERTICAL);
-        menuContainer.setPadding(20, 20, 20, 30);
-        root.addView(menuContainer);
-        LinearLayout vipCenterBox = new LinearLayout(this);
-        vipCenterBox.setOrientation(LinearLayout.VERTICAL);
-        vipCenterBox.setPadding(30, 28, 30, 28);
-        GradientDrawable vipCenterBg = new GradientDrawable();
-        vipCenterBg.setColors(new int[]{Color.parseColor("#FFD700"), Color.parseColor("#FF6D00"), Color.parseColor("#E91E63")});
-        vipCenterBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        vipCenterBg.setCornerRadius(24);
-        vipCenterBox.setBackground(vipCenterBg);
-        LinearLayout.LayoutParams vipCenterLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vipCenterLp.setMargins(0, 0, 0, 14);
-        vipCenterBox.setLayoutParams(vipCenterLp);
-        vipCenterBox.setOnClickListener(v -> openVipCenter());
-        menuContainer.addView(vipCenterBox);
-        TextView vipCenterT1 = new TextView(this);
-        vipCenterT1.setText("👑 PREMIUM VIP CENTER");
-        vipCenterT1.setTextColor(Color.WHITE);
-        vipCenterT1.setTextSize(19);
-        vipCenterT1.setTypeface(null, Typeface.BOLD);
-        vipCenterBox.addView(vipCenterT1);
-        txtVipCenterStatus = new TextView(this);
-        txtVipCenterStatus.setText("VIP 1 - VIP 8  •  Tap to View  >");
-        txtVipCenterStatus.setTextColor(Color.WHITE);
-        txtVipCenterStatus.setTextSize(13);
-        vipCenterBox.addView(txtVipCenterStatus);
-        LinearLayout walletBox = new LinearLayout(this);
-        walletBox.setOrientation(LinearLayout.HORIZONTAL);
-        walletBox.setGravity(Gravity.CENTER_VERTICAL);
-        walletBox.setPadding(28, 24, 28, 24);
-        GradientDrawable walletBg = new GradientDrawable();
-        walletBg.setColor(Color.parseColor("#2A1B4E"));
-        walletBg.setCornerRadius(24);
-        walletBox.setBackground(walletBg);
-        LinearLayout.LayoutParams walletLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        walletLp.setMargins(0, 0, 0, 14);
-        walletBox.setLayoutParams(walletLp);
-        walletBox.setOnClickListener(v -> openWalletDialog());
-        menuContainer.addView(walletBox);
-        LinearLayout walletLeft = new LinearLayout(this);
-        walletLeft.setOrientation(LinearLayout.VERTICAL);
-        walletLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        walletBox.addView(walletLeft);
-        TextView walletTitle = new TextView(this);
-        walletTitle.setText("💰 My Wallet");
-        walletTitle.setTextColor(Color.WHITE);
-        walletTitle.setTextSize(16);
-        walletTitle.setTypeface(null, Typeface.BOLD);
-        walletLeft.addView(walletTitle);
-        txtWalletCoins = new TextView(this);
-        txtWalletCoins.setText("Coins: " + walletCoins);
-        txtWalletCoins.setTextColor(Color.parseColor("#FFD700"));
-        txtWalletCoins.setTextSize(14);
-        txtWalletCoins.setTypeface(null, Typeface.BOLD);
-        walletLeft.addView(txtWalletCoins);
-        TextView walletArrow = new TextView(this);
-        walletArrow.setText("View Bill  >");
-        walletArrow.setTextColor(Color.parseColor("#FFD700"));
-        walletArrow.setTextSize(13);
-        walletArrow.setTypeface(null, Typeface.BOLD);
-        walletBox.addView(walletArrow);
-        sellerWalletBox = new LinearLayout(this);
-        sellerWalletBox.setOrientation(LinearLayout.HORIZONTAL);
-        sellerWalletBox.setGravity(Gravity.CENTER_VERTICAL);
-        sellerWalletBox.setPadding(28, 24, 28, 24);
-        GradientDrawable sellerBg = new GradientDrawable();
-        sellerBg.setColors(new int[]{Color.parseColor("#00C853"), Color.parseColor("#00796B")});
-        sellerBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        sellerBg.setCornerRadius(24);
-        sellerWalletBox.setBackground(sellerBg);
-        LinearLayout.LayoutParams sellerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sellerLp.setMargins(0, 0, 0, 14);
-        sellerWalletBox.setLayoutParams(sellerLp);
-        sellerWalletBox.setVisibility(View.GONE);
-        sellerWalletBox.setOnClickListener(v -> {
-            if (!isSellerActive) return;
-            Intent i = new Intent(MeActivity.this, SellerBusinessWalletActivity.class);
-            i.putExtra("SELLER_PROFILE_ID", myProfileId);
-            i.putExtra("SELLER_ANY_ID", myProfileId);
-            i.putExtra("SELLER_9DIGIT_ID", myProfileId);
-            i.putExtra("PROFILE_ID", myProfileId);
-            startActivity(i);
-        });
+        LinearLayout menuContainer = new LinearLayout(this); menuContainer.setOrientation(LinearLayout.VERTICAL); menuContainer.setPadding(20, 20, 20, 30); root.addView(menuContainer);
+        LinearLayout vipCenterBox = new LinearLayout(this); vipCenterBox.setOrientation(LinearLayout.VERTICAL); vipCenterBox.setPadding(30, 28, 30, 28);
+        GradientDrawable vipCenterBg = new GradientDrawable(); vipCenterBg.setColors(new int[]{Color.parseColor("#FFD700"), Color.parseColor("#FF6D00"), Color.parseColor("#E91E63")}); vipCenterBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); vipCenterBg.setCornerRadius(24); vipCenterBox.setBackground(vipCenterBg);
+        LinearLayout.LayoutParams vipCenterLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); vipCenterLp.setMargins(0, 0, 0, 14); vipCenterBox.setLayoutParams(vipCenterLp); vipCenterBox.setOnClickListener(v -> openVipCenter()); menuContainer.addView(vipCenterBox);
+        TextView vipCenterT1 = new TextView(this); vipCenterT1.setText("👑 PREMIUM VIP CENTER"); vipCenterT1.setTextColor(Color.WHITE); vipCenterT1.setTextSize(19); vipCenterT1.setTypeface(null, Typeface.BOLD); vipCenterBox.addView(vipCenterT1);
+        txtVipCenterStatus = new TextView(this); txtVipCenterStatus.setText("VIP 1 - VIP 8  •  Tap to View  >"); txtVipCenterStatus.setTextColor(Color.WHITE); txtVipCenterStatus.setTextSize(13); vipCenterBox.addView(txtVipCenterStatus);
+        LinearLayout walletBox = new LinearLayout(this); walletBox.setOrientation(LinearLayout.HORIZONTAL); walletBox.setGravity(Gravity.CENTER_VERTICAL); walletBox.setPadding(28, 24, 28, 24);
+        GradientDrawable walletBg = new GradientDrawable(); walletBg.setColor(Color.parseColor("#2A1B4E")); walletBg.setCornerRadius(24); walletBox.setBackground(walletBg);
+        LinearLayout.LayoutParams walletLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); walletLp.setMargins(0, 0, 0, 14); walletBox.setLayoutParams(walletLp); walletBox.setOnClickListener(v -> openWalletDialog()); menuContainer.addView(walletBox);
+        LinearLayout walletLeft = new LinearLayout(this); walletLeft.setOrientation(LinearLayout.VERTICAL); walletLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); walletBox.addView(walletLeft);
+        TextView walletTitle = new TextView(this); walletTitle.setText("💰 My Wallet"); walletTitle.setTextColor(Color.WHITE); walletTitle.setTextSize(16); walletTitle.setTypeface(null, Typeface.BOLD); walletLeft.addView(walletTitle);
+        txtWalletCoins = new TextView(this); txtWalletCoins.setText("Coins: " + walletCoins); txtWalletCoins.setTextColor(Color.parseColor("#FFD700")); txtWalletCoins.setTextSize(14); txtWalletCoins.setTypeface(null, Typeface.BOLD); walletLeft.addView(txtWalletCoins);
+        TextView walletArrow = new TextView(this); walletArrow.setText("View Bill  >"); walletArrow.setTextColor(Color.parseColor("#FFD700")); walletArrow.setTextSize(13); walletArrow.setTypeface(null, Typeface.BOLD); walletBox.addView(walletArrow);
+        sellerWalletBox = new LinearLayout(this); sellerWalletBox.setOrientation(LinearLayout.HORIZONTAL); sellerWalletBox.setGravity(Gravity.CENTER_VERTICAL); sellerWalletBox.setPadding(28, 24, 28, 24);
+        GradientDrawable sellerBg = new GradientDrawable(); sellerBg.setColors(new int[]{Color.parseColor("#00C853"), Color.parseColor("#00796B")}); sellerBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); sellerBg.setCornerRadius(24); sellerWalletBox.setBackground(sellerBg);
+        LinearLayout.LayoutParams sellerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); sellerLp.setMargins(0, 0, 0, 14); sellerWalletBox.setLayoutParams(sellerLp); sellerWalletBox.setVisibility(View.GONE);
+        sellerWalletBox.setOnClickListener(v -> { if (!isSellerActive) return; Intent i = new Intent(MeActivity.this, SellerBusinessWalletActivity.class); i.putExtra("SELLER_PROFILE_ID", myProfileId); i.putExtra("SELLER_ANY_ID", myProfileId); i.putExtra("SELLER_9DIGIT_ID", myProfileId); i.putExtra("PROFILE_ID", myProfileId); startActivity(i); });
         menuContainer.addView(sellerWalletBox);
-        LinearLayout sellerLeft = new LinearLayout(this);
-        sellerLeft.setOrientation(LinearLayout.VERTICAL);
-        sellerLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        sellerWalletBox.addView(sellerLeft);
-        TextView sellerTitle = new TextView(this);
-        sellerTitle.setText("🏪 Seller Business Wallet");
-        sellerTitle.setTextColor(Color.WHITE);
-        sellerTitle.setTextSize(16);
-        sellerTitle.setTypeface(null, Typeface.BOLD);
-        sellerLeft.addView(sellerTitle);
-        txtSellerBalance = new TextView(this);
-        txtSellerBalance.setText("Business Coins: 0");
-        txtSellerBalance.setTextColor(Color.WHITE);
-        txtSellerBalance.setTextSize(14);
-        txtSellerBalance.setTypeface(null, Typeface.BOLD);
-        sellerLeft.addView(txtSellerBalance);
-        TextView sellerArrow = new TextView(this);
-        sellerArrow.setText("Sell Coins  >");
-        sellerArrow.setTextColor(Color.WHITE);
-        sellerArrow.setTextSize(13);
-        sellerArrow.setTypeface(null, Typeface.BOLD);
-        sellerWalletBox.addView(sellerArrow);
-        LinearLayout vipRow = new LinearLayout(this);
-        vipRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams vipRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vipRowLp.setMargins(0, 0, 0, 14);
-        vipRow.setLayoutParams(vipRowLp);
-        menuContainer.addView(vipRow);
-        LinearLayout rechargeBox = makeBigCard("🎁 Recharge", "Top up >", "#FF6D00", Color.WHITE);
-        rechargeBox.setOnClickListener(v -> showRechargeLocked());
-        LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 180);
-        rechargeBox.setLayoutParams(recLp);
-        vipRow.addView(rechargeBox);
-        TextView toolsTitle = new TextView(this);
-        toolsTitle.setText("General Tools");
-        toolsTitle.setTextColor(Color.parseColor("#FFD700"));
-        toolsTitle.setTextSize(14);
-        toolsTitle.setTypeface(null, Typeface.BOLD);
-        toolsTitle.setPadding(10, 15, 10, 10);
-        menuContainer.addView(toolsTitle);
-        LinearLayout toolsRow = new LinearLayout(this);
-        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolsRow.setGravity(Gravity.CENTER);
-        toolsRow.setBackgroundColor(Color.parseColor("#1B1035"));
-        toolsRow.setPadding(15, 22, 15, 22);
-        GradientDrawable toolsBg = new GradientDrawable();
-        toolsBg.setColor(Color.parseColor("#1B1035"));
-        toolsBg.setCornerRadius(24);
-        toolsRow.setBackground(toolsBg);
-        LinearLayout.LayoutParams toolsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        toolsLp.setMargins(0, 0, 0, 16);
-        toolsRow.setLayoutParams(toolsLp);
-        menuContainer.addView(toolsRow);
-        addToolItem(toolsRow, "🛍️", "Store", v -> openStore());
-        addToolItem(toolsRow, "👗", "Dress");
-        addToolItem(toolsRow, "🎂", "Birthday");
+        LinearLayout sellerLeft = new LinearLayout(this); sellerLeft.setOrientation(LinearLayout.VERTICAL); sellerLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); sellerWalletBox.addView(sellerLeft);
+        TextView sellerTitle = new TextView(this); sellerTitle.setText("🏪 Seller Business Wallet"); sellerTitle.setTextColor(Color.WHITE); sellerTitle.setTextSize(16); sellerTitle.setTypeface(null, Typeface.BOLD); sellerLeft.addView(sellerTitle);
+        txtSellerBalance = new TextView(this); txtSellerBalance.setText("Business Coins: 0"); txtSellerBalance.setTextColor(Color.WHITE); txtSellerBalance.setTextSize(14); txtSellerBalance.setTypeface(null, Typeface.BOLD); sellerLeft.addView(txtSellerBalance);
+        TextView sellerArrow = new TextView(this); sellerArrow.setText("Sell Coins  >"); sellerArrow.setTextColor(Color.WHITE); sellerArrow.setTextSize(13); sellerArrow.setTypeface(null, Typeface.BOLD); sellerWalletBox.addView(sellerArrow);
+        LinearLayout vipRow = new LinearLayout(this); vipRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams vipRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); vipRowLp.setMargins(0, 0, 0, 14); vipRow.setLayoutParams(vipRowLp); menuContainer.addView(vipRow);
+        LinearLayout rechargeBox = makeBigCard("🎁 Recharge", "Top up >", "#FF6D00", Color.WHITE); rechargeBox.setOnClickListener(v -> showRechargeLocked());
+        LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 180); rechargeBox.setLayoutParams(recLp); vipRow.addView(rechargeBox);
+        TextView toolsTitle = new TextView(this); toolsTitle.setText("General Tools"); toolsTitle.setTextColor(Color.parseColor("#FFD700")); toolsTitle.setTextSize(14); toolsTitle.setTypeface(null, Typeface.BOLD); toolsTitle.setPadding(10, 15, 10, 10); menuContainer.addView(toolsTitle);
+        LinearLayout toolsRow = new LinearLayout(this); toolsRow.setOrientation(LinearLayout.HORIZONTAL); toolsRow.setGravity(Gravity.CENTER); toolsRow.setBackgroundColor(Color.parseColor("#1B1035")); toolsRow.setPadding(15, 22, 15, 22);
+        GradientDrawable toolsBg = new GradientDrawable(); toolsBg.setColor(Color.parseColor("#1B1035")); toolsBg.setCornerRadius(24); toolsRow.setBackground(toolsBg);
+        LinearLayout.LayoutParams toolsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); toolsLp.setMargins(0, 0, 0, 16); toolsRow.setLayoutParams(toolsLp); menuContainer.addView(toolsRow);
+        addToolItem(toolsRow, "🛍️", "Store", v -> openStore()); addToolItem(toolsRow, "👗", "Dress"); addToolItem(toolsRow, "🎂", "Birthday");
         levelToolView = addToolItem(toolsRow, "📊", "Level", v -> showLevelDialog());
-        agencyToolView = addToolItem(toolsRow, "🏛️", "Agency", v -> openAgency());
-        if (agencyToolView != null) agencyToolView.setVisibility(View.GONE);
-        TextView serviceTitle = new TextView(this);
-        serviceTitle.setText("My Services");
-        serviceTitle.setTextColor(Color.parseColor("#FFD700"));
-        serviceTitle.setTextSize(14);
-        serviceTitle.setTypeface(null, Typeface.BOLD);
-        serviceTitle.setPadding(10, 5, 10, 10);
-        menuContainer.addView(serviceTitle);
-        LinearLayout listBox = new LinearLayout(this);
-        listBox.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable listBg = new GradientDrawable();
-        listBg.setColor(Color.parseColor("#1B1035"));
-        listBg.setCornerRadius(24);
-        listBox.setBackground(listBg);
-        menuContainer.addView(listBox);
-        addMenuRow(listBox, "🎯 Newbie Mission");
-        addMenuRow(listBox, "👥 Invite Friend");
-        addMenuRow(listBox, "🏅 Medal");
-        addMenuRow(listBox, "👨‍👩‍👧 Family");
-        hostCenterRowView = addMenuRow(listBox, "🎤 Host Center", v -> openHostCenter());
-        if (hostCenterRowView != null) hostCenterRowView.setVisibility(View.GONE);
-        addMenuRow(listBox, "📅 Daily Tasks");
-        addMenuRow(listBox, "⚙️ Setting");
-        LinearLayout logoutLayout = new LinearLayout(this);
-        logoutLayout.setOrientation(LinearLayout.HORIZONTAL);
-        logoutLayout.setGravity(Gravity.CENTER);
-        logoutLayout.setPadding(20, 28, 20, 28);
-        GradientDrawable logoutBg = new GradientDrawable();
-        logoutBg.setColor(Color.parseColor("#2A1B4E"));
-        logoutBg.setCornerRadius(24);
-        logoutLayout.setBackground(logoutBg);
-        LinearLayout.LayoutParams logoutLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        logoutLp.setMargins(0, 25, 0, 40);
-        logoutLayout.setLayoutParams(logoutLp);
-        TextView btnLogout = new TextView(this);
-        btnLogout.setText("🚪 Log Out");
-        btnLogout.setTextColor(Color.parseColor("#FF4081"));
-        btnLogout.setTextSize(16);
-        btnLogout.setTypeface(null, Typeface.BOLD);
-        logoutLayout.addView(btnLogout);
-        logoutLayout.setOnClickListener(v -> {
-            prefs.edit().putBoolean("IS_LOGGED_IN", false).apply();
-            FirebaseAuth.getInstance().signOut();
-            Intent i = new Intent(MeActivity.this, LoginActivity.class);
-            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(i);
-            finish();
-        });
+        agencyToolView = addToolItem(toolsRow, "🏛️", "Agency", v -> openAgency()); if (agencyToolView != null) agencyToolView.setVisibility(View.GONE);
+        TextView serviceTitle = new TextView(this); serviceTitle.setText("My Services"); serviceTitle.setTextColor(Color.parseColor("#FFD700")); serviceTitle.setTextSize(14); serviceTitle.setTypeface(null, Typeface.BOLD); serviceTitle.setPadding(10, 5, 10, 10); menuContainer.addView(serviceTitle);
+        LinearLayout listBox = new LinearLayout(this); listBox.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable listBg = new GradientDrawable(); listBg.setColor(Color.parseColor("#1B1035")); listBg.setCornerRadius(24); listBox.setBackground(listBg); menuContainer.addView(listBox);
+        addMenuRow(listBox, "🎯 Newbie Mission"); addMenuRow(listBox, "👥 Invite Friend"); addMenuRow(listBox, "🏅 Medal"); addMenuRow(listBox, "👨‍👩‍👧 Family");
+        hostCenterRowView = addMenuRow(listBox, "🎤 Host Center", v -> openHostCenter()); if (hostCenterRowView != null) hostCenterRowView.setVisibility(View.GONE);
+        addMenuRow(listBox, "📅 Daily Tasks"); addMenuRow(listBox, "⚙️ Setting");
+        LinearLayout logoutLayout = new LinearLayout(this); logoutLayout.setOrientation(LinearLayout.HORIZONTAL); logoutLayout.setGravity(Gravity.CENTER); logoutLayout.setPadding(20, 28, 20, 28);
+        GradientDrawable logoutBg = new GradientDrawable(); logoutBg.setColor(Color.parseColor("#2A1B4E")); logoutBg.setCornerRadius(24); logoutLayout.setBackground(logoutBg);
+        LinearLayout.LayoutParams logoutLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); logoutLp.setMargins(0, 25, 0, 40); logoutLayout.setLayoutParams(logoutLp);
+        TextView btnLogout = new TextView(this); btnLogout.setText("🚪 Log Out"); btnLogout.setTextColor(Color.parseColor("#FF4081")); btnLogout.setTextSize(16); btnLogout.setTypeface(null, Typeface.BOLD); logoutLayout.addView(btnLogout);
+        logoutLayout.setOnClickListener(v -> { prefs.edit().putBoolean("IS_LOGGED_IN", false).apply(); FirebaseAuth.getInstance().signOut(); Intent i = new Intent(MeActivity.this, LoginActivity.class); i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK); startActivity(i); finish(); });
         menuContainer.addView(logoutLayout);
         setContentView(scroll);
-        try {
-            IntentFilter filter = new IntentFilter("com.sr.voicechat.PROFILE_UPDATED");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(profileReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(profileReceiver, filter);
-            }
-        } catch (Exception ignored) {}
-        // Wallet local mirror age theke load - Firebase asle overwrite hobe
-        // FIX: SR_USER ar main_wallet er moddhe jeta boro, oitai nibo - 0 diye overwrite hobe na
+        try { IntentFilter filter = new IntentFilter("com.sr.voicechat.PROFILE_UPDATED"); if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { registerReceiver(profileReceiver, filter, Context.RECEIVER_NOT_EXPORTED); } else { registerReceiver(profileReceiver, filter); } } catch (Exception ignored) {}
         long fromMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0);
         long fromSr = prefs.getLong("WALLET_COINS", 0);
         walletCoins = Math.max(fromMain, fromSr);
-        if(walletCoins>0){
-            // Duitar moddhe miliye rakhi
-            getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", walletCoins).apply();
-            prefs.edit().putLong("WALLET_COINS", walletCoins).putString("COINS", String.valueOf(walletCoins)).apply();
-        }
+        if(walletCoins>0){ getSharedPreferences("main_wallet", MODE_PRIVATE).edit().putLong("wallet_coins", walletCoins).apply(); prefs.edit().putLong("WALLET_COINS", walletCoins).putString("COINS", String.valueOf(walletCoins)).apply(); }
         if(txtWalletCoins!=null) txtWalletCoins.setText("Coins: " + walletCoins);
-        showFromPrefs();
-        applyRoleVisibility();
-        applySellerVisibility();
-        loadMeData();
-        listenVipAssignments();
-        listenFirestoreRole();
-        listenSellerStatus();
+        showFromPrefs(); applyRoleVisibility(); applySellerVisibility(); loadMeData(); listenVipAssignments(); listenFirestoreRole(); listenSellerStatus();
+        startGlobalWalletListeners();
     }
     private void listenSellerStatus() {
-        if (sellerListenerStarted) return;
-        sellerListenerStarted = true;
-        if (!myProfileId.isEmpty()) {
-            FirebaseDatabase.getInstance().getReference("sellers").child(myProfileId)
-                .addValueEventListener(new ValueEventListener() {
-                    @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applySellerSnap(snap); }
-                    @Override public void onCancelled(@NonNull DatabaseError e) {}
-                });
-        }
-        if (!firebaseUid.isEmpty() && !firebaseUid.equals(myProfileId)) {
-            FirebaseDatabase.getInstance().getReference("sellers").child(firebaseUid)
-                .addValueEventListener(new ValueEventListener() {
-                    @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applySellerSnap(snap); }
-                    @Override public void onCancelled(@NonNull DatabaseError e) {}
-                });
-        }
-        if (!firebaseUid.isEmpty()) {
-            FirebaseDatabase.getInstance().getReference("users").child(firebaseUid)
-                .addValueEventListener(new ValueEventListener() {
-                    @Override public void onDataChange(@NonNull DataSnapshot snap) {
-                        if (!snap.exists()) return;
-                        boolean flag = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false);
-                        if (!flag) return;
-                        String pid = safeStr(snap, "profileId");
-                        if (pid.isEmpty()) pid = safeStr(snap, "anyId");
-                        if (!pid.isEmpty() && myProfileId.isEmpty()) saveMyAnyId(pid);
-                        long bal = getMaxSellerBalance(snap);
-                        if (bal > 0) applySellerBalance(bal, true);
-                        else applySellerBalance(0, true);
-                    }
-                    @Override public void onCancelled(@NonNull DatabaseError e) {}
-                });
-        }
-        if (!myProfileId.isEmpty() && !myProfileId.equals(firebaseUid)) {
-            FirebaseDatabase.getInstance().getReference("users").child(myProfileId)
-                .addValueEventListener(new ValueEventListener() {
-                    @Override public void onDataChange(@NonNull DataSnapshot snap) {
-                        if (!snap.exists()) return;
-                        boolean flag = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false);
-                        if (!flag) return;
-                        long bal = getMaxSellerBalance(snap);
-                        if (bal > 0) applySellerBalance(bal, true);
-                    }
-                    @Override public void onCancelled(@NonNull DatabaseError e) {}
-                });
-        }
+        if (sellerListenerStarted) return; sellerListenerStarted = true;
+        if (!myProfileId.isEmpty()) { FirebaseDatabase.getInstance().getReference("sellers").child(myProfileId).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applySellerSnap(snap); } @Override public void onCancelled(@NonNull DatabaseError e) {} }); }
+        if (!firebaseUid.isEmpty() && !firebaseUid.equals(myProfileId)) { FirebaseDatabase.getInstance().getReference("sellers").child(firebaseUid).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applySellerSnap(snap); } @Override public void onCancelled(@NonNull DatabaseError e) {} }); }
+        if (!firebaseUid.isEmpty()) { FirebaseDatabase.getInstance().getReference("users").child(firebaseUid).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (!snap.exists()) return; boolean flag = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false); if (!flag) return; String pid = safeStr(snap, "profileId"); if (pid.isEmpty()) pid = safeStr(snap, "anyId"); if (!pid.isEmpty() && myProfileId.isEmpty()) saveMyAnyId(pid); long bal = getMaxSellerBalance(snap); if (bal > 0) applySellerBalance(bal, true); else applySellerBalance(0, true); } @Override public void onCancelled(@NonNull DatabaseError e) {} }); }
+        if (!myProfileId.isEmpty() && !myProfileId.equals(firebaseUid)) { FirebaseDatabase.getInstance().getReference("users").child(myProfileId).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (!snap.exists()) return; boolean flag = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false); if (!flag) return; long bal = getMaxSellerBalance(snap); if (bal > 0) applySellerBalance(bal, true); } @Override public void onCancelled(@NonNull DatabaseError e) {} }); }
     }
     private void applySellerBalance(long bal, boolean active) {
-        if (bal > sellerBusinessCoins) sellerBusinessCoins = bal;
-        else if (sellerBusinessCoins == 0) sellerBusinessCoins = bal;
+        if (bal > sellerBusinessCoins) sellerBusinessCoins = bal; else if (sellerBusinessCoins == 0) sellerBusinessCoins = bal;
         if (active) isSellerActive = true;
         prefs.edit().putBoolean("IS_SELLER", isSellerActive).putLong("SELLER_BUSINESS_COINS", sellerBusinessCoins).apply();
         applySellerVisibility();
     }
-    private void hideSellerWallet() {
-        isSellerActive = false;
-        sellerBusinessCoins = 0;
-        prefs.edit().putBoolean("IS_SELLER", false).putLong("SELLER_BUSINESS_COINS", 0).apply();
-        applySellerVisibility();
-    }
+    private void hideSellerWallet() { isSellerActive = false; sellerBusinessCoins = 0; prefs.edit().putBoolean("IS_SELLER", false).putLong("SELLER_BUSINESS_COINS", 0).apply(); applySellerVisibility(); }
     private void applySellerSnap(DataSnapshot snap) {
-        try {
-            boolean isSeller = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false);
-            if (snap.exists()) isSeller = true;
-            String status = getStr(snap, "status", "").toLowerCase();
-            boolean active = isSeller && !"blocked".equals(status) && !"rejected".equals(status) && !"pending".equals(status);
-            if (!active) return;
-            long bal = getMaxSellerBalance(snap);
-            applySellerBalance(bal, true);
-        } catch (Exception ignored) {}
+        try { boolean isSeller = getBool(snap, "isSeller", false) || getBool(snap, "showSellerWallet", false); if (snap.exists()) isSeller = true; String status = getStr(snap, "status", "").toLowerCase(); boolean active = isSeller && !"blocked".equals(status) && !"rejected".equals(status) && !"pending".equals(status); if (!active) return; long bal = getMaxSellerBalance(snap); applySellerBalance(bal, true); } catch (Exception ignored) {}
     }
-    private void applySellerVisibility() {
-        boolean show = isSellerActive;
-        if (sellerWalletBox != null) sellerWalletBox.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (txtSellerBalance != null) txtSellerBalance.setText("Business Coins: " + sellerBusinessCoins);
-    }
-    private void openVipCenter() {
-        try {
-            Intent i = new Intent(MeActivity.this, VipActivity.class);
-            i.putExtra("PROFILE_ID", myProfileId);
-            i.putExtra("MY_PROFILE_ID", myProfileId);
-            i.putExtra("MY_ANY_ID", myProfileId);
-            i.putExtra("CURRENT_VIP", myVipLevel);
-            startActivity(i);
-        } catch (Exception e) {
-            Toast.makeText(this, "VIP - Coming Soon", Toast.LENGTH_SHORT).show();
+    private void applySellerVisibility() { boolean show = isSellerActive; if (sellerWalletBox != null) sellerWalletBox.setVisibility(show ? View.VISIBLE : View.GONE); if (txtSellerBalance != null) txtSellerBalance.setText("Business Coins: " + sellerBusinessCoins); }
+    private void openVipCenter() { try { Intent i = new Intent(MeActivity.this, VipActivity.class); i.putExtra("PROFILE_ID", myProfileId); i.putExtra("MY_PROFILE_ID", myProfileId); i.putExtra("MY_ANY_ID", myProfileId); i.putExtra("CURRENT_VIP", myVipLevel); startActivity(i); } catch (Exception e) { Toast.makeText(this, "VIP - Coming Soon", Toast.LENGTH_SHORT).show(); } }
+    private void listenVipAssignments() {
+        if (vipAssignmentListenerStarted) return; vipAssignmentListenerStarted = true; if (myProfileId.isEmpty()) return;
+        FirebaseDatabase.getInstance().getReference("vip_assignments").child(myProfileId).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applyVipSnap(snap); } @Override public void onCancelled(@NonNull DatabaseError e) {} });
+        FirebaseDatabase.getInstance().getReference("users").child(myProfileId).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (!snap.exists()) return; int v = (int) getLongVal(snap, "vipLevel"); long expire = getLongVal(snap, "vipExpireAt"); if (expire == 0) expire = getLongVal(snap, "vipExpireTs"); if (expire > 0 && System.currentTimeMillis() > expire) v = 0; if (v != myVipLevel) { myVipLevel = v; prefs.edit().putInt("VIP_LEVEL", v).apply(); } updateVipUI(); } @Override public void onCancelled(@NonNull DatabaseError e) {} });
+        // GLOBAL: UID node thekeo VIP - Admin UID te dileo Me te asbe
+        if (!firebaseUid.isEmpty() && !firebaseUid.equals(myProfileId)) {
+            FirebaseDatabase.getInstance().getReference("vip_assignments").child(firebaseUid).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (snap.exists()) applyVipSnap(snap); } @Override public void onCancelled(@NonNull DatabaseError e) {} });
+            FirebaseDatabase.getInstance().getReference("users").child(firebaseUid).addValueEventListener(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot snap) { if (!snap.exists()) return; int v = (int) getLongVal(snap, "vipLevel"); long expire = getLongVal(snap, "vipExpireAt"); if (expire == 0) expire = getLongVal(snap, "vipExpireTs"); if (expire > 0 && System.currentTimeMillis() > expire) v = 0; if (v > myVipLevel) { myVipLevel = v; prefs.edit().putInt("VIP_LEVEL", v).apply(); updateVipUI(); } } @Override public void onCancelled(@NonNull DatabaseError e) {} });
         }
     }
-    private void listenVipAssignments() {
-        if (vipAssignmentListenerStarted) return;
-        vipAssignmentListenerStarted = true;
-        if (myProfileId.isEmpty()) return;
-        FirebaseDatabase.getInstance().getReference("vip_assignments").child(myProfileId)
-            .addValueEventListener(new ValueEventListener() {
-                @Override public void onDataChange(@NonNull DataSnapshot snap) {
-                    if (snap.exists()) applyVipSnap(snap);
-                }
-                @Override public void onCancelled(@NonNull DatabaseError e) {}
-            });
-        FirebaseDatabase.getInstance().getReference("users").child(myProfileId)
-            .addValueEventListener(new ValueEventListener() {
-                @Override public void onDataChange(@NonNull DataSnapshot snap) {
-                    if (!snap.exists()) return;
-                    int v = (int) getLongVal(snap, "vipLevel");
-                    long expire = getLongVal(snap, "vipExpireAt");
-                    if (expire == 0) expire = getLongVal(snap, "vipExpireTs");
-                    if (expire > 0 && System.currentTimeMillis() > expire) v = 0;
-                    if (v != myVipLevel) {
-                        myVipLevel = v;
-                        prefs.edit().putInt("VIP_LEVEL", v).apply();
-                    }
-                    updateVipUI();
-                }
-                @Override public void onCancelled(@NonNull DatabaseError e) {}
-            });
-    }
     private void applyVipSnap(DataSnapshot snap) {
-        try {
-            String lvlStr = snap.child("vipLevel").getValue() == null ? "0" : String.valueOf(snap.child("vipLevel").getValue());
-            int v = 0;
-            try { v = Integer.parseInt(lvlStr); } catch (Exception ignored) {}
-            long expire = 0;
-            try { Object ex = snap.child("expireAt").getValue(); if (ex != null) expire = Long.parseLong(String.valueOf(ex)); } catch (Exception ignored) {}
-            if (expire == 0) { try { Object ex2 = snap.child("expireTs").getValue(); if (ex2 != null) expire = Long.parseLong(String.valueOf(ex2)); } catch (Exception ignored) {} }
-            if (expire > 0 && System.currentTimeMillis() > expire) v = 0;
-            if (v == 0 && myVipLevel > 0 && expire == 0) return;
-            if (v != myVipLevel) {
-                myVipLevel = v;
-                prefs.edit().putInt("VIP_LEVEL", v).apply();
-                updateVipUI();
-            } else updateVipUI();
-        } catch (Exception ignored) {}
+        try { String lvlStr = snap.child("vipLevel").getValue() == null ? "0" : String.valueOf(snap.child("vipLevel").getValue()); int v = 0; try { v = Integer.parseInt(lvlStr); } catch (Exception ignored) {} long expire = 0; try { Object ex = snap.child("expireAt").getValue(); if (ex != null) expire = Long.parseLong(String.valueOf(ex)); } catch (Exception ignored) {} if (expire == 0) { try { Object ex2 = snap.child("expireTs").getValue(); if (ex2 != null) expire = Long.parseLong(String.valueOf(ex2)); } catch (Exception ignored) {} } if (expire > 0 && System.currentTimeMillis() > expire) v = 0; if (v == 0 && myVipLevel > 0 && expire == 0) return; if (v != myVipLevel) { myVipLevel = v; prefs.edit().putInt("VIP_LEVEL", v).apply(); updateVipUI(); } else updateVipUI(); } catch (Exception ignored) {}
     }
     private void updateVipUI() {
         if (txtVipBadge == null) return;
-        if (myVipLevel >= 1 && myVipLevel <= 8) {
-            String[] emojis = {"", "🐅", "🐯", "🦅", "🔥", "🐉", "👑", "🐲", "💜"};
-            txtVipBadge.setText(emojis[myVipLevel] + " VIP " + myVipLevel);
-            GradientDrawable bg=new GradientDrawable();
-            bg.setColors(new int[]{Color.parseColor("#FFD700"), Color.parseColor("#FF9800")});
-            bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-            bg.setCornerRadius(20);
-            txtVipBadge.setBackground(bg);
-            txtVipBadge.setTextColor(Color.parseColor("#0A0518"));
-            txtVipBadge.setVisibility(View.VISIBLE);
-            if (txtVipCenterStatus != null) txtVipCenterStatus.setText("✅ VIP " + myVipLevel + " Active  •  Tap to View  >");
-        } else {
-            txtVipBadge.setVisibility(View.GONE);
-            if (txtVipCenterStatus != null) txtVipCenterStatus.setText("VIP 1 - VIP 8  •  Tap to View  >");
-        }
+        if (myVipLevel >= 1 && myVipLevel <= 8) { String[] emojis = {"", "🐅", "🐯", "🦅", "🔥", "🐉", "👑", "🐲", "💜"}; txtVipBadge.setText(emojis[myVipLevel] + " VIP " + myVipLevel); GradientDrawable bg=new GradientDrawable(); bg.setColors(new int[]{Color.parseColor("#FFD700"), Color.parseColor("#FF9800")}); bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); bg.setCornerRadius(20); txtVipBadge.setBackground(bg); txtVipBadge.setTextColor(Color.parseColor("#0A0518")); txtVipBadge.setVisibility(View.VISIBLE); if (txtVipCenterStatus != null) txtVipCenterStatus.setText("✅ VIP " + myVipLevel + " Active  •  Tap to View  >"); } else { txtVipBadge.setVisibility(View.GONE); if (txtVipCenterStatus != null) txtVipCenterStatus.setText("VIP 1 - VIP 8  •  Tap to View  >"); }
     }
-    private void copyId() {
-        if (myAnyId.isEmpty()) return;
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("ID", myAnyId));
-        Toast.makeText(this, "ID Copied: " + myAnyId, Toast.LENGTH_SHORT).show();
-    }
-    private void openStore() {
-        try {
-            Intent i = new Intent(MeActivity.this, StoreActivity.class);
-            startActivity(i);
-        } catch (Exception e) {
-            Toast.makeText(this, "Store khulte parchi na", Toast.LENGTH_SHORT).show();
-        }
-    }
-    private void openAgency() {
-        if (!isAgencyActive) { Toast.makeText(this, "You are not an Agency yet", Toast.LENGTH_SHORT).show(); return; }
-        String uid = firebaseUid;
-        if (uid.isEmpty()) { FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser(); if (fu != null) uid = fu.getUid(); }
-        if (uid.isEmpty()) uid = prefs.getString("FIREBASE_UID", "");
-        Intent i = new Intent(this, AgencyDashboardActivity.class);
-        i.putExtra("AGENCY_OWNER_ID", uid);
-        i.putExtra("AGENCY_UID", uid);
-        i.putExtra("AGENCY_PROFILE_ID", myProfileId);
-        i.putExtra("PROFILE_ID", myProfileId);
-        i.putExtra("AGENCY_NAME", prefs.getString("AGENCY_NAME", "SR Agency"));
-        startActivity(i);
-    }
-    private void openHostCenter() {
-        if (!isHostActive) { Toast.makeText(this, "You are not a Host yet", Toast.LENGTH_SHORT).show(); return; }
-        try {
-            Intent i = new Intent(this, HostCenterActivity.class);
-            i.putExtra("HOST_UID", firebaseUid);
-            i.putExtra("HOST_PROFILE_ID", myProfileId);
-            i.putExtra("HOST_ANY_ID", myProfileId);
-            i.putExtra("PROFILE_ID", myProfileId);
-            i.putExtra("HOST_AGENCY_ID", prefs.getString("HOST_AGENCY_ID", ""));
-            i.putExtra("HOST_AGENCY_NAME", prefs.getString("HOST_AGENCY_NAME", ""));
-            startActivity(i);
-        } catch (Exception e) {
-            try { Intent i2 = new Intent(this, HostPolicyActivity.class);
-                i2.putExtra("HOST_PROFILE_ID", myProfileId);
-                i2.putExtra("PROFILE_ID", myProfileId);
-                startActivity(i2);
-            }
-            catch (Exception e2) { Toast.makeText(this, "Host Center - Coming Soon", Toast.LENGTH_SHORT).show(); }
-        }
-    }
-    private void applyRoleVisibility() {
-        boolean cacheAgency = prefs.getBoolean("IS_AGENCY", false);
-        boolean cacheActive = prefs.getBoolean("AGENCY_ACTIVE", false);
-        boolean rtdbAgency = prefs.getBoolean("RTDB_IS_AGENCY", false);
-        boolean showAgency = (cacheAgency && cacheActive) || (rtdbAgency && cacheActive) || (cacheAgency && rtdbAgency);
-        if(cacheAgency && prefs.getBoolean("AGENCY_EVER", false)) showAgency = cacheActive || true;
-        boolean showHost = prefs.getBoolean("IS_HOST", false) && prefs.getBoolean("HOST_ACTIVE", false);
-        isAgencyActive = showAgency; isHostActive = showHost;
-        if (agencyToolView != null) agencyToolView.setVisibility(showAgency ? View.VISIBLE : View.GONE);
-        if (hostCenterRowView != null) hostCenterRowView.setVisibility(showHost ? View.VISIBLE : View.GONE);
-        if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText());
-    }
+    private void copyId() { if (myAnyId.isEmpty()) return; ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE); cm.setPrimaryClip(ClipData.newPlainText("ID", myAnyId)); Toast.makeText(this, "ID Copied: " + myAnyId, Toast.LENGTH_SHORT).show(); }
+    private void openStore() { try { Intent i = new Intent(MeActivity.this, StoreActivity.class); startActivity(i); } catch (Exception e) { Toast.makeText(this, "Store khulte parchi na", Toast.LENGTH_SHORT).show(); } }
+    private void openAgency() { if (!isAgencyActive) { Toast.makeText(this, "You are not an Agency yet", Toast.LENGTH_SHORT).show(); return; } String uid = firebaseUid; if (uid.isEmpty()) { FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser(); if (fu != null) uid = fu.getUid(); } if (uid.isEmpty()) uid = prefs.getString("FIREBASE_UID", ""); Intent i = new Intent(this, AgencyDashboardActivity.class); i.putExtra("AGENCY_OWNER_ID", uid); i.putExtra("AGENCY_UID", uid); i.putExtra("AGENCY_PROFILE_ID", myProfileId); i.putExtra("PROFILE_ID", myProfileId); i.putExtra("AGENCY_NAME", prefs.getString("AGENCY_NAME", "SR Agency")); startActivity(i); }
+    private void openHostCenter() { if (!isHostActive) { Toast.makeText(this, "You are not a Host yet", Toast.LENGTH_SHORT).show(); return; } try { Intent i = new Intent(this, HostCenterActivity.class); i.putExtra("HOST_UID", firebaseUid); i.putExtra("HOST_PROFILE_ID", myProfileId); i.putExtra("HOST_ANY_ID", myProfileId); i.putExtra("PROFILE_ID", myProfileId); i.putExtra("HOST_AGENCY_ID", prefs.getString("HOST_AGENCY_ID", "")); i.putExtra("HOST_AGENCY_NAME", prefs.getString("HOST_AGENCY_NAME", "")); startActivity(i); } catch (Exception e) { try { Intent i2 = new Intent(this, HostPolicyActivity.class); i2.putExtra("HOST_PROFILE_ID", myProfileId); i2.putExtra("PROFILE_ID", myProfileId); startActivity(i2); } catch (Exception e2) { Toast.makeText(this, "Host Center - Coming Soon", Toast.LENGTH_SHORT).show(); } } }
+    private void applyRoleVisibility() { boolean cacheAgency = prefs.getBoolean("IS_AGENCY", false); boolean cacheActive = prefs.getBoolean("AGENCY_ACTIVE", false); boolean rtdbAgency = prefs.getBoolean("RTDB_IS_AGENCY", false); boolean showAgency = (cacheAgency && cacheActive) || (rtdbAgency && cacheActive) || (cacheAgency && rtdbAgency); if(cacheAgency && prefs.getBoolean("AGENCY_EVER", false)) showAgency = cacheActive || true; boolean showHost = prefs.getBoolean("IS_HOST", false) && prefs.getBoolean("HOST_ACTIVE", false); isAgencyActive = showAgency; isHostActive = showHost; if (agencyToolView != null) agencyToolView.setVisibility(showAgency ? View.VISIBLE : View.GONE); if (hostCenterRowView != null) hostCenterRowView.setVisibility(showHost ? View.VISIBLE : View.GONE); if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText()); }
     private void listenFirestoreRole() {
-        try {
-            FirebaseFirestore db = FirebaseFirestore.getInstance();
-            if (!myAnyId.isEmpty()) {
-                db.collection("agencies").document(myAnyId).addSnapshotListener((snap, e) -> {
-                    if (e != null) return;
-                    if (snap != null && snap.exists()) {
-                        Object st = snap.get("status"); String status = st == null ? "" : String.valueOf(st).toLowerCase();
-                        boolean active = !"blocked".equals(status) && !"rejected".equals(status) && !"pending".equals(status);
-                        if (status.isEmpty()) active = true;
-                        prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", active).putBoolean("AGENCY_EVER", true).apply();
-                        Object nm = snap.get("name"); if (nm != null) prefs.edit().putString("AGENCY_NAME", String.valueOf(nm)).apply();
-                    } else {
-                        boolean rtdbAgency = prefs.getBoolean("RTDB_IS_AGENCY", false);
-                        boolean ever = prefs.getBoolean("AGENCY_EVER", false);
-                        if (!rtdbAgency && !ever) prefs.edit().putBoolean("IS_AGENCY", false).putBoolean("AGENCY_ACTIVE", false).apply();
-                    }
-                    applyRoleVisibility();
-                });
-                if (!firebaseUid.isEmpty()) {
-                    db.collection("agencies").document(firebaseUid).addSnapshotListener((snap, e) -> {
-                        if (e != null) return;
-                        if (snap != null && snap.exists()) {
-                            Object st = snap.get("status"); String status = st == null ? "" : String.valueOf(st).toLowerCase();
-                            boolean active = !"blocked".equals(status) && !"rejected".equals(status);
-                            prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", active).putBoolean("AGENCY_EVER", true).apply();
-                            applyRoleVisibility();
-                        }
-                    });
-                    db.collection("agencies").whereEqualTo("ownerUid", firebaseUid).addSnapshotListener((snaps, e) -> {
-                        if (e != null || snaps == null) return;
-                        if (!snaps.isEmpty()) { prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", true).putBoolean("AGENCY_EVER", true).apply(); applyRoleVisibility(); }
-                    });
-                }
+        try { FirebaseFirestore db = FirebaseFirestore.getInstance();
+            if (!myAnyId.isEmpty()) { db.collection("agencies").document(myAnyId).addSnapshotListener((snap, e) -> { if (e != null) return; if (snap != null && snap.exists()) { Object st = snap.get("status"); String status = st == null ? "" : String.valueOf(st).toLowerCase(); boolean active = !"blocked".equals(status) && !"rejected".equals(status) && !"pending".equals(status); if (status.isEmpty()) active = true; prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", active).putBoolean("AGENCY_EVER", true).apply(); Object nm = snap.get("name"); if (nm != null) prefs.edit().putString("AGENCY_NAME", String.valueOf(nm)).apply(); } else { boolean rtdbAgency = prefs.getBoolean("RTDB_IS_AGENCY", false); boolean ever = prefs.getBoolean("AGENCY_EVER", false); if (!rtdbAgency && !ever) prefs.edit().putBoolean("IS_AGENCY", false).putBoolean("AGENCY_ACTIVE", false).apply(); } applyRoleVisibility(); });
+                if (!firebaseUid.isEmpty()) { db.collection("agencies").document(firebaseUid).addSnapshotListener((snap, e) -> { if (e != null) return; if (snap != null && snap.exists()) { Object st = snap.get("status"); String status = st == null ? "" : String.valueOf(st).toLowerCase(); boolean active = !"blocked".equals(status) && !"rejected".equals(status); prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", active).putBoolean("AGENCY_EVER", true).apply(); applyRoleVisibility(); } }); db.collection("agencies").whereEqualTo("ownerUid", firebaseUid).addSnapshotListener((snaps, e) -> { if (e != null || snaps == null) return; if (!snaps.isEmpty()) { prefs.edit().putBoolean("IS_AGENCY", true).putBoolean("AGENCY_ACTIVE", true).putBoolean("AGENCY_EVER", true).apply(); applyRoleVisibility(); } }); }
             }
-            if (!firebaseUid.isEmpty()) {
-                db.collection("hosts").document(firebaseUid).addSnapshotListener((snap, e) -> {
-                    if (e != null) return;
-                    if (snap != null && snap.exists()) prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply();
-                    else { boolean rtdbHost = prefs.getBoolean("RTDB_IS_HOST", false); if (!rtdbHost) prefs.edit().putBoolean("IS_HOST", false).putBoolean("HOST_ACTIVE", false).apply(); }
-                    applyRoleVisibility();
-                });
-                db.collection("hosts").whereEqualTo("ownerUid", firebaseUid).addSnapshotListener((snaps, e) -> {
-                    if (e != null || snaps == null) return;
-                    if (!snaps.isEmpty()) { prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply(); applyRoleVisibility(); }
-                });
-                if (!myAnyId.isEmpty()) {
-                    db.collection("hosts").document(myAnyId).addSnapshotListener((snap, e) -> {
-                        if (e != null) return;
-                        if (snap != null && snap.exists()) { prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply(); applyRoleVisibility(); }
-                    });
-                }
-            }
+            if (!firebaseUid.isEmpty()) { db.collection("hosts").document(firebaseUid).addSnapshotListener((snap, e) -> { if (e != null) return; if (snap != null && snap.exists()) prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply(); else { boolean rtdbHost = prefs.getBoolean("RTDB_IS_HOST", false); if (!rtdbHost) prefs.edit().putBoolean("IS_HOST", false).putBoolean("HOST_ACTIVE", false).apply(); } applyRoleVisibility(); }); db.collection("hosts").whereEqualTo("ownerUid", firebaseUid).addSnapshotListener((snaps, e) -> { if (e != null || snaps == null) return; if (!snaps.isEmpty()) { prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply(); applyRoleVisibility(); } }); if (!myAnyId.isEmpty()) { db.collection("hosts").document(myAnyId).addSnapshotListener((snap, e) -> { if (e != null) return; if (snap != null && snap.exists()) { prefs.edit().putBoolean("IS_HOST", true).putBoolean("HOST_ACTIVE", true).apply(); applyRoleVisibility(); } }); } }
         } catch (Exception ignored) {}
     }
-    private void openWalletDialog() {
-        try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); }
-        catch (Exception e) { Toast.makeText(this, "Wallet - Coming Soon", Toast.LENGTH_SHORT).show(); }
-    }
-    private void showRechargeLocked() {
-        try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); }
-        catch (Exception e) { Toast.makeText(this, "Recharge - Coming Soon", Toast.LENGTH_SHORT).show(); }
-    }
-    @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {} }
-    private TextView addCountItem(LinearLayout parent, String num, String label, Runnable onClick) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER);
-        box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        box.setOnClickListener(v -> onClick.run()); parent.addView(box);
-        TextView tvNum = new TextView(this); tvNum.setText(num); tvNum.setTextColor(Color.WHITE); tvNum.setTextSize(18); tvNum.setTypeface(null, Typeface.BOLD); box.addView(tvNum);
-        TextView tvLabel = new TextView(this); tvLabel.setText(label); tvLabel.setTextColor(Color.parseColor("#B0BEC5")); tvLabel.setTextSize(12); box.addView(tvLabel);
-        return tvNum;
-    }
-    private LinearLayout makeBigCard(String title, String sub, String bgColor, int titleColor) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(25, 20, 25, 20);
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.parseColor(bgColor)); bg.setCornerRadius(24); box.setBackground(bg);
-        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(titleColor); t1.setTextSize(17); t1.setTypeface(null, Typeface.BOLD); t1.setGravity(Gravity.CENTER); box.addView(t1);
-        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor("#FFFFFF")); t2.setTextSize(12); t2.setGravity(Gravity.CENTER); box.addView(t2);
-        return box;
-    }
+    private void openWalletDialog() { try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); } catch (Exception e) { Toast.makeText(this, "Wallet - Coming Soon", Toast.LENGTH_SHORT).show(); } }
+    private void showRechargeLocked() { try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); } catch (Exception e) { Toast.makeText(this, "Recharge - Coming Soon", Toast.LENGTH_SHORT).show(); } }
+    @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {} try{ if(uidWalletRef!=null && uidWalletListener!=null) uidWalletRef.removeEventListener(uidWalletListener); if(mappingRef!=null && mappingListener!=null) mappingRef.removeEventListener(mappingListener); }catch(Exception ignored){} }
+    private TextView addCountItem(LinearLayout parent, String num, String label, Runnable onClick) { LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); box.setOnClickListener(v -> onClick.run()); parent.addView(box); TextView tvNum = new TextView(this); tvNum.setText(num); tvNum.setTextColor(Color.WHITE); tvNum.setTextSize(18); tvNum.setTypeface(null, Typeface.BOLD); box.addView(tvNum); TextView tvLabel = new TextView(this); tvLabel.setText(label); tvLabel.setTextColor(Color.parseColor("#B0BEC5")); tvLabel.setTextSize(12); box.addView(tvLabel); return tvNum; }
+    private LinearLayout makeBigCard(String title, String sub, String bgColor, int titleColor) { LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(25, 20, 25, 20); GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.parseColor(bgColor)); bg.setCornerRadius(24); box.setBackground(bg); TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(titleColor); t1.setTextSize(17); t1.setTypeface(null, Typeface.BOLD); t1.setGravity(Gravity.CENTER); box.addView(t1); TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor("#FFFFFF")); t2.setTextSize(12); t2.setGravity(Gravity.CENTER); box.addView(t2); return box; }
     private LinearLayout addToolItem(LinearLayout parent, String icon, String label) { return addToolItem(parent, icon, label, v -> Toast.makeText(this, label + " - Coming Soon", Toast.LENGTH_SHORT).show()); }
-    private LinearLayout addToolItem(LinearLayout parent, String icon, String label, View.OnClickListener click) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER);
-        box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        box.setOnClickListener(click); parent.addView(box);
-        TextView iv = new TextView(this); iv.setText(icon); iv.setTextSize(30); iv.setGravity(Gravity.CENTER); box.addView(iv);
-        TextView tv = new TextView(this); tv.setText(label); tv.setTextColor(Color.WHITE); tv.setTextSize(12); tv.setGravity(Gravity.CENTER); box.addView(tv);
-        return box;
-    }
+    private LinearLayout addToolItem(LinearLayout parent, String icon, String label, View.OnClickListener click) { LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); box.setOnClickListener(click); parent.addView(box); TextView iv = new TextView(this); iv.setText(icon); iv.setTextSize(30); iv.setGravity(Gravity.CENTER); box.addView(iv); TextView tv = new TextView(this); tv.setText(label); tv.setTextColor(Color.WHITE); tv.setTextSize(12); tv.setGravity(Gravity.CENTER); box.addView(tv); return box; }
     private LinearLayout addMenuRow(LinearLayout parent, String title) { return addMenuRow(parent, title, v -> Toast.makeText(this, title + " - Coming Soon", Toast.LENGTH_SHORT).show()); }
-    private LinearLayout addMenuRow(LinearLayout parent, String title, View.OnClickListener click) {
-        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(30, 26, 30, 26); row.setOnClickListener(click); parent.addView(row);
-        TextView t = new TextView(this); t.setText(title); t.setTextColor(Color.WHITE); t.setTextSize(15); t.setTypeface(null, Typeface.BOLD);
-        t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); row.addView(t);
-        TextView arrow = new TextView(this); arrow.setText(">"); arrow.setTextColor(Color.parseColor("#B0BEC5")); arrow.setTextSize(16); arrow.setTypeface(null, Typeface.BOLD); row.addView(arrow);
-        return row;
-    }
-    private void goProfile() {
-        try { Intent i = new Intent(MeActivity.this, PublicProfileActivity.class); i.putExtra("TARGET_ANY_ID", myAnyId); i.putExtra("TARGET_9DIGIT_ID", myAnyId); i.putExtra("TARGET_NAME", prefs.getString("USER_NAME", "User")); startActivity(i); }
-        catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show(); }
-    }
+    private LinearLayout addMenuRow(LinearLayout parent, String title, View.OnClickListener click) { LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(30, 26, 30, 26); row.setOnClickListener(click); parent.addView(row); TextView t = new TextView(this); t.setText(title); t.setTextColor(Color.WHITE); t.setTextSize(15); t.setTypeface(null, Typeface.BOLD); t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); row.addView(t); TextView arrow = new TextView(this); arrow.setText(">"); arrow.setTextColor(Color.parseColor("#B0BEC5")); arrow.setTextSize(16); arrow.setTypeface(null, Typeface.BOLD); row.addView(arrow); return row; }
+    private void goProfile() { try { Intent i = new Intent(MeActivity.this, PublicProfileActivity.class); i.putExtra("TARGET_ANY_ID", myAnyId); i.putExtra("TARGET_9DIGIT_ID", myAnyId); i.putExtra("TARGET_NAME", prefs.getString("USER_NAME", "User")); startActivity(i); } catch (Exception e) { Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show(); } }
     private void showCountDialog(String type, String count) { new AlertDialog.Builder(this).setTitle(type + " - " + count).setMessage("Your " + type + " list will appear here.\n\nOnly you can see this.").setPositiveButton("OK", null).show(); }
     private String getCountryShortGlobal(String c){
-        if(c==null||c.isEmpty()) return "";
-        String cl=c.trim().toLowerCase();
-        if(cl.contains("bangladesh")||cl.equals("bd")||cl.contains("🇧🇩")) return "🇧🇩 BD";
-        if(cl.contains("india")||cl.equals("in")) return "🇮🇳 IN";
-        if(cl.contains("pakistan")||cl.equals("pk")) return "🇵🇰 PK";
-        if(cl.contains("nepal")||cl.equals("np")) return "🇳🇵 NP";
-        if(cl.contains("sri lanka")||cl.contains("srilanka")) return "🇱🇰 LK";
-        if(cl.contains("bhutan")) return "🇧🇹 BT";
-        if(cl.contains("afghanistan")) return "🇦🇫 AF";
-        if(cl.contains("myanmar")||cl.contains("burma")) return "🇲🇲 MM";
-        if(cl.contains("thailand")) return "🇹🇭 TH";
-        if(cl.contains("malaysia")) return "🇲🇾 MY";
-        if(cl.contains("indonesia")) return "🇮🇩 ID";
-        if(cl.contains("singapore")) return "🇸🇬 SG";
-        if(cl.contains("philippines")) return "🇵🇭 PH";
-        if(cl.contains("vietnam")) return "🇻🇳 VN";
-        if(cl.contains("cambodia")) return "🇰🇭 KH";
-        if(cl.contains("laos")) return "🇱🇦 LA";
-        if(cl.contains("china")) return "🇨🇳 CN";
-        if(cl.contains("hong kong")) return "🇭🇰 HK";
-        if(cl.contains("taiwan")) return "🇹🇼 TW";
-        if(cl.contains("japan")) return "🇯🇵 JP";
-        if(cl.contains("korea")) return "🇰🇷 KR";
-        if(cl.contains("mongolia")) return "🇲🇳 MN";
-        if(cl.contains("united arab")||cl.contains("uae")||cl.contains("dubai")||cl.contains("abu dhabi")) return "🇦🇪 AE";
-        if(cl.contains("saudi")) return "🇸🇦 SA";
-        if(cl.contains("qatar")) return "🇶🇦 QA";
-        if(cl.contains("kuwait")) return "🇰🇼 KW";
-        if(cl.contains("oman")) return "🇴🇲 OM";
-        if(cl.contains("bahrain")) return "🇧🇭 BH";
-        if(cl.contains("yemen")) return "🇾🇪 YE";
-        if(cl.contains("jordan")) return "🇯🇴 JO";
-        if(cl.contains("lebanon")) return "🇱🇧 LB";
-        if(cl.contains("iraq")) return "🇮🇶 IQ";
-        if(cl.contains("iran")) return "🇮🇷 IR";
-        if(cl.contains("israel")) return "🇮🇱 IL";
-        if(cl.contains("palestine")) return "🇵🇸 PS";
-        if(cl.contains("turkey")||cl.contains("turkiye")) return "🇹🇷 TR";
-        if(cl.contains("united states")||cl.contains("america")||cl.equals("us")||cl.equals("usa")) return "🇺🇸 US";
-        if(cl.contains("canada")) return "🇨🇦 CA";
-        if(cl.contains("mexico")) return "🇲🇽 MX";
-        if(cl.contains("brazil")) return "🇧🇷 BR";
-        if(cl.contains("argentina")) return "🇦🇷 AR";
-        if(cl.contains("chile")) return "🇨🇱 CL";
-        if(cl.contains("colombia")) return "🇨🇴 CO";
-        if(cl.contains("peru")) return "🇵🇪 PE";
-        if(cl.contains("venezuela")) return "🇻🇪 VE";
-        if(cl.contains("united kingdom")||cl.contains("uk")||cl.contains("england")||cl.contains("london")||cl.contains("britain")) return "🇬🇧 UK";
-        if(cl.contains("ireland")) return "🇮🇪 IE";
-        if(cl.contains("germany")) return "🇩🇪 DE";
-        if(cl.contains("france")) return "🇫🇷 FR";
-        if(cl.contains("italy")) return "🇮🇹 IT";
-        if(cl.contains("spain")) return "🇪🇸 ES";
-        if(cl.contains("portugal")) return "🇵🇹 PT";
-        if(cl.contains("netherlands")||cl.contains("holland")) return "🇳🇱 NL";
-        if(cl.contains("belgium")) return "🇧🇪 BE";
-        if(cl.contains("switzerland")) return "🇨🇭 CH";
-        if(cl.contains("austria")) return "🇦🇹 AT";
-        if(cl.contains("sweden")) return "🇸🇪 SE";
-        if(cl.contains("norway")) return "🇳🇴 NO";
-        if(cl.contains("denmark")) return "🇩🇰 DK";
-        if(cl.contains("finland")) return "🇫🇮 FI";
-        if(cl.contains("poland")) return "🇵🇱 PL";
-        if(cl.contains("greece")) return "🇬🇷 GR";
-        if(cl.contains("ukraine")) return "🇺🇦 UA";
-        if(cl.contains("russia")) return "🇷🇺 RU";
-        if(cl.contains("uzbekistan")) return "🇺🇿 UZ";
-        if(cl.contains("kazakhstan")) return "🇰🇿 KZ";
-        if(cl.contains("kyrgyzstan")) return "🇰🇬 KG";
-        if(cl.contains("tajikistan")) return "🇹🇯 TJ";
-        if(cl.contains("turkmenistan")) return "🇹🇲 TM";
-        if(cl.contains("australia")) return "🇦🇺 AU";
-        if(cl.contains("new zealand")) return "🇳🇿 NZ";
-        if(cl.contains("fiji")) return "🇫🇯 FJ";
-        if(cl.contains("egypt")) return "🇪🇬 EG";
-        if(cl.contains("morocco")) return "🇲🇦 MA";
-        if(cl.contains("algeria")) return "🇩🇿 DZ";
-        if(cl.contains("tunisia")) return "🇹🇳 TN";
-        if(cl.contains("libya")) return "🇱🇾 LY";
-        if(cl.contains("sudan")) return "🇸🇩 SD";
-        if(cl.contains("ethiopia")) return "🇪🇹 ET";
-        if(cl.contains("kenya")) return "🇰🇪 KE";
-        if(cl.contains("nigeria")) return "🇳🇬 NG";
-        if(cl.contains("ghana")) return "🇬🇭 GH";
-        if(cl.contains("south africa")) return "🇿🇦 ZA";
-        if(cl.contains("angola")) return "🇦🇴 AO";
-        if(cl.contains("zimbabwe")) return "🇿🇼 ZW";
-        return "🌍 " + c.trim();
+        if(c==null||c.isEmpty()) return ""; String cl=c.trim().toLowerCase();
+        if(cl.contains("bangladesh")||cl.equals("bd")||cl.contains("🇧🇩")) return "🇧🇩 BD"; if(cl.contains("india")||cl.equals("in")) return "🇮🇳 IN"; if(cl.contains("pakistan")||cl.equals("pk")) return "🇵🇰 PK"; if(cl.contains("nepal")||cl.equals("np")) return "🇳🇵 NP"; if(cl.contains("sri lanka")||cl.contains("srilanka")) return "🇱🇰 LK"; if(cl.contains("bhutan")) return "🇧🇹 BT"; if(cl.contains("afghanistan")) return "🇦🇫 AF"; if(cl.contains("myanmar")||cl.contains("burma")) return "🇲🇲 MM"; if(cl.contains("thailand")) return "🇹🇭 TH"; if(cl.contains("malaysia")) return "🇲🇾 MY"; if(cl.contains("indonesia")) return "🇮🇩 ID"; if(cl.contains("singapore")) return "🇸🇬 SG"; if(cl.contains("philippines")) return "🇵🇭 PH"; if(cl.contains("vietnam")) return "🇻🇳 VN"; if(cl.contains("cambodia")) return "🇰🇭 KH"; if(cl.contains("laos")) return "🇱🇦 LA"; if(cl.contains("china")) return "🇨🇳 CN"; if(cl.contains("hong kong")) return "🇭🇰 HK"; if(cl.contains("taiwan")) return "🇹🇼 TW"; if(cl.contains("japan")) return "🇯🇵 JP"; if(cl.contains("korea")) return "🇰🇷 KR"; if(cl.contains("mongolia")) return "🇲🇳 MN"; if(cl.contains("united arab")||cl.contains("uae")||cl.contains("dubai")||cl.contains("abu dhabi")) return "🇦🇪 AE"; if(cl.contains("saudi")) return "🇸🇦 SA"; if(cl.contains("qatar")) return "🇶🇦 QA"; if(cl.contains("kuwait")) return "🇰🇼 KW"; if(cl.contains("oman")) return "🇴🇲 OM"; if(cl.contains("bahrain")) return "🇧🇭 BH"; if(cl.contains("yemen")) return "🇾🇪 YE"; if(cl.contains("jordan")) return "🇯🇴 JO"; if(cl.contains("lebanon")) return "🇱🇧 LB"; if(cl.contains("iraq")) return "🇮🇶 IQ"; if(cl.contains("iran")) return "🇮🇷 IR"; if(cl.contains("israel")) return "🇮🇱 IL"; if(cl.contains("palestine")) return "🇵🇸 PS"; if(cl.contains("turkey")||cl.contains("turkiye")) return "🇹🇷 TR"; if(cl.contains("united states")||cl.contains("america")||cl.equals("us")||cl.equals("usa")) return "🇺🇸 US"; if(cl.contains("canada")) return "🇨🇦 CA"; if(cl.contains("mexico")) return "🇲🇽 MX"; if(cl.contains("brazil")) return "🇧🇷 BR"; if(cl.contains("argentina")) return "🇦🇷 AR"; if(cl.contains("chile")) return "🇨🇱 CL"; if(cl.contains("colombia")) return "🇨🇴 CO"; if(cl.contains("peru")) return "🇵🇪 PE"; if(cl.contains("venezuela")) return "🇻🇪 VE"; if(cl.contains("united kingdom")||cl.contains("uk")||cl.contains("england")||cl.contains("london")||cl.contains("britain")) return "🇬🇧 UK"; if(cl.contains("ireland")) return "🇮🇪 IE"; if(cl.contains("germany")) return "🇩🇪 DE"; if(cl.contains("france")) return "🇫🇷 FR"; if(cl.contains("italy")) return "🇮🇹 IT"; if(cl.contains("spain")) return "🇪🇸 ES"; if(cl.contains("portugal")) return "🇵🇹 PT"; if(cl.contains("netherlands")||cl.contains("holland")) return "🇳🇱 NL"; if(cl.contains("belgium")) return "🇧🇪 BE"; if(cl.contains("switzerland")) return "🇨🇭 CH"; if(cl.contains("austria")) return "🇦🇹 AT"; if(cl.contains("sweden")) return "🇸🇪 SE"; if(cl.contains("norway")) return "🇳🇴 NO"; if(cl.contains("denmark")) return "🇩🇰 DK"; if(cl.contains("finland")) return "🇫🇮 FI"; if(cl.contains("poland")) return "🇵🇱 PL"; if(cl.contains("greece")) return "🇬🇷 GR"; if(cl.contains("ukraine")) return "🇺🇦 UA"; if(cl.contains("russia")) return "🇷🇺 RU"; if(cl.contains("uzbekistan")) return "🇺🇿 UZ"; if(cl.contains("kazakhstan")) return "🇰🇿 KZ"; if(cl.contains("kyrgyzstan")) return "🇰🇬 KG"; if(cl.contains("tajikistan")) return "🇹🇯 TJ"; if(cl.contains("turkmenistan")) return "🇹🇲 TM"; if(cl.contains("australia")) return "🇦🇺 AU"; if(cl.contains("new zealand")) return "🇳🇿 NZ"; if(cl.contains("fiji")) return "🇫🇯 FJ"; if(cl.contains("egypt")) return "🇪🇬 EG"; if(cl.contains("morocco")) return "🇲🇦 MA"; if(cl.contains("algeria")) return "🇩🇿 DZ"; if(cl.contains("tunisia")) return "🇹🇳 TN"; if(cl.contains("libya")) return "🇱🇾 LY"; if(cl.contains("sudan")) return "🇸🇩 SD"; if(cl.contains("ethiopia")) return "🇪🇹 ET"; if(cl.contains("kenya")) return "🇰🇪 KE"; if(cl.contains("nigeria")) return "🇳🇬 NG"; if(cl.contains("ghana")) return "🇬🇭 GH"; if(cl.contains("south africa")) return "🇿🇦 ZA"; if(cl.contains("angola")) return "🇦🇴 AO"; if(cl.contains("zimbabwe")) return "🇿🇼 ZW"; return "🌍 " + c.trim();
     }
-    private String getGenderIconPremium(String g){
-        if(g==null) return "";
-        String gl=g.trim().toLowerCase();
-        if(gl.contains("female")||gl.contains("girl")||gl.contains("woman")||gl.equals("f")||gl.equals("lady")) return "♀️";
-        if(gl.contains("male")||gl.contains("boy")||gl.contains("man")||gl.equals("m")) return "♂️";
-        return "";
-    }
-    private String getGenderCountryText() {
-        String g = prefs.getString("USER_GENDER", "");
-        String c = prefs.getString("USER_COUNTRY", "");
-        String countryShort = getCountryShortGlobal(c);
-        String genderIcon = getGenderIconPremium(g);
-        String base = "";
-        if (!genderIcon.isEmpty() && !countryShort.isEmpty()) base = genderIcon + " | " + countryShort;
-        else if (!countryShort.isEmpty()) base = countryShort;
-        else if (!genderIcon.isEmpty()) base = genderIcon;
-        else if (!g.isEmpty()) base = g;
-        else base = "Complete Your Profile";
-        boolean showAgency = prefs.getBoolean("IS_AGENCY", false) && prefs.getBoolean("AGENCY_ACTIVE", false);
-        if(!showAgency && prefs.getBoolean("AGENCY_EVER", false) && prefs.getBoolean("IS_AGENCY", false)) showAgency=true;
-        if (showAgency) base = base + "  |  🏷️ AGENCY";
-        if (prefs.getBoolean("IS_SELLER", false)) base = base + "  |  🏪 SELLER";
-        return base;
-    }
-    @Override protected void onResume() { super.onResume(); showFromPrefs(); applyRoleVisibility(); applySellerVisibility(); loadMeData(); }
+    private String getGenderIconPremium(String g){ if(g==null) return ""; String gl=g.trim().toLowerCase(); if(gl.contains("female")||gl.contains("girl")||gl.contains("woman")||gl.equals("f")||gl.equals("lady")) return "♀️"; if(gl.contains("male")||gl.contains("boy")||gl.contains("man")||gl.equals("m")) return "♂️"; return ""; }
+    private String getGenderCountryText() { String g = prefs.getString("USER_GENDER", ""); String c = prefs.getString("USER_COUNTRY", ""); String countryShort = getCountryShortGlobal(c); String genderIcon = getGenderIconPremium(g); String base = ""; if (!genderIcon.isEmpty() && !countryShort.isEmpty()) base = genderIcon + " | " + countryShort; else if (!countryShort.isEmpty()) base = countryShort; else if (!genderIcon.isEmpty()) base = genderIcon; else if (!g.isEmpty()) base = g; else base = "Complete Your Profile"; boolean showAgency = prefs.getBoolean("IS_AGENCY", false) && prefs.getBoolean("AGENCY_ACTIVE", false); if(!showAgency && prefs.getBoolean("AGENCY_EVER", false) && prefs.getBoolean("IS_AGENCY", false)) showAgency=true; if (showAgency) base = base + "  |  🏷️ AGENCY"; if (prefs.getBoolean("IS_SELLER", false)) base = base + "  |  🏪 SELLER"; return base; }
+    @Override protected void onResume() { super.onResume(); showFromPrefs(); applyRoleVisibility(); applySellerVisibility(); loadMeData(); startGlobalWalletListeners(); }
     private void showFromPrefs() {
-        String name = prefs.getString("USER_NAME", "User");
-        String photo = getCachedPhoto();
+        String name = prefs.getString("USER_NAME", "User"); String photo = getCachedPhoto();
         myAnyId = getMyAnyIdFromPrefs(); myProfileId = myAnyId; myVipLevel = prefs.getInt("VIP_LEVEL", 0);
-        myWealthLevel = prefs.getInt("WEALTH_LEVEL", 1);
-        myCharmLevel = prefs.getInt("CHARM_LEVEL", 1);
-        if (myWealthLevel < 1) myWealthLevel = 1;
-        if (myCharmLevel < 1) myCharmLevel = 1;
-        myTotalSending = prefs.getLong("TOTAL_SENDING", 0);
-        myTotalReceiving = prefs.getLong("TOTAL_RECEIVING", 0);
-        // Wallet - Local mirror theke - FIX: 2 tar moddhe boro ta nibo, 0 diye muchbo na
+        myWealthLevel = prefs.getInt("WEALTH_LEVEL", 1); myCharmLevel = prefs.getInt("CHARM_LEVEL", 1);
+        if (myWealthLevel < 1) myWealthLevel = 1; if (myCharmLevel < 1) myCharmLevel = 1;
+        myTotalSending = prefs.getLong("TOTAL_SENDING", 0); myTotalReceiving = prefs.getLong("TOTAL_RECEIVING", 0);
         long fromMain = getSharedPreferences("main_wallet", MODE_PRIVATE).getLong("wallet_coins", 0);
         long fromSr = prefs.getLong("WALLET_COINS", walletCoins);
         walletCoins = Math.max(fromMain, Math.max(fromSr, walletCoins));
-        if (txtName != null) txtName.setText(name);
-        if (txtId != null) txtId.setText("ID: " + myAnyId);
-        if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText());
-        if (txtWalletCoins != null) txtWalletCoins.setText("Coins: " + walletCoins);
-        updateVipUI(); updateLevelBadge();
-        if(!photo.isEmpty()) showPhoto(photo, imgAvatar);
+        if (txtName != null) txtName.setText(name); if (txtId != null) txtId.setText("ID: " + myAnyId); if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText()); if (txtWalletCoins != null) txtWalletCoins.setText("Coins: " + walletCoins);
+        updateVipUI(); updateLevelBadge(); if(!photo.isEmpty()) showPhoto(photo, imgAvatar);
     }
     private void loadMeData() {
         if (userRef == null) return; if (rtdbListenerStarted) return; rtdbListenerStarted = true;
+        startGlobalWalletListeners();
         userRef.addValueEventListener(new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot snap) {
                 try {
-                    if (!snap.exists()) {
-                        if (!firebaseUid.isEmpty() && !firebaseUid.equals(myAnyId)) {
-                            userRef = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid);
-                            rtdbListenerStarted = false;
-                            loadMeData();
-                        }
-                        return;
-                    }
+                    if (!snap.exists()) { if (!firebaseUid.isEmpty() && !firebaseUid.equals(myAnyId)) { userRef = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid); rtdbListenerStarted = false; loadMeData(); } return; }
                     String name = getStr(snap, "name", prefs.getString("USER_NAME", "User"));
-                    String id = getStr(snap, "profileId", "");
-                    if (id.isEmpty()) id = getStr(snap, "anyId", "");
-                    if (id.isEmpty()) id = getStr(snap, "myId", "");
-                    if (id.isEmpty()) id = getStr(snap, "idNumber", "");
-                    if (id.isEmpty()) id = getStr(snap, "my9DigitId", "");
-                    if (id.isEmpty()) id = getStr(snap, "nineDigitId", "");
-                    if (id.isEmpty()) id = getStr(snap, "srId", "");
-                    if (id.isEmpty()) id = getStr(snap, "userId", "");
-                    if (id.isEmpty()) id = snap.getKey() == null ? myAnyId : snap.getKey();
-                    String country = getStr(snap, "country", prefs.getString("USER_COUNTRY", ""));
-                    String gender = getStr(snap, "gender", prefs.getString("USER_GENDER", ""));
-                    String photo = getStr(snap, "photoUrl", "");
-                    if (photo.isEmpty()) photo = getStr(snap, "photo", "");
-                    if (photo.isEmpty()) photo = getStr(snap, "photoBase64", "");
+                    String id = getStr(snap, "profileId", ""); if (id.isEmpty()) id = getStr(snap, "anyId", ""); if (id.isEmpty()) id = getStr(snap, "myId", ""); if (id.isEmpty()) id = getStr(snap, "idNumber", ""); if (id.isEmpty()) id = getStr(snap, "my9DigitId", ""); if (id.isEmpty()) id = getStr(snap, "nineDigitId", ""); if (id.isEmpty()) id = getStr(snap, "srId", ""); if (id.isEmpty()) id = getStr(snap, "userId", ""); if (id.isEmpty()) id = snap.getKey() == null ? myAnyId : snap.getKey();
+                    String country = getStr(snap, "country", prefs.getString("USER_COUNTRY", "")); String gender = getStr(snap, "gender", prefs.getString("USER_GENDER", ""));
+                    String photo = getStr(snap, "photoUrl", ""); if (photo.isEmpty()) photo = getStr(snap, "photo", ""); if (photo.isEmpty()) photo = getStr(snap, "photoBase64", "");
                     followCount = getStr(snap, "followCount", "0"); fansCount = getStr(snap, "fansCount", "0"); visitorCount = getStr(snap, "visitorCount", "0");
-                    // ===== WALLET - FIXED =====
-                    // Age: coins==0 hole sendingCoins diye overwrite hoto + sync(0) diye local muchto - eita e bug chilo
-                    // Ekhon: coins field na thakle (-1) kichu korbo na, coins 0 holeo local muchbo na
-                    long coinsFromFirebase = getCoinsFromSnap(snap);
-                    long coinsLong;
-                    if(coinsFromFirebase == -1){
-                        // Firebase e coins field e nai - purano coin e thakbe
-                        coinsLong = walletCoins;
-                    } else if(coinsFromFirebase == 0 && walletCoins > 0){
-                        // Firebase 0 bolche kintu local e asol coin ache - local tai thakbe, Firebase ke overwrite korbo na
-                        // Jodi sotti 0 korte hoy, Super Panel theke korte hobe
-                        coinsLong = walletCoins;
-                    } else {
-                        coinsLong = coinsFromFirebase;
-                        syncWalletLocal(coinsLong);
-                    }
+                    long coinsFromFirebase = getCoinsFromSnap(snap); long coinsLong;
+                    if(coinsFromFirebase == -1){ coinsLong = walletCoins; } else if(coinsFromFirebase == 0 && walletCoins > 0){ coinsLong = walletCoins; } else { coinsLong = coinsFromFirebase; syncWalletLocal(coinsLong); }
                     String coins = String.valueOf(coinsLong);
-                    long sending = Math.max(getLongVal(snap,"sending"), getLongVal(snap,"totalSending"));
-                    long receiving = Math.max(getLongVal(snap,"receiving"), getLongVal(snap,"totalReceiving"));
-                    receiving = Math.max(receiving, Math.max(getLongVal(snap,"targetCoins"), getLongVal(snap,"totalTargetCoins")));
+                    long sending = Math.max(getLongVal(snap,"sending"), getLongVal(snap,"totalSending")); long receiving = Math.max(getLongVal(snap,"receiving"), getLongVal(snap,"totalReceiving")); receiving = Math.max(receiving, Math.max(getLongVal(snap,"targetCoins"), getLongVal(snap,"totalTargetCoins")));
                     myTotalSending = sending; myTotalReceiving = receiving;
-                    int wealth = LevelUtils.calculateWealthLevel(sending);
-                    int charm = LevelUtils.calculateCharmLevel(receiving);
-                    if (getLongVal(snap,"wealthLevel") > wealth) wealth = (int) getLongVal(snap,"wealthLevel");
-                    if (getLongVal(snap,"charmLevel") > charm) charm = (int) getLongVal(snap,"charmLevel");
-                    if (wealth < 1) wealth = 1; if (wealth > 150) wealth = 150;
-                    if (charm < 1) charm = 1; if (charm > 150) charm = 150;
-                    myWealthLevel = wealth; myCharmLevel = charm;
-                    int vip = 0; try { String vipStr = getStr(snap, "vipLevel", "0"); vip = Integer.parseInt(vipStr); } catch (Exception ignored) {}
-                    if (myVipLevel > vip) vip = myVipLevel;
-                    myVipLevel = vip;
-                    String role = getStr(snap, "role", "user").toLowerCase();
-                    boolean isAgency = getBool(snap, "isAgency", false);
-                    String agencyStatus = getStr(snap, "agencyStatus", "").toLowerCase();
-                    String agencyName = getStr(snap, "agencyName", "SR Agency");
-                    String agencyPercent = getStr(snap, "agencyPercent", "0");
-                    if (agencyPercent.equals("0")) agencyPercent = getStr(snap, "agencyCommission", "0");
-                    boolean isHost = getBool(snap, "isHost", false);
-                    String hostStatus = getStr(snap, "hostStatus", "").toLowerCase();
-                    String agencyIdForHost = getStr(snap, "hostAgencyId", "");
-                    if (agencyIdForHost.isEmpty()) agencyIdForHost = getStr(snap, "agencyId", "");
-                    String hostAgencyName = getStr(snap, "hostAgencyName", "");
-                    boolean agencyActive = isAgency && !"blocked".equals(agencyStatus) && !"rejected".equals(agencyStatus);
-                    boolean hostActive = isHost && !"blocked".equals(hostStatus) && !"rejected".equals(hostStatus);
+                    int wealth = LevelUtils.calculateWealthLevel(sending); int charm = LevelUtils.calculateCharmLevel(receiving);
+                    if (getLongVal(snap,"wealthLevel") > wealth) wealth = (int) getLongVal(snap,"wealthLevel"); if (getLongVal(snap,"charmLevel") > charm) charm = (int) getLongVal(snap,"charmLevel");
+                    if (wealth < 1) wealth = 1; if (wealth > 150) wealth = 150; if (charm < 1) charm = 1; if (charm > 150) charm = 150; myWealthLevel = wealth; myCharmLevel = charm;
+                    int vip = 0; try { String vipStr = getStr(snap, "vipLevel", "0"); vip = Integer.parseInt(vipStr); } catch (Exception ignored) {} if (myVipLevel > vip) vip = myVipLevel; myVipLevel = vip;
+                    String role = getStr(snap, "role", "user").toLowerCase(); boolean isAgency = getBool(snap, "isAgency", false); String agencyStatus = getStr(snap, "agencyStatus", "").toLowerCase(); String agencyName = getStr(snap, "agencyName", "SR Agency"); String agencyPercent = getStr(snap, "agencyPercent", "0"); if (agencyPercent.equals("0")) agencyPercent = getStr(snap, "agencyCommission", "0"); boolean isHost = getBool(snap, "isHost", false); String hostStatus = getStr(snap, "hostStatus", "").toLowerCase(); String agencyIdForHost = getStr(snap, "hostAgencyId", ""); if (agencyIdForHost.isEmpty()) agencyIdForHost = getStr(snap, "agencyId", ""); String hostAgencyName = getStr(snap, "hostAgencyName", "");
+                    boolean agencyActive = isAgency && !"blocked".equals(agencyStatus) && !"rejected".equals(agencyStatus); boolean hostActive = isHost && !"blocked".equals(hostStatus) && !"rejected".equals(hostStatus);
                     if (!id.isEmpty()) { saveMyAnyId(id); }
-                    String finalPhoto = photo;
-                    if(finalPhoto==null || finalPhoto.isEmpty() || finalPhoto.equals("null")) finalPhoto = getCachedPhoto();
-                    else savePhotoPermanent(finalPhoto);
-                    boolean everAgency = prefs.getBoolean("AGENCY_EVER", false) || isAgency;
-                    boolean finalIsAgency = isAgency || (everAgency && prefs.getBoolean("IS_AGENCY", false));
-                    boolean finalAgencyActive = agencyActive || (everAgency && prefs.getBoolean("AGENCY_ACTIVE", false) && !agencyStatus.equals("blocked") && !agencyStatus.equals("rejected"));
-                    prefs.edit().putString("USER_NAME", name).putString("USER_COUNTRY", country).putString("USER_GENDER", gender)
-                        .putBoolean("RTDB_IS_AGENCY", isAgency).putBoolean("RTDB_IS_HOST", isHost)
-                        .putBoolean("IS_AGENCY", finalIsAgency).putBoolean("AGENCY_ACTIVE", finalAgencyActive).putBoolean("AGENCY_EVER", everAgency)
-                        .putString("AGENCY_NAME", agencyName).putString("AGENCY_PERCENT", agencyPercent)
-                        .putBoolean("IS_HOST", isHost).putBoolean("HOST_ACTIVE", hostActive)
-                        .putString("HOST_AGENCY_ID", agencyIdForHost).putString("HOST_AGENCY_NAME", hostAgencyName)
-                        .putString("USER_ROLE", role).putInt("VIP_LEVEL", vip)
-                        .putInt("WEALTH_LEVEL", wealth).putInt("CHARM_LEVEL", charm)
-                        .putString("USER_LEVEL", String.valueOf(wealth))
-                        .putLong("TOTAL_SENDING", sending).putLong("TOTAL_RECEIVING", receiving).apply();
+                    String finalPhoto = photo; if(finalPhoto==null || finalPhoto.isEmpty() || finalPhoto.equals("null")) finalPhoto = getCachedPhoto(); else savePhotoPermanent(finalPhoto);
+                    boolean everAgency = prefs.getBoolean("AGENCY_EVER", false) || isAgency; boolean finalIsAgency = isAgency || (everAgency && prefs.getBoolean("IS_AGENCY", false)); boolean finalAgencyActive = agencyActive || (everAgency && prefs.getBoolean("AGENCY_ACTIVE", false) && !agencyStatus.equals("blocked") && !agencyStatus.equals("rejected"));
+                    prefs.edit().putString("USER_NAME", name).putString("USER_COUNTRY", country).putString("USER_GENDER", gender).putBoolean("RTDB_IS_AGENCY", isAgency).putBoolean("RTDB_IS_HOST", isHost).putBoolean("IS_AGENCY", finalIsAgency).putBoolean("AGENCY_ACTIVE", finalAgencyActive).putBoolean("AGENCY_EVER", everAgency).putString("AGENCY_NAME", agencyName).putString("AGENCY_PERCENT", agencyPercent).putBoolean("IS_HOST", isHost).putBoolean("HOST_ACTIVE", hostActive).putString("HOST_AGENCY_ID", agencyIdForHost).putString("HOST_AGENCY_NAME", hostAgencyName).putString("USER_ROLE", role).putInt("VIP_LEVEL", vip).putInt("WEALTH_LEVEL", wealth).putInt("CHARM_LEVEL", charm).putString("USER_LEVEL", String.valueOf(wealth)).putLong("TOTAL_SENDING", sending).putLong("TOTAL_RECEIVING", receiving).apply();
                     if(finalPhoto!=null && !finalPhoto.isEmpty() && !finalPhoto.equals("null")) prefs.edit().putString("USER_PHOTO", finalPhoto).putString("PROFILE_PHOTO", finalPhoto).apply();
-                    if (txtName != null) txtName.setText(name);
-                    if (txtId != null) txtId.setText("ID: " + myAnyId);
-                    if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText());
-                    if (txtFollow != null) txtFollow.setText(followCount);
-                    if (txtFans != null) txtFans.setText(fansCount);
-                    if (txtVisitor != null) txtVisitor.setText(visitorCount);
-                    if (txtWalletCoins != null) txtWalletCoins.setText("Coins: " + coins);
-                    if(finalPhoto!=null && !finalPhoto.isEmpty()) showPhoto(finalPhoto, imgAvatar);
+                    if (txtName != null) txtName.setText(name); if (txtId != null) txtId.setText("ID: " + myAnyId); if (txtGenderCountry != null) txtGenderCountry.setText(getGenderCountryText()); if (txtFollow != null) txtFollow.setText(followCount); if (txtFans != null) txtFans.setText(fansCount); if (txtVisitor != null) txtVisitor.setText(visitorCount); if (txtWalletCoins != null) txtWalletCoins.setText("Coins: " + coins); if(finalPhoto!=null && !finalPhoto.isEmpty()) showPhoto(finalPhoto, imgAvatar);
                     applyRoleVisibility(); updateVipUI(); updateLevelBadge();
-                    boolean pending = getBool(snap, "pendingHostInvite", false);
-                    String pendingAgency = getStr(snap, "pendingAgencyName", "");
-                    String pendingAgencyId = getStr(snap, "pendingAgencyId", "");
+                    boolean pending = getBool(snap, "pendingHostInvite", false); String pendingAgency = getStr(snap, "pendingAgencyName", ""); String pendingAgencyId = getStr(snap, "pendingAgencyId", "");
                     if (pending && !inviteDialogShown && !isHost) { inviteDialogShown = true; showHostInviteDialog(pendingAgency, pendingAgencyId); }
                 } catch (Exception ignored) {}
             }
             @Override public void onCancelled(@NonNull DatabaseError e) {}
         });
     }
-    private void showHostInviteDialog(String agencyName, String agencyId) {
-        new AlertDialog.Builder(this).setTitle("🎤 Host Invite").setMessage((agencyName.isEmpty() ? "Agency" : agencyName) + " tomake Host hisabe invite koreche.\n\nAccept korle tomar Me page e Host Center chole asbe.")
-            .setCancelable(false).setPositiveButton("✅ Accept", (d, w) -> acceptHostInvite(agencyId, agencyName)).setNegativeButton("❌ Reject", (d, w) -> rejectHostInvite()).show();
-    }
+    private void showHostInviteDialog(String agencyName, String agencyId) { new AlertDialog.Builder(this).setTitle("🎤 Host Invite").setMessage((agencyName.isEmpty() ? "Agency" : agencyName) + " tomake Host hisabe invite koreche.\n\nAccept korle tomar Me page e Host Center chole asbe.").setCancelable(false).setPositiveButton("✅ Accept", (d, w) -> acceptHostInvite(agencyId, agencyName)).setNegativeButton("❌ Reject", (d, w) -> rejectHostInvite()).show(); }
     private void acceptHostInvite(String agencyId, String agencyName) {
         if (firebaseUid.isEmpty()) return;
         DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(myAnyId.isEmpty() ? firebaseUid : myAnyId);
-        ref.child("isHost").setValue(true); ref.child("hostStatus").setValue("active"); ref.child("role").setValue("host");
-        ref.child("hostAgencyId").setValue(agencyId); ref.child("hostAgencyName").setValue(agencyName);
-        ref.child("pendingHostInvite").setValue(false); ref.child("pendingAgencyId").setValue(null); ref.child("pendingAgencyName").setValue(null);
-        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("ownerUid").setValue(firebaseUid);
-        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("agencyId").setValue(agencyId);
-        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("agencyName").setValue(agencyName);
-        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("status").setValue("active");
-        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("createdAt").setValue(System.currentTimeMillis());
-        FirebaseDatabase.getInstance().getReference("hostInvites").orderByChild("hostUid").equalTo(firebaseUid).addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override public void onDataChange(@NonNull DataSnapshot s) { for (DataSnapshot c : s.getChildren()) { if ("pending".equals(String.valueOf(c.child("status").getValue()))) c.getRef().child("status").setValue("accepted"); } }
-            @Override public void onCancelled(@NonNull DatabaseError e) {}
-        });
+        ref.child("isHost").setValue(true); ref.child("hostStatus").setValue("active"); ref.child("role").setValue("host"); ref.child("hostAgencyId").setValue(agencyId); ref.child("hostAgencyName").setValue(agencyName); ref.child("pendingHostInvite").setValue(false); ref.child("pendingAgencyId").setValue(null); ref.child("pendingAgencyName").setValue(null);
+        FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("ownerUid").setValue(firebaseUid); FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("agencyId").setValue(agencyId); FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("agencyName").setValue(agencyName); FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("status").setValue("active"); FirebaseDatabase.getInstance().getReference("hosts").child(firebaseUid).child("createdAt").setValue(System.currentTimeMillis());
+        FirebaseDatabase.getInstance().getReference("hostInvites").orderByChild("hostUid").equalTo(firebaseUid).addListenerForSingleValueEvent(new ValueEventListener() { @Override public void onDataChange(@NonNull DataSnapshot s) { for (DataSnapshot c : s.getChildren()) { if ("pending".equals(String.valueOf(c.child("status").getValue()))) c.getRef().child("status").setValue("accepted"); } } @Override public void onCancelled(@NonNull DatabaseError e) {} });
         Toast.makeText(this, "✅ Host Confirm hoye geche!", Toast.LENGTH_SHORT).show(); loadMeData();
     }
-    private void rejectHostInvite() {
-        if (firebaseUid.isEmpty()) return;
-        DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(myAnyId.isEmpty() ? firebaseUid : myAnyId);
-        ref.child("pendingHostInvite").setValue(false); ref.child("pendingAgencyId").setValue(null); ref.child("pendingAgencyName").setValue(null);
-        Toast.makeText(this, "Invite Reject kora hoyeche", Toast.LENGTH_SHORT).show();
-    }
-    private void showPhoto(String photo, ImageView iv) {
-        if (iv == null || photo == null || photo.isEmpty() || photo.equals("null")) return;
-        try { if (photo.startsWith("http")) Glide.with(this).load(photo).circleCrop().into(iv); else showBase64Image(photo, iv); } catch (Exception ignored) {} }
-    private void showBase64Image(String base64, ImageView iv) {
-        if (iv == null || base64 == null || base64.isEmpty()) return;
-        try { byte[] bytes = Base64.decode(base64, Base64.DEFAULT); BitmapFactory.Options opt = new BitmapFactory.Options(); opt.inSampleSize = 2; Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opt); if (b != null) Glide.with(this).load(b).circleCrop().into(iv); } catch (Exception ignored) {} }
+    private void rejectHostInvite() { if (firebaseUid.isEmpty()) return; DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(myAnyId.isEmpty() ? firebaseUid : myAnyId); ref.child("pendingHostInvite").setValue(false); ref.child("pendingAgencyId").setValue(null); ref.child("pendingAgencyName").setValue(null); Toast.makeText(this, "Invite Reject kora hoyeche", Toast.LENGTH_SHORT).show(); }
+    private void showPhoto(String photo, ImageView iv) { if (iv == null || photo == null || photo.isEmpty() || photo.equals("null")) return; try { if (photo.startsWith("http")) Glide.with(this).load(photo).circleCrop().into(iv); else showBase64Image(photo, iv); } catch (Exception ignored) {} }
+    private void showBase64Image(String base64, ImageView iv) { if (iv == null || base64 == null || base64.isEmpty()) return; try { byte[] bytes = Base64.decode(base64, Base64.DEFAULT); BitmapFactory.Options opt = new BitmapFactory.Options(); opt.inSampleSize = 2; Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opt); if (b != null) Glide.with(this).load(b).circleCrop().into(iv); } catch (Exception ignored) {} }
     private String getStr(DataSnapshot s, String k, String def) { if (s.hasChild(k) && s.child(k).getValue() != null) return String.valueOf(s.child(k).getValue()); return def; }
     private boolean getBool(DataSnapshot s, String k, boolean def) { if (s.hasChild(k) && s.child(k).getValue() != null) { Object o = s.child(k).getValue(); if (o instanceof Boolean) return (Boolean) o; return "true".equalsIgnoreCase(String.valueOf(o)); } return def; }
 }
