@@ -78,6 +78,9 @@
         <!-- GREEDY LION GAME - TRANSLUCENT - DEMO ER MOTO UPORE ROOM ER HEADER + SEAT DEKHA JABE, KALO THAKBE NA -->
         <activity android:name=".GreedyLionActivity" android:exported="false" android:theme="@style/Theme.TranslucentGame" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
 
+        <!-- LUCK 77 GAME - NEW - SAME AS VIDEO - WATERMELON / 77 / GRAPE - 12 SLOTS WHEEL -->
+        <activity android:name=".Luck77Activity" android:exported="false" android:theme="@style/Theme.TranslucentGame" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+
         <!-- PRIVATE CHAT - GLOBAL FRIEND / FOLLOW / SMS - EITA NA THAKLE BUILD FAIL KORTO -->
         <activity android:name=".PrivateChatActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
 
