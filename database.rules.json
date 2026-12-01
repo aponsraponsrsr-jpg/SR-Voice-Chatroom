@@ -1,6 +1,8 @@
 {
   "rules": {
     "users": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
         "profileId": {
@@ -24,6 +26,13 @@
       "$displayId": {
         ".read": true,
         ".write": "auth != null && (!data.exists() || data.val() == newData.val())"
+      }
+    },
+    "profileIdToUid": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      "$id": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
       }
     },
     "rooms": {
@@ -105,29 +114,42 @@
     },
     "active_rooms": { ".read": true, ".write": false },
     "admins": {
-      ".read": false,
-      ".write": false
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+      }
     },
     "agencies": {
       ".read": "auth != null",
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "hosts": {
       ".read": "auth != null",
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
-    "hostInvites": { ".read": "auth != null", ".write": "auth != null" },
-    "notifications": { ".read": "auth != null", ".write": "auth != null" },
+    "hostInvites": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "notifications": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
     "vip_assignments": {
       ".read": "auth != null",
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "sellers": {
-      ".read": false,
-      ".write": false
+      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+    },
+    "seller_sales": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "coin_transactions": {
       ".read": "auth != null",
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
       "$giftId": {
         ".read": "auth != null",
         ".write": "auth != null && !data.exists() && newData.child('type').val() == 'GIFT' && newData.child('fromUid').val() == auth.uid && newData.child('amount').val() > 0",
