@@ -6,8 +6,8 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -37,11 +37,7 @@ import java.util.Random;
 
 public class Luck77Popup extends DialogFragment {
 
-    // ===== DEMO EXACT - 8 SLOTS =====
-    // 0=PLUM, 1=WATERMELON, 2=PLUM, 3=77, 4=WATERMELON, 5=PLUM, 6=WATERMELON, 7=PLUM
-    // Total: Plum=4, Watermelon=3, 77=1
     private final int[] SLOTS = {0, 1, 0, 2, 1, 0, 1, 0};
-    // 0 = Plum, 1 = Watermelon, 2 = 77
     private final String[] SLOT_EMOJI = {"🍆", "🍉", "🍆", "77", "🍉", "🍆", "🍉", "🍆"};
 
     private String myId = "", myName = "User", myPhoto = "";
@@ -69,13 +65,11 @@ public class Luck77Popup extends DialogFragment {
 
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        // Root - purple premium background like demo
         LinearLayout root = new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF2A0A4E);
-        root.setPadding(24, 16, 24, 16);
+        root.setPadding(24, 12, 24, 12);
 
-        // Load user
         try {
             SharedPreferences prefs = requireContext().getSharedPreferences("SR_USER", Context.MODE_PRIVATE);
             myId = prefs.getString("PROFILE_ID", "");
@@ -85,137 +79,96 @@ public class Luck77Popup extends DialogFragment {
             if (myPhoto.isEmpty()) myPhoto = prefs.getString("PROFILE_PHOTO", "");
         } catch (Exception ignored) {}
 
-        // ---- TOP BAR : Round + Close / Sound / Help ----
         LinearLayout top = new LinearLayout(getContext());
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        Button btnBack = new Button(getContext());
-        btnBack.setText("<");
+
+        TextView btnBack = new TextView(getContext());
+        btnBack.setText("  <  ");
         btnBack.setTextColor(Color.WHITE);
-        btnBack.setBackgroundColor(0xFF9C27B0);
+        btnBack.setTextSize(22);
+        btnBack.setTypeface(null, android.graphics.Typeface.BOLD);
         btnBack.setOnClickListener(v -> dismiss());
         top.addView(btnBack);
 
         tvRound = new TextView(getContext());
         tvRound.setText("Round:0");
         tvRound.setTextColor(Color.WHITE);
-        tvRound.setTextSize(18);
+        tvRound.setTextSize(17);
         tvRound.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvRound.setPadding(8, 0, 0, 0);
         LinearLayout.LayoutParams lpRound = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         top.addView(tvRound, lpRound);
 
-        for (String t : new String[]{"S", "U", "?"}) {
-            Button b = new Button(getContext());
-            b.setText(t);
-            b.setTextColor(Color.WHITE);
-            b.setBackgroundColor(0xFF9C27B0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(110, 110);
-            lp.setMargins(6, 0, 6, 0);
-            top.addView(b, lp);
-        }
+        TextView btnSound = new TextView(getContext());
+        btnSound.setText("🔊");
+        btnSound.setTextSize(18);
+        btnSound.setGravity(Gravity.CENTER);
+        btnSound.setPadding(14, 14, 14, 14);
+        top.addView(btnSound);
+
         root.addView(top);
 
-        // Result text - center
         tvResult = new TextView(getContext());
         tvResult.setText("🍉 Place Your Bet!");
         tvResult.setTextColor(0xFFFFD700);
-        tvResult.setTextSize(16);
+        tvResult.setTextSize(15);
         tvResult.setTypeface(null, android.graphics.Typeface.BOLD);
         tvResult.setGravity(Gravity.CENTER);
-        tvResult.setPadding(0, 10, 0, 6);
+        tvResult.setPadding(0, 6, 0, 4);
         root.addView(tvResult);
 
-        // ---- WHEEL - CENTERED, SMALLER, PREMIUM GOLD ----
-        // Outer gold frame container - CENTERED
         FrameLayout wheelWrap = new FrameLayout(getContext());
-        LinearLayout.LayoutParams lpWheelWrap = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 720);
+        LinearLayout.LayoutParams lpWheelWrap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 640);
         lpWheelWrap.gravity = Gravity.CENTER_HORIZONTAL;
-        lpWheelWrap.setMargins(0, 4, 0, 4);
+        lpWheelWrap.setMargins(0, 2, 0, 2);
         wheelWrap.setLayoutParams(lpWheelWrap);
 
         wheelView = new WheelView(getContext());
-        // Center the wheel: 620px, centered in parent
-        FrameLayout.LayoutParams lpWheel = new FrameLayout.LayoutParams(620, 620);
+        FrameLayout.LayoutParams lpWheel = new FrameLayout.LayoutParams(580, 580);
         lpWheel.gravity = Gravity.CENTER;
         wheelWrap.addView(wheelView, lpWheel);
 
-        // Center number - like demo 0
         TextView tvCenter = new TextView(getContext());
         tvCenter.setText("0");
         tvCenter.setTextColor(0xFF00FF00);
-        tvCenter.setTextSize(32);
+        tvCenter.setTextSize(30);
         tvCenter.setTypeface(null, android.graphics.Typeface.BOLD);
         tvCenter.setGravity(Gravity.CENTER);
         tvCenter.setBackgroundColor(Color.BLACK);
-        FrameLayout.LayoutParams lpC = new FrameLayout.LayoutParams(110, 110);
+        FrameLayout.LayoutParams lpC = new FrameLayout.LayoutParams(100, 100);
         lpC.gravity = Gravity.CENTER;
         wheelWrap.addView(tvCenter, lpC);
 
-        // Gold pointer on top
         TextView pointer = new TextView(getContext());
         pointer.setText("▼");
         pointer.setTextColor(0xFFFFD700);
-        pointer.setTextSize(30);
+        pointer.setTextSize(28);
         pointer.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams lpP = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        FrameLayout.LayoutParams lpP = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpP.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         wheelWrap.addView(pointer, lpP);
 
         root.addView(wheelWrap);
 
-        // ---- REPEAT - BELOW WHEEL, CENTERED (not on side) ----
-        LinearLayout repeatRow = new LinearLayout(getContext());
-        repeatRow.setOrientation(LinearLayout.HORIZONTAL);
-        repeatRow.setGravity(Gravity.CENTER);
-        repeatRow.setPadding(0, 2, 0, 8);
-
-        tvRepeatCount = new TextView(getContext());
-        tvRepeatCount.setText("2");
-        tvRepeatCount.setTextColor(Color.WHITE);
-        tvRepeatCount.setBackgroundColor(0xFF7B1FA2);
-        tvRepeatCount.setGravity(Gravity.CENTER);
-        tvRepeatCount.setPadding(40, 14, 40, 14);
-        repeatRow.addView(tvRepeatCount);
-
-        Button btnRepeat = new Button(getContext());
-        btnRepeat.setText("REPEAT");
-        btnRepeat.setTextColor(Color.WHITE);
-        btnRepeat.setBackgroundColor(0xFFE91E63);
-        btnRepeat.setPadding(50, 14, 50, 14);
-        btnRepeat.setOnClickListener(v -> repeatLastBet());
-        repeatRow.addView(btnRepeat);
-
-        Button btnSpin = new Button(getContext());
-        btnSpin.setText("🎰 SPIN");
-        btnSpin.setTextColor(Color.BLACK);
-        btnSpin.setBackgroundColor(0xFFFFD700);
-        btnSpin.setPadding(50, 14, 50, 14);
-        btnSpin.setOnClickListener(v -> spinWheel());
-        repeatRow.addView(btnSpin);
-
-        root.addView(repeatRow);
-
-        // ---- HISTORY - NEW + last 5 ----
         LinearLayout histWrap = new LinearLayout(getContext());
         histWrap.setOrientation(LinearLayout.HORIZONTAL);
         histWrap.setGravity(Gravity.CENTER_VERTICAL);
+        histWrap.setPadding(0, 4, 0, 4);
         TextView tvNew = new TextView(getContext());
         tvNew.setText(" NEW ");
         tvNew.setTextColor(Color.WHITE);
         tvNew.setBackgroundColor(0xFFE91E63);
-        tvNew.setPadding(16, 8, 16, 8);
+        tvNew.setPadding(14, 6, 14, 6);
         histWrap.addView(tvNew);
         historyRow = new LinearLayout(getContext());
         historyRow.setOrientation(LinearLayout.HORIZONTAL);
         histWrap.addView(historyRow);
         root.addView(histWrap);
 
-        // ---- 3 BETTING BOXES - like demo ----
         LinearLayout betRow = new LinearLayout(getContext());
         betRow.setOrientation(LinearLayout.HORIZONTAL);
-        betRow.setPadding(0, 12, 0, 6);
+        betRow.setPadding(0, 8, 0, 6);
         betRow.setWeightSum(3);
 
         tvTotalW = new TextView(getContext());
@@ -237,16 +190,15 @@ public class Luck77Popup extends DialogFragment {
         betRow.addView(boxP, lpBox);
         root.addView(betRow);
 
-        // ---- WALLET ROW - BELOW BET BOXES (was missing) ----
         LinearLayout walletRow = new LinearLayout(getContext());
         walletRow.setOrientation(LinearLayout.HORIZONTAL);
         walletRow.setGravity(Gravity.CENTER_VERTICAL);
         walletRow.setBackgroundColor(0xFF1A0B2E);
-        walletRow.setPadding(16, 14, 16, 14);
+        walletRow.setPadding(14, 12, 14, 12);
 
         imgMyPhoto = new ImageView(getContext());
-        LinearLayout.LayoutParams lpImg = new LinearLayout.LayoutParams(96, 96);
-        lpImg.setMargins(0, 0, 12, 0);
+        LinearLayout.LayoutParams lpImg = new LinearLayout.LayoutParams(90, 90);
+        lpImg.setMargins(0, 0, 10, 0);
         walletRow.addView(imgMyPhoto, lpImg);
         if (myPhoto != null && !myPhoto.isEmpty() && myPhoto.startsWith("http")) {
             try { Glide.with(this).load(myPhoto).circleCrop().into(imgMyPhoto); } catch (Exception ignored) {}
@@ -258,54 +210,72 @@ public class Luck77Popup extends DialogFragment {
         tvName.setText(myName);
         tvName.setTextColor(Color.WHITE);
         tvName.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvName.setTextSize(16);
+        tvName.setTextSize(15);
         nameCol.addView(tvName);
 
         tvWallet = new TextView(getContext());
         tvWallet.setText("🪙 0");
         tvWallet.setTextColor(0xFFFFD700);
-        tvWallet.setTextSize(16);
+        tvWallet.setTextSize(15);
         tvWallet.setTypeface(null, android.graphics.Typeface.BOLD);
         nameCol.addView(tvWallet);
         LinearLayout.LayoutParams lpName = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         walletRow.addView(nameCol, lpName);
 
-        Button btnPlus = new Button(getContext());
-        btnPlus.setText("+");
+        TextView btnPlus = new TextView(getContext());
+        btnPlus.setText(" + ");
         btnPlus.setTextColor(Color.BLACK);
         btnPlus.setBackgroundColor(0xFFFFD700);
+        btnPlus.setTextSize(18);
+        btnPlus.setTypeface(null, android.graphics.Typeface.BOLD);
+        btnPlus.setPadding(16, 6, 16, 6);
         btnPlus.setOnClickListener(v -> Toast.makeText(getContext(), "Recharge - Coming Soon", Toast.LENGTH_SHORT).show());
         walletRow.addView(btnPlus);
 
         root.addView(walletRow);
 
-        // ---- CHIPS - ROUND COINS like demo ----
         LinearLayout chipRow = new LinearLayout(getContext());
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipRow.setGravity(Gravity.CENTER);
-        chipRow.setPadding(0, 14, 0, 10);
+        chipRow.setPadding(0, 12, 0, 8);
         chipRow.setWeightSum(4);
         String[] chipLabels = {"1K", "10K", "100K", "1000K"};
         long[] chipVals = {1000, 10000, 100000, 1000000};
         int[] chipColors = {0xFFFF9800, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63};
+        int[] chipInner = {0xFFFFC107, 0xFF81C784, 0xFF64B5F6, 0xFFF06292};
         for (int i = 0; i < 4; i++) {
-            final long val = chipVals[i];
             final int idx = i;
+            final long val = chipVals[i];
             Button c = new Button(getContext());
             c.setText(chipLabels[idx]);
             c.setTextColor(Color.WHITE);
             c.setTypeface(null, android.graphics.Typeface.BOLD);
-            c.setTextSize(16);
-            c.setBackgroundColor(chipColors[idx]);
+            c.setTextSize(15);
+            c.setPadding(0, 0, 0, 0);
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(chipColors[idx]);
+            gd.setStroke(6, Color.WHITE);
+            c.setBackground(gd);
             c.setOnClickListener(v -> {
                 selectedChip = val;
                 Toast.makeText(getContext(), "Chip: " + chipLabels[idx], Toast.LENGTH_SHORT).show();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 130, 1f);
-            lp.setMargins(8, 0, 8, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(128, 128);
+            lp.setMargins(10, 0, 10, 0);
             chipRow.addView(c, lp);
         }
         root.addView(chipRow);
+
+        Button btnSpinSmall = new Button(getContext());
+        btnSpinSmall.setText("🎰 SPIN");
+        btnSpinSmall.setTextColor(Color.BLACK);
+        btnSpinSmall.setTypeface(null, android.graphics.Typeface.BOLD);
+        btnSpinSmall.setBackgroundColor(0xFFFFD700);
+        btnSpinSmall.setOnClickListener(v -> spinWheel());
+        LinearLayout.LayoutParams lpSpin = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 110);
+        lpSpin.setMargins(6, 4, 6, 0);
+        root.addView(btnSpinSmall, lpSpin);
 
         loadWallet();
         updateBetUI();
@@ -317,7 +287,7 @@ public class Luck77Popup extends DialogFragment {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(0xFF7B1FA2);
-        box.setPadding(10, 12, 10, 12);
+        box.setPadding(10, 10, 10, 10);
         box.setOnClickListener(v -> onClick.run());
 
         tvTotal.setText("0");
@@ -330,12 +300,12 @@ public class Luck77Popup extends DialogFragment {
         mid.setGravity(Gravity.CENTER);
         TextView e = new TextView(getContext());
         e.setText(emoji);
-        e.setTextSize(34);
+        e.setTextSize(32);
         mid.addView(e);
         TextView m = new TextView(getContext());
         m.setText(mult);
         m.setTextColor(0xFFFFD700);
-        m.setTextSize(24);
+        m.setTextSize(22);
         m.setTypeface(null, android.graphics.Typeface.BOLD);
         mid.addView(m);
         box.addView(mid);
@@ -396,15 +366,12 @@ public class Luck77Popup extends DialogFragment {
             if (winType == 1) { win = betWatermelon * 2; winName = "WATERMELON"; }
             else if (winType == 2) { win = bet77 * 8; winName = "77"; }
             else { win = betPlum * 2; winName = "PLUM"; }
-
             wallet += win;
             history.add(0, SLOT_EMOJI[winIdx]);
             if (history.size() > 5) history.remove(5);
             updateHistory();
-
             if (win > 0) tvResult.setText("🎉 " + winName + " WIN! +" + win);
             else tvResult.setText("🍉 " + winName + " - Better luck next round!");
-
             betWatermelon = 0; bet77 = 0; betPlum = 0;
             updateBetUI();
             saveWallet();
@@ -452,12 +419,9 @@ public class Luck77Popup extends DialogFragment {
         if (myId.isEmpty()) return;
         try {
             FirebaseDatabase.getInstance().getReference("users").child(myId).child("coins").setValue(wallet);
-            FirebaseDatabase.getInstance().getReference("users").child(myId).child("coinBalance").setValue(wallet);
-            FirebaseDatabase.getInstance().getReference("users").child(myId).child("walletCoins").setValue(wallet);
         } catch (Exception ignored) {}
     }
 
-    // ===== PREMIUM WHEEL VIEW - 8 SLICES, GOLD RING =====
     private class WheelView extends View {
         private Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float currentRotation = 0;
@@ -467,35 +431,25 @@ public class Luck77Popup extends DialogFragment {
             int w = getWidth(), h = getHeight();
             float cx = w / 2f, cy = h / 2f;
             float r = Math.min(w, h) / 2f;
-
-            // Gold outer ring
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFFFFD700);
             canvas.drawCircle(cx, cy, r, paint);
-
-            // Inner blue circle
             paint.setColor(0xFF1565C0);
             canvas.drawCircle(cx, cy, r - 18, paint);
-
-            // 8 slices - 45 degrees each
             canvas.save();
             canvas.rotate(currentRotation, cx, cy);
             RectF rect = new RectF(cx - r + 18, cy - r + 18, cx + r - 18, cy + r - 18);
             for (int i = 0; i < 8; i++) {
                 int type = SLOTS[i];
-                if (type == 2) paint.setColor(0xFFE91E63); // 77 pink
+                if (type == 2) paint.setColor(0xFFE91E63);
                 else if (i % 2 == 0) paint.setColor(0xFF1565C0);
                 else paint.setColor(0xFF1E88E5);
                 canvas.drawArc(rect, i * 45f, 45f, true, paint);
-
-                // Gold divider
                 paint.setColor(0xFFFFD700);
                 paint.setStrokeWidth(4);
                 paint.setStyle(Paint.Style.STROKE);
                 canvas.drawArc(rect, i * 45f, 45f, true, paint);
                 paint.setStyle(Paint.Style.FILL);
-
-                // Emoji - centered in slice
                 float angle = (float) Math.toRadians(i * 45f + 22.5f - 90);
                 float ex = cx + (float) Math.cos(angle) * (r * 0.62f);
                 float ey = cy + (float) Math.sin(angle) * (r * 0.62f);
@@ -505,8 +459,6 @@ public class Luck77Popup extends DialogFragment {
                 canvas.drawText(SLOT_EMOJI[i], ex, ey + 18, paint);
             }
             canvas.restore();
-
-            // Center dark circle
             paint.setColor(0xFF1A0B2E);
             canvas.drawCircle(cx, cy, 70, paint);
             paint.setColor(0xFF00FF00);
@@ -516,7 +468,6 @@ public class Luck77Popup extends DialogFragment {
         }
 
         void spinTo(int targetIdx, Runnable onDone) {
-            // Target angle: pointer at top (-90 deg), slice center should land there
             float sliceCenter = targetIdx * 45f + 22.5f;
             float target = 360f * 6 + (270f - sliceCenter);
             long start = System.currentTimeMillis();
@@ -529,7 +480,6 @@ public class Luck77Popup extends DialogFragment {
                 @Override public void run() {
                     long elapsed = System.currentTimeMillis() - start;
                     float t = Math.min(1f, elapsed / 3000f);
-                    // Ease out
                     float e = 1 - (1 - t) * (1 - t) * (1 - t);
                     currentRotation = startRot + totalF * e;
                     invalidate();
@@ -544,7 +494,8 @@ public class Luck77Popup extends DialogFragment {
     @Override public void onStart() {
         super.onStart();
         if (getDialog() != null && getDialog().getWindow() != null) {
-            getDialog().getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            getDialog().getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int)(getResources().getDisplayMetrics().heightPixels * 0.68));
+            getDialog().getWindow().setGravity(Gravity.BOTTOM);
             getDialog().getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
     }
