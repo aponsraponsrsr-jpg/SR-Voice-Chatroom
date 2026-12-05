@@ -290,15 +290,16 @@ public class Luck77Popup extends DialogFragment {
         int[] chipColors = {0xFFFF9800, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63};
         for (int i = 0; i < 4; i++) {
             final long val = chipVals[i];
+            final int idx = i;
             Button c = new Button(getContext());
-            c.setText(chipLabels[i]);
+            c.setText(chipLabels[idx]);
             c.setTextColor(Color.WHITE);
             c.setTypeface(null, android.graphics.Typeface.BOLD);
             c.setTextSize(16);
-            c.setBackgroundColor(chipColors[i]);
+            c.setBackgroundColor(chipColors[idx]);
             c.setOnClickListener(v -> {
                 selectedChip = val;
-                Toast.makeText(getContext(), "Chip: " + chipLabels[i], Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), "Chip: " + chipLabels[idx], Toast.LENGTH_SHORT).show();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 130, 1f);
             lp.setMargins(8, 0, 8, 0);
