@@ -54,6 +54,11 @@ public class Luck77Popup extends DialogFragment {
     private WheelView wheelView;
     private ImageView imgMyPhoto;
 
+    // Premium Winner Row - Neyvo Style
+    private LinearLayout winnerRow;
+    private ImageView winPhoto;
+    private TextView winName, winWallet;
+
     @NonNull @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         Dialog d = super.onCreateDialog(savedInstanceState);
@@ -117,6 +122,38 @@ public class Luck77Popup extends DialogFragment {
         tvResult.setGravity(Gravity.CENTER);
         tvResult.setPadding(0, 6, 0, 4);
         root.addView(tvResult);
+
+        // ===== PREMIUM WINNER ROW - বামে ছবি, উপরে নাম, নিচে Wallet =====
+        winnerRow = new LinearLayout(getContext());
+        winnerRow.setOrientation(LinearLayout.HORIZONTAL);
+        winnerRow.setGravity(Gravity.CENTER_VERTICAL);
+        winnerRow.setBackgroundColor(0xFF1A0B2E);
+        winnerRow.setPadding(14, 10, 14, 10);
+        winnerRow.setVisibility(View.GONE);
+
+        winPhoto = new ImageView(getContext());
+        LinearLayout.LayoutParams lpWin = new LinearLayout.LayoutParams(80, 80);
+        lpWin.setMargins(0, 0, 10, 0);
+        winnerRow.addView(winPhoto, lpWin);
+
+        LinearLayout winCol = new LinearLayout(getContext());
+        winCol.setOrientation(LinearLayout.VERTICAL);
+        winName = new TextView(getContext());
+        winName.setText(myName);
+        winName.setTextColor(Color.WHITE);
+        winName.setTypeface(null, android.graphics.Typeface.BOLD);
+        winName.setTextSize(15);
+        winCol.addView(winName);
+
+        winWallet = new TextView(getContext());
+        winWallet.setText("🪙 0");
+        winWallet.setTextColor(0xFFFFD700);
+        winWallet.setTypeface(null, android.graphics.Typeface.BOLD);
+        winWallet.setTextSize(15);
+        winCol.addView(winWallet);
+        LinearLayout.LayoutParams lpWinCol = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        winnerRow.addView(winCol, lpWinCol);
+        root.addView(winnerRow);
 
         FrameLayout wheelWrap = new FrameLayout(getContext());
         LinearLayout.LayoutParams lpWheelWrap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 640);
@@ -234,23 +271,24 @@ public class Luck77Popup extends DialogFragment {
 
         root.addView(walletRow);
 
+        // ===== CHIP ROW - 5টা Chip =====
         LinearLayout chipRow = new LinearLayout(getContext());
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipRow.setGravity(Gravity.CENTER);
         chipRow.setPadding(0, 12, 0, 8);
-        chipRow.setWeightSum(4);
-        String[] chipLabels = {"1K", "10K", "100K", "1000K"};
-        long[] chipVals = {1000, 10000, 100000, 1000000};
-        int[] chipColors = {0xFFFF9800, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63};
-        int[] chipInner = {0xFFFFC107, 0xFF81C784, 0xFF64B5F6, 0xFFF06292};
-        for (int i = 0; i < 4; i++) {
+        chipRow.setWeightSum(5);
+        String[] chipLabels = {"1K", "5K", "10K", "100K", "1000K"};
+        long[] chipVals = {1000, 5000, 10000, 100000, 1000000};
+        int[] chipColors = {0xFFFF9800, 0xFF9C27B0, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63};
+        int[] chipInner = {0xFFFFC107, 0xFFBA68C8, 0xFF81C784, 0xFF64B5F6, 0xFFF06292};
+        for (int i = 0; i < 5; i++) {
             final int idx = i;
             final long val = chipVals[i];
             Button c = new Button(getContext());
             c.setText(chipLabels[idx]);
             c.setTextColor(Color.WHITE);
             c.setTypeface(null, android.graphics.Typeface.BOLD);
-            c.setTextSize(15);
+            c.setTextSize(14);
             c.setPadding(0, 0, 0, 0);
             GradientDrawable gd = new GradientDrawable();
             gd.setShape(GradientDrawable.OVAL);
@@ -261,8 +299,8 @@ public class Luck77Popup extends DialogFragment {
                 selectedChip = val;
                 Toast.makeText(getContext(), "Chip: " + chipLabels[idx], Toast.LENGTH_SHORT).show();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(128, 128);
-            lp.setMargins(10, 0, 10, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(112, 112);
+            lp.setMargins(6, 0, 6, 0);
             chipRow.addView(c, lp);
         }
         root.addView(chipRow);
@@ -355,6 +393,7 @@ public class Luck77Popup extends DialogFragment {
             return;
         }
         spinning = true;
+        if (winnerRow != null) winnerRow.setVisibility(View.GONE);
         roundNo++;
         tvRound.setText("Round:" + roundNo);
         int winIdx = new Random().nextInt(8);
@@ -362,16 +401,26 @@ public class Luck77Popup extends DialogFragment {
         wheelView.spinTo(winIdx, () -> {
             spinning = false;
             long win = 0;
-            String winName = "";
-            if (winType == 1) { win = betWatermelon * 2; winName = "WATERMELON"; }
-            else if (winType == 2) { win = bet77 * 8; winName = "77"; }
-            else { win = betPlum * 2; winName = "PLUM"; }
+            String winNameStr = "";
+            if (winType == 1) { win = betWatermelon * 2; winNameStr = "WATERMELON"; }
+            else if (winType == 2) { win = bet77 * 8; winNameStr = "77"; }
+            else { win = betPlum * 2; winNameStr = "PLUM"; }
             wallet += win;
             history.add(0, SLOT_EMOJI[winIdx]);
             if (history.size() > 5) history.remove(5);
             updateHistory();
-            if (win > 0) tvResult.setText("🎉 " + winName + " WIN! +" + win);
-            else tvResult.setText("🍉 " + winName + " - Better luck next round!");
+            if (win > 0) {
+                tvResult.setText("🎉 " + winNameStr + " WIN! +" + win);
+                // Premium Winner Show
+                if (winnerRow != null) {
+                    winnerRow.setVisibility(View.VISIBLE);
+                    if (winName != null) winName.setText(myName);
+                    if (winWallet != null) winWallet.setText("🪙 " + wallet);
+                    if (winPhoto != null && myPhoto != null && !myPhoto.isEmpty() && myPhoto.startsWith("http")) {
+                        try { Glide.with(this).load(myPhoto).circleCrop().into(winPhoto); } catch (Exception ignored) {}
+                    }
+                }
+            } else tvResult.setText("🍉 " + winNameStr + " - Better luck next round!");
             betWatermelon = 0; bet77 = 0; betPlum = 0;
             updateBetUI();
             saveWallet();
@@ -432,18 +481,20 @@ public class Luck77Popup extends DialogFragment {
             float cx = w / 2f, cy = h / 2f;
             float r = Math.min(w, h) / 2f;
             paint.setStyle(Paint.Style.FILL);
+            // Premium Gold Outer Ring - মোটা
             paint.setColor(0xFFFFD700);
             canvas.drawCircle(cx, cy, r, paint);
-            paint.setColor(0xFF1565C0);
-            canvas.drawCircle(cx, cy, r - 18, paint);
+            // Premium Deep Blue
+            paint.setColor(0xFF0D2A6B);
+            canvas.drawCircle(cx, cy, r - 26, paint);
             canvas.save();
             canvas.rotate(currentRotation, cx, cy);
-            RectF rect = new RectF(cx - r + 18, cy - r + 18, cx + r - 18, cy + r - 18);
+            RectF rect = new RectF(cx - r + 26, cy - r + 26, cx + r - 26, cy + r - 26);
             for (int i = 0; i < 8; i++) {
                 int type = SLOTS[i];
                 if (type == 2) paint.setColor(0xFFE91E63);
-                else if (i % 2 == 0) paint.setColor(0xFF1565C0);
-                else paint.setColor(0xFF1E88E5);
+                else if (i % 2 == 0) paint.setColor(0xFF0D2A6B);
+                else paint.setColor(0xFF1E5AA8);
                 canvas.drawArc(rect, i * 45f, 45f, true, paint);
                 paint.setColor(0xFFFFD700);
                 paint.setStrokeWidth(4);
@@ -479,7 +530,7 @@ public class Luck77Popup extends DialogFragment {
             Runnable tick = new Runnable() {
                 @Override public void run() {
                     long elapsed = System.currentTimeMillis() - start;
-                    float t = Math.min(1f, elapsed / 3000f);
+                    float t = Math.min(1f, elapsed / 4200f);
                     float e = 1 - (1 - t) * (1 - t) * (1 - t);
                     currentRotation = startRot + totalF * e;
                     invalidate();
