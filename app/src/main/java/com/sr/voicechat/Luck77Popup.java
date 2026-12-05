@@ -37,8 +37,10 @@ import java.util.Random;
 
 public class Luck77Popup extends DialogFragment {
 
-    private final int[] SLOTS = {0, 1, 0, 2, 1, 0, 1, 0};
-    private final String[] SLOT_EMOJI = {"🍆", "🍉", "🍆", "77", "🍉", "🍆", "🍉", "🍆"};
+    // FIXED: একটার পর একটা - কোনো ২টা পাশাপাশি এক না
+    // 0=Plum, 1=Watermelon, 2=77
+    private final int[] SLOTS = {0, 1, 0, 2, 1, 0, 2, 1};
+    private final String[] SLOT_EMOJI = {"🍆", "🍉", "🍆", "77", "🍉", "🍆", "77", "🍉"};
 
     private String myId = "", myName = "User", myPhoto = "";
     private long wallet = 0;
@@ -48,13 +50,13 @@ public class Luck77Popup extends DialogFragment {
     private boolean spinning = false;
     private List<String> history = new ArrayList<>();
 
-    private TextView tvRound, tvWallet, tvName, tvResult, tvRepeatCount;
+    private TextView tvRound, tvWallet, tvName, tvResult;
     private TextView tvBetW, tvBet77, tvBetP, tvTotalW, tvTotal77, tvTotalP;
     private LinearLayout historyRow;
     private WheelView wheelView;
     private ImageView imgMyPhoto;
 
-    // Premium Winner Row - Neyvo Style
+    // Winner Row - নিচে বাম কোনায়
     private LinearLayout winnerRow;
     private ImageView winPhoto;
     private TextView winName, winWallet;
@@ -122,38 +124,6 @@ public class Luck77Popup extends DialogFragment {
         tvResult.setGravity(Gravity.CENTER);
         tvResult.setPadding(0, 6, 0, 4);
         root.addView(tvResult);
-
-        // ===== PREMIUM WINNER ROW - বামে ছবি, উপরে নাম, নিচে Wallet =====
-        winnerRow = new LinearLayout(getContext());
-        winnerRow.setOrientation(LinearLayout.HORIZONTAL);
-        winnerRow.setGravity(Gravity.CENTER_VERTICAL);
-        winnerRow.setBackgroundColor(0xFF1A0B2E);
-        winnerRow.setPadding(14, 10, 14, 10);
-        winnerRow.setVisibility(View.GONE);
-
-        winPhoto = new ImageView(getContext());
-        LinearLayout.LayoutParams lpWin = new LinearLayout.LayoutParams(80, 80);
-        lpWin.setMargins(0, 0, 10, 0);
-        winnerRow.addView(winPhoto, lpWin);
-
-        LinearLayout winCol = new LinearLayout(getContext());
-        winCol.setOrientation(LinearLayout.VERTICAL);
-        winName = new TextView(getContext());
-        winName.setText(myName);
-        winName.setTextColor(Color.WHITE);
-        winName.setTypeface(null, android.graphics.Typeface.BOLD);
-        winName.setTextSize(15);
-        winCol.addView(winName);
-
-        winWallet = new TextView(getContext());
-        winWallet.setText("🪙 0");
-        winWallet.setTextColor(0xFFFFD700);
-        winWallet.setTypeface(null, android.graphics.Typeface.BOLD);
-        winWallet.setTextSize(15);
-        winCol.addView(winWallet);
-        LinearLayout.LayoutParams lpWinCol = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        winnerRow.addView(winCol, lpWinCol);
-        root.addView(winnerRow);
 
         FrameLayout wheelWrap = new FrameLayout(getContext());
         LinearLayout.LayoutParams lpWheelWrap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 640);
@@ -227,6 +197,7 @@ public class Luck77Popup extends DialogFragment {
         betRow.addView(boxP, lpBox);
         root.addView(betRow);
 
+        // ===== WALLET ROW - নিচে বাম কোনায় ছবি + নাম + Wallet =====
         LinearLayout walletRow = new LinearLayout(getContext());
         walletRow.setOrientation(LinearLayout.HORIZONTAL);
         walletRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -271,16 +242,55 @@ public class Luck77Popup extends DialogFragment {
 
         root.addView(walletRow);
 
-        // ===== CHIP ROW - 5টা Chip =====
+        // ===== WINNER ROW - জিতলে দেখাবে, বামে ছবি, উপরে নাম, নিচে Wallet =====
+        winnerRow = new LinearLayout(getContext());
+        winnerRow.setOrientation(LinearLayout.HORIZONTAL);
+        winnerRow.setGravity(Gravity.CENTER_VERTICAL);
+        winnerRow.setBackgroundColor(0xFF0D2A6B);
+        winnerRow.setPadding(14, 10, 14, 10);
+        winnerRow.setVisibility(View.GONE);
+
+        winPhoto = new ImageView(getContext());
+        LinearLayout.LayoutParams lpWin = new LinearLayout.LayoutParams(80, 80);
+        lpWin.setMargins(0, 0, 10, 0);
+        winnerRow.addView(winPhoto, lpWin);
+
+        LinearLayout winCol = new LinearLayout(getContext());
+        winCol.setOrientation(LinearLayout.VERTICAL);
+        winName = new TextView(getContext());
+        winName.setText(myName);
+        winName.setTextColor(Color.WHITE);
+        winName.setTypeface(null, android.graphics.Typeface.BOLD);
+        winName.setTextSize(15);
+        winCol.addView(winName);
+        winWallet = new TextView(getContext());
+        winWallet.setText("🪙 0");
+        winWallet.setTextColor(0xFFFFD700);
+        winWallet.setTypeface(null, android.graphics.Typeface.BOLD);
+        winWallet.setTextSize(15);
+        winCol.addView(winWallet);
+        LinearLayout.LayoutParams lpWinCol = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        winnerRow.addView(winCol, lpWinCol);
+
+        TextView winTag = new TextView(getContext());
+        winTag.setText(" WINNER ");
+        winTag.setTextColor(Color.BLACK);
+        winTag.setBackgroundColor(0xFFFFD700);
+        winTag.setTypeface(null, android.graphics.Typeface.BOLD);
+        winTag.setPadding(10, 6, 10, 6);
+        winnerRow.addView(winTag);
+
+        root.addView(winnerRow);
+
+        // ===== CHIP ROW - 1K, 5K, 10K, 100K, 1M =====
         LinearLayout chipRow = new LinearLayout(getContext());
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipRow.setGravity(Gravity.CENTER);
         chipRow.setPadding(0, 12, 0, 8);
         chipRow.setWeightSum(5);
-        String[] chipLabels = {"1K", "5K", "10K", "100K", "1000K"};
+        String[] chipLabels = {"1K", "5K", "10K", "100K", "1M"};
         long[] chipVals = {1000, 5000, 10000, 100000, 1000000};
         int[] chipColors = {0xFFFF9800, 0xFF9C27B0, 0xFF4CAF50, 0xFF2196F3, 0xFFE91E63};
-        int[] chipInner = {0xFFFFC107, 0xFFBA68C8, 0xFF81C784, 0xFF64B5F6, 0xFFF06292};
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             final long val = chipVals[i];
@@ -324,7 +334,13 @@ public class Luck77Popup extends DialogFragment {
         LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(0xFF7B1FA2);
+        // Premium: Purple + Gold Border
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setColor(0xFF7B1FA2);
+        bg.setStroke(4, 0xFFFFD700);
+        bg.setCornerRadius(18);
+        box.setBackground(bg);
         box.setPadding(10, 10, 10, 10);
         box.setOnClickListener(v -> onClick.run());
 
@@ -369,23 +385,6 @@ public class Luck77Popup extends DialogFragment {
         updateBetUI();
     }
 
-    private void repeatLastBet() {
-        if (betWatermelon == 0 && bet77 == 0 && betPlum == 0) {
-            Toast.makeText(getContext(), "No last bet", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        long total = betWatermelon + bet77 + betPlum;
-        if (wallet < total) {
-            Toast.makeText(getContext(), "Not enough Coins!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        wallet -= total;
-        betWatermelon *= 2;
-        bet77 *= 2;
-        betPlum *= 2;
-        updateBetUI();
-    }
-
     private void spinWheel() {
         if (spinning) return;
         if (betWatermelon == 0 && bet77 == 0 && betPlum == 0) {
@@ -411,12 +410,12 @@ public class Luck77Popup extends DialogFragment {
             updateHistory();
             if (win > 0) {
                 tvResult.setText("🎉 " + winNameStr + " WIN! +" + win);
-                // Premium Winner Show
+                // Winner Row দেখাও - বামে ছবি, নাম, Wallet
                 if (winnerRow != null) {
                     winnerRow.setVisibility(View.VISIBLE);
-                    if (winName != null) winName.setText(myName);
-                    if (winWallet != null) winWallet.setText("🪙 " + wallet);
-                    if (winPhoto != null && myPhoto != null && !myPhoto.isEmpty() && myPhoto.startsWith("http")) {
+                    winName.setText(myName);
+                    winWallet.setText("🪙 " + wallet);
+                    if (myPhoto != null && !myPhoto.isEmpty() && myPhoto.startsWith("http")) {
                         try { Glide.with(this).load(myPhoto).circleCrop().into(winPhoto); } catch (Exception ignored) {}
                     }
                 }
@@ -480,19 +479,30 @@ public class Luck77Popup extends DialogFragment {
             int w = getWidth(), h = getHeight();
             float cx = w / 2f, cy = h / 2f;
             float r = Math.min(w, h) / 2f;
+
+            // Premium Outer Gold Ring
             paint.setStyle(Paint.Style.FILL);
-            // Premium Gold Outer Ring - মোটা
             paint.setColor(0xFFFFD700);
             canvas.drawCircle(cx, cy, r, paint);
-            // Premium Deep Blue
             paint.setColor(0xFF0D2A6B);
             canvas.drawCircle(cx, cy, r - 26, paint);
+
+            // Small Light Dots - Neyvo Style
+            paint.setColor(0xFFFFEB3B);
+            for (int i = 0; i < 12; i++) {
+                double a = Math.toRadians(i * 30);
+                float lx = cx + (float) Math.cos(a) * (r - 13);
+                float ly = cy + (float) Math.sin(a) * (r - 13);
+                canvas.drawCircle(lx, ly, 8, paint);
+            }
+
             canvas.save();
             canvas.rotate(currentRotation, cx, cy);
             RectF rect = new RectF(cx - r + 26, cy - r + 26, cx + r - 26, cy + r - 26);
             for (int i = 0; i < 8; i++) {
                 int type = SLOTS[i];
-                if (type == 2) paint.setColor(0xFFE91E63);
+                // 77 = Pink + Gold Feel, বাকি ২টা Deep Blue আলাদা
+                if (type == 2) paint.setColor(0xFFD81B60);
                 else if (i % 2 == 0) paint.setColor(0xFF0D2A6B);
                 else paint.setColor(0xFF1E5AA8);
                 canvas.drawArc(rect, i * 45f, 45f, true, paint);
@@ -504,10 +514,14 @@ public class Luck77Popup extends DialogFragment {
                 float angle = (float) Math.toRadians(i * 45f + 22.5f - 90);
                 float ex = cx + (float) Math.cos(angle) * (r * 0.62f);
                 float ey = cy + (float) Math.sin(angle) * (r * 0.62f);
-                paint.setColor(Color.WHITE);
+                // 77 তে Gold লেখা
+                if (type == 2) paint.setColor(0xFFFFD700);
+                else paint.setColor(Color.WHITE);
                 paint.setTextSize(type == 2 ? 44 : 52);
                 paint.setTextAlign(Paint.Align.CENTER);
+                paint.setFakeBoldText(type == 2);
                 canvas.drawText(SLOT_EMOJI[i], ex, ey + 18, paint);
+                paint.setFakeBoldText(false);
             }
             canvas.restore();
             paint.setColor(0xFF1A0B2E);
@@ -545,7 +559,7 @@ public class Luck77Popup extends DialogFragment {
     @Override public void onStart() {
         super.onStart();
         if (getDialog() != null && getDialog().getWindow() != null) {
-            getDialog().getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int)(getResources().getDisplayMetrics().heightPixels * 0.68));
+            getDialog().getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int)(getResources().getDisplayMetrics().heightPixels * 0.72));
             getDialog().getWindow().setGravity(Gravity.BOTTOM);
             getDialog().getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
