@@ -1,63 +1,1330 @@
-package com.sr.voicechat;
-import android.content.*;import android.graphics.*;import android.graphics.drawable.GradientDrawable;import android.net.Uri;import android.os.Bundle;import android.util.Base64;import android.view.*;import android.widget.*;import androidx.activity.*;import androidx.activity.result.*;import androidx.activity.result.contract.ActivityResultContracts;import androidx.annotation.NonNull;import androidx.appcompat.app.*;import androidx.recyclerview.widget.*;import com.bumptech.glide.Glide;import com.google.android.material.bottomsheet.BottomSheetDialog;import com.google.firebase.auth.FirebaseAuth;import com.google.firebase.auth.FirebaseUser;import com.google.firebase.database.*;import java.io.*;import java.util.*;
-public class VoiceRoomActivity extends AppCompatActivity{
-private String roomId="",roomOwnerId="",myId="",myName="User",myGender="Male",myCountry="Bangladesh",myPhoto="",myFirebaseUid="";private boolean amIOwner=false,amIAdmin=false,isExiting=false,entryShowing=false;private TextView tvRoomId,tvRoomName,tvMyIdInRoom,roomTitleText,roomInfoText,txtEntryName,txtEntryVipName,textRankingTotalCoins,textOnlineCount;private ImageView roomHeaderProfileImg,roomHeaderHeadwearImg,imgRoomBackground,imgEntryVip;private Button btnRoomSet,btnRoomEdit;private View layoutOwnerTools,layoutEntryEffect,layoutRankingBanner,seatRow3;private RecyclerView rvOnline;private LinearLayout chatListContainer;private DatabaseReference activeRoomRef,roomMetaRef,myWalletRefUid,myWalletRefProfile;private SharedPreferences prefs;private Uri pickedRoomPhotoUri=null;private String pickedRoomPhotoBase64=null,selectedTheme="Default",currentRoomPhotoUrl="",currentAnnouncement="",selectedGiftName="Rose",selectedGiftTargetId="",selectedGiftTargetName="";private int selectedGiftPrice=10,selectedGiftCount=1,seatCount=10;private long myWalletBalance=0,myWalletUidNode=0,myWalletProfileNode=0,roomTotalCoins=0,joinTime=0;private static final int MAX_SEATS=15;private View[] seatViews=new View[MAX_SEATS];private ImageView[] seatImgViews=new ImageView[MAX_SEATS];private TextView[] seatLetterViews=new TextView[MAX_SEATS],seatNameViews=new TextView[MAX_SEATS],seatCoinViews=new TextView[MAX_SEATS];private Map<String,String> seatUserId=new HashMap<>(),seatUserName=new HashMap<>(),seatUserPhoto=new HashMap<>();private Map<String,Boolean> seatMuted=new HashMap<>(),seatLocked=new HashMap<>();private Map<String,Long> seatShowCoins=new HashMap<>();private List<Map<String,String>> giftTargets=new ArrayList<>();private Set<String> seenGiftEffectIds=new HashSet<>();private ValueEventListener seatCountListener=null,rankingTotalListener=null,myWalletListenerUid=null,myWalletListenerProfile=null;private ChildEventListener chatListener=null,giftEffectListener=null;private Query chatQuery=null,giftEffectQuery=null;private TextView currentGiftBalanceView=null;
-protected void onCreate(Bundle s){super.onCreate(s);setContentView(R.layout.activity_voice_room);prefs=getSharedPreferences("VoicePrefs",MODE_PRIVATE);roomId=getIntent().getStringExtra("roomId");if(roomId==null||roomId.isEmpty())roomId=getIntent().getStringExtra("ROOM_ID");if(roomId==null)roomId="";myId=prefs.getString("MY_9_DIGIT_ID",prefs.getString("USER_ID",prefs.getString("PROFILE_ID","")));myName=prefs.getString("USER_NAME",prefs.getString("NAME","User"));myGender=prefs.getString("USER_GENDER","Male");myCountry=prefs.getString("USER_COUNTRY","Bangladesh");myPhoto=getMyPhoto();joinTime=System.currentTimeMillis();activeRoomRef=FirebaseDatabase.getInstance().getReference("rooms_active").child(roomId);roomMetaRef=FirebaseDatabase.getInstance().getReference("rooms").child(roomId);tvRoomId=findViewById(R.id.tvRoomId);tvRoomName=findViewById(R.id.tvRoomName);tvMyIdInRoom=findViewById(R.id.tvMyIdInRoom);roomTitleText=findViewById(R.id.roomTitleText);roomInfoText=findViewById(R.id.roomInfoText);roomHeaderProfileImg=findViewById(R.id.roomHeaderProfileImg);roomHeaderHeadwearImg=findViewById(R.id.roomHeaderHeadwearImg);imgRoomBackground=findViewById(R.id.imgRoomBackground);btnRoomSet=findViewById(R.id.btnRoomSet);btnRoomEdit=findViewById(R.id.btnRoomEdit);layoutOwnerTools=findViewById(R.id.layoutOwnerTools);rvOnline=findViewById(R.id.rvOnline);chatListContainer=findViewById(R.id.chatListContainer);layoutEntryEffect=findViewById(R.id.layoutEntryEffect);imgEntryVip=findViewById(R.id.imgEntryVip);txtEntryName=findViewById(R.id.txtEntryName);txtEntryVipName=findViewById(R.id.txtEntryVipName);layoutRankingBanner=findViewById(R.id.layoutRankingBanner);textRankingTotalCoins=findViewById(R.id.textRankingTotalCoins);textOnlineCount=findViewById(R.id.textOnlineCount);setupSeats();setupTopBar();setupBottomBar();makeTransparent();startWallet();checkOwner();listenMeta();listenSeatCount();listenRankingTotal();listenChat();listenGiftEffects();listenEntry();joinRoom();getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){public void handleOnBackPressed(){leaveAndFinish();}});}
-private String getMyPhoto(){if(prefs==null)return "";String[] ks={"USER_PHOTO","PROFILE_PHOTO","USER_PHOTO_URL","PHOTO_URL","photo","profile_photo","USER_IMAGE","userPhoto","avatar"};for(String k:ks){String v=prefs.getString(k,"");if(v!=null&&!v.trim().isEmpty()&&!v.equals("null"))return v.trim();}return myPhoto==null?"":myPhoto;}
-private void makeTransparent(){try{View bb=findViewById(R.id.bottomBarContainer);if(bb!=null)bb.setBackgroundColor(0x40000000);View cp=findViewById(R.id.chatPopupBar);if(cp!=null)cp.setBackgroundColor(0x00000000);TextView n=findViewById(R.id.roomNoticeBarText);if(n!=null){n.setBackgroundColor(0x00000000);n.setShadowLayer(8,0,2,0xFF000000);if(n.getParent() instanceof View)((View)n.getParent()).setBackgroundColor(0x00000000);}if(chatListContainer!=null)chatListContainer.setBackgroundColor(0x00000000);}catch(Exception ignored){}}
-private ActivityResultLauncher<String> pickRoomPhoto=registerForActivityResult(new ActivityResultContracts.GetContent(),uri->{if(uri!=null){pickedRoomPhotoUri=uri;try{InputStream is=getContentResolver().openInputStream(uri);Bitmap bmp=BitmapFactory.decodeStream(is);if(is!=null)is.close();if(bmp!=null){ByteArrayOutputStream baos=new ByteArrayOutputStream();Bitmap sc=Bitmap.createScaledBitmap(bmp,400,400,true);sc.compress(Bitmap.CompressFormat.JPEG,70,baos);pickedRoomPhotoBase64=Base64.encodeToString(baos.toByteArray(),Base64.DEFAULT);}}catch(Exception e){pickedRoomPhotoBase64=null;}}});
-private String giftEmoji(String n){if(n==null)return "🎁";switch(n){case "Rose":return "🌹";case "Heart":return "❤️";case "Cake":return "🎂";case "Diamond":return "💎";case "Car":return "🚗";case "Crown":return "👑";case "Plane":return "✈️";case "Castle":return "🏰";default:return "🎁";}}
-private String formatCoins(long v){if(v>=1000000000L)return String.format("%.2fB",v/1000000000.0);if(v>=1000000L)return String.format("%.2fM",v/1000000.0);if(v>=1000L)return String.format("%.1fK",v/1000.0);return String.valueOf(v);}
-private long getLongVal(DataSnapshot sn,String k){try{Object v=sn.child(k).getValue();if(v==null)return 0;if(v instanceof Number)return ((Number)v).longValue();return Long.parseLong(String.valueOf(v).replace(",","").trim());}catch(Exception e){return 0;}}
-private long readWallet(DataSnapshot sn){long m=0;m=Math.max(m,getLongVal(sn,"coins"));m=Math.max(m,getLongVal(sn,"coinBalance"));m=Math.max(m,getLongVal(sn,"walletCoins"));m=Math.max(m,getLongVal(sn,"sendingCoins"));m=Math.max(m,getLongVal(sn,"totalCoins"));return m;}
-private void refreshWalletUI(){myWalletBalance=Math.max(myWalletUidNode,myWalletProfileNode);if(currentGiftBalanceView!=null)currentGiftBalanceView.setText("💰 "+myWalletBalance+" Coins");}
-private void startWallet(){try{FirebaseUser fu=FirebaseAuth.getInstance().getCurrentUser();if(fu!=null)myFirebaseUid=fu.getUid();}catch(Exception ignored){}if((myFirebaseUid==null||myFirebaseUid.isEmpty())&&prefs!=null)myFirebaseUid=prefs.getString("FIREBASE_UID","");if(myFirebaseUid==null)myFirebaseUid="";String pid=myId==null?"":myId.trim();if(!myFirebaseUid.isEmpty())myWalletRefUid=FirebaseDatabase.getInstance().getReference("users").child(myFirebaseUid);if(!pid.isEmpty()&&!pid.equals(myFirebaseUid))myWalletRefProfile=FirebaseDatabase.getInstance().getReference("users").child(pid);if(myWalletRefUid==null&&myWalletRefProfile!=null){myWalletRefUid=myWalletRefProfile;myWalletRefProfile=null;}if(myWalletRefUid!=null){myWalletListenerUid=new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){myWalletUidNode=readWallet(s);refreshWalletUI();}public void onCancelled(@NonNull DatabaseError e){}};myWalletRefUid.addValueEventListener(myWalletListenerUid);}if(myWalletRefProfile!=null){myWalletListenerProfile=new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){myWalletProfileNode=readWallet(s);refreshWalletUI();}public void onCancelled(@NonNull DatabaseError e){}};myWalletRefProfile.addValueEventListener(myWalletListenerProfile);}}
-private String vipName(int l){String[] n={"","Black Tiger","White Tiger","Eagle Fire","Phoenix Fire Bird","Dragon","Golden Dragon King","Emperor Dragon","Purple Dragon"};if(l>=1&&l<=8)return n[l];return "VIP";}
-private String vipEmoji(int l){String[] e={"","🐅","🐯","🦅","🔥","🐉","👑","🐲","💜"};if(l>=1&&l<=8)return e[l];return "⭐";}
-private void fetchVip(String tid,java.util.function.Consumer<Integer> cb){FirebaseDatabase.getInstance().getReference("vip_assignments").child(tid).addListenerForSingleValueEvent(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot sn){if(sn.exists()&&sn.child("vipLevel").getValue()!=null){try{int v=Integer.parseInt(String.valueOf(sn.child("vipLevel").getValue()));long exp=0;try{exp=Long.parseLong(String.valueOf(sn.child("expireAt").getValue()));}catch(Exception ignored){}if(exp>0&&System.currentTimeMillis()>exp)v=0;cb.accept(v);return;}catch(Exception ignored){}}FirebaseDatabase.getInstance().getReference("users").child(tid).child("vipLevel").addListenerForSingleValueEvent(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s2){int v=0;try{if(s2.exists()&&s2.getValue()!=null)v=Integer.parseInt(String.valueOf(s2.getValue()));}catch(Exception ignored){}cb.accept(v);}public void onCancelled(@NonNull DatabaseError e){cb.accept(0);}});}public void onCancelled(@NonNull DatabaseError e){cb.accept(0);}});}
-private void listenRankingTotal(){if(activeRoomRef==null)return;if(rankingTotalListener!=null){try{activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);}catch(Exception ignored){}}rankingTotalListener=new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot sn){long t=0;for(DataSnapshot c:sn.getChildren()){try{Object o=c.child("coins").getValue();if(o!=null)t+=Long.parseLong(String.valueOf(o));}catch(Exception ignored){}}roomTotalCoins=t;if(textRankingTotalCoins!=null)textRankingTotalCoins.setText(formatCoins(roomTotalCoins)+" >");}public void onCancelled(@NonNull DatabaseError e){}};activeRoomRef.child("ranking").child("daily").addValueEventListener(rankingTotalListener);}
-private void applySeatCount(){try{seatRow3=findViewById(R.id.seatRow3);if(seatRow3!=null)seatRow3.setVisibility(seatCount>=15?View.VISIBLE:View.GONE);for(int i=0;i<MAX_SEATS;i++){if(seatViews[i]!=null)seatViews[i].setVisibility(i<seatCount?View.VISIBLE:View.GONE);}}catch(Exception ignored){}}
-private void listenSeatCount(){if(activeRoomRef==null)return;try{if(seatCountListener!=null)activeRoomRef.child("seatCount").removeEventListener(seatCountListener);}catch(Exception ignored){}seatCountListener=new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot sn){try{if(sn.exists()&&sn.getValue()!=null){int v=Integer.parseInt(String.valueOf(sn.getValue()));if(v==10||v==15)seatCount=v;}}catch(Exception ignored){}applySeatCount();updateAllSeats();}public void onCancelled(@NonNull DatabaseError e){}};activeRoomRef.child("seatCount").addValueEventListener(seatCountListener);}
-private void openSeatCountDialog(){if(!amIOwner&&!amIAdmin){Toast.makeText(this,"Only Owner / Admin can change seats",Toast.LENGTH_SHORT).show();return;}String[] o={"10 Seats - Classic","15 Seats - Premium"};new AlertDialog.Builder(this).setTitle("Seat Count - Room Setting").setItems(o,(d,w)->{int v=(w==0?10:15);seatCount=v;applySeatCount();updateAllSeats();try{if(activeRoomRef!=null)activeRoomRef.child("seatCount").setValue(v);if(roomMetaRef!=null)roomMetaRef.child("seatCount").setValue(v);}catch(Exception ignored){}Toast.makeText(this,v+" Seats Selected",Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show();}
-private void setupSeats(){int[] seatIds={R.id.seat_0,R.id.seat_1,R.id.seat_2,R.id.seat_3,R.id.seat_4,R.id.seat_5,R.id.seat_6,R.id.seat_7,R.id.seat_8,R.id.seat_9,R.id.seat_10,R.id.seat_11,R.id.seat_12,R.id.seat_13,R.id.seat_14};int[] imgIds={R.id.seatImg_0,R.id.seatImg_1,R.id.seatImg_2,R.id.seatImg_3,R.id.seatImg_4,R.id.seatImg_5,R.id.seatImg_6,R.id.seatImg_7,R.id.seatImg_8,R.id.seatImg_9,R.id.seatImg_10,R.id.seatImg_11,R.id.seatImg_12,R.id.seatImg_13,R.id.seatImg_14};int[] letterIds={R.id.seatLetter_0,R.id.seatLetter_1,R.id.seatLetter_2,R.id.seatLetter_3,R.id.seatLetter_4,R.id.seatLetter_5,R.id.seatLetter_6,R.id.seatLetter_7,R.id.seatLetter_8,R.id.seatLetter_9,R.id.seatLetter_10,R.id.seatLetter_11,R.id.seatLetter_12,R.id.seatLetter_13,R.id.seatLetter_14};int[] coinIds={R.id.seatCoin_0,R.id.seatCoin_1,R.id.seatCoin_2,R.id.seatCoin_3,R.id.seatCoin_4,R.id.seatCoin_5,R.id.seatCoin_6,R.id.seatCoin_7,R.id.seatCoin_8,R.id.seatCoin_9,R.id.seatCoin_10,R.id.seatCoin_11,R.id.seatCoin_12,R.id.seatCoin_13,R.id.seatCoin_14};for(int i=0;i<MAX_SEATS;i++){try{seatViews[i]=findViewById(seatIds[i]);if(seatViews[i]==null)continue;seatImgViews[i]=findViewById(imgIds[i]);seatLetterViews[i]=findViewById(letterIds[i]);seatCoinViews[i]=findViewById(coinIds[i]);if(seatViews[i] instanceof LinearLayout){LinearLayout ll=(LinearLayout)seatViews[i];if(ll.getChildCount()>=3&&ll.getChildAt(1) instanceof TextView)seatNameViews[i]=(TextView)ll.getChildAt(1);}final int idx=i;seatViews[i].setOnClickListener(v->onSeatClick(idx));seatViews[i].setOnLongClickListener(v->{onSeatLong(idx);return true;});}catch(Exception ignored){}}applySeatCount();}
-private void setupTopBar(){View power=findViewById(R.id.btnPower);if(power!=null)power.setOnClickListener(v->leaveAndFinish());View online=findViewById(R.id.btnOnlineList);if(online!=null)online.setOnClickListener(v->openMembers());if(layoutRankingBanner!=null)layoutRankingBanner.setOnClickListener(v->openRanking());View cup=findViewById(R.id.btnInRoomRanking);if(cup!=null)cup.setOnClickListener(v->openRanking());if(btnRoomSet!=null)btnRoomSet.setOnClickListener(v->openRoomSettings());if(btnRoomEdit!=null)btnRoomEdit.setOnClickListener(v->openRoomEdit());}
-private void setupBottomBar(){View chat=findViewById(R.id.btnOpenChat);if(chat!=null)chat.setOnClickListener(v->openChatPopup());View gift=findViewById(R.id.btnGiftBox);if(gift!=null)gift.setOnClickListener(v->openBottomGift());View game=findViewById(R.id.btnGame);if(game!=null)game.setOnClickListener(v->openLuck());View tools=findViewById(R.id.btnRoomTools);if(tools!=null)tools.setOnClickListener(v->openMore());View mic=findViewById(R.id.btnMicToggle);if(mic!=null)mic.setOnClickListener(v->Toast.makeText(this,"Mic Toggled",Toast.LENGTH_SHORT).show());}
-private void checkOwner(){if(roomMetaRef==null)return;roomMetaRef.addListenerForSingleValueEvent(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){try{roomOwnerId=s.child("ownerId").getValue(String.class);if(roomOwnerId==null)roomOwnerId=s.child("owner").getValue(String.class);if(roomOwnerId!=null&&roomOwnerId.equals(myId))amIOwner=true;}catch(Exception ignored){}updateOwnerUI();}public void onCancelled(@NonNull DatabaseError e){}});}
-private void updateOwnerUI(){try{if(layoutOwnerTools!=null)layoutOwnerTools.setVisibility(amIOwner||amIAdmin?View.VISIBLE:View.GONE);if(btnRoomSet!=null)btnRoomSet.setVisibility(amIOwner||amIAdmin?View.VISIBLE:View.GONE);if(btnRoomEdit!=null)btnRoomEdit.setVisibility(amIOwner?View.VISIBLE:View.GONE);}catch(Exception ignored){}}
-private void listenMeta(){if(roomMetaRef==null)return;roomMetaRef.addValueEventListener(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){try{if(s.child("roomName").getValue()!=null){String n=String.valueOf(s.child("roomName").getValue());if(tvRoomName!=null)tvRoomName.setText(n);if(roomTitleText!=null)roomTitleText.setText(n);}if(s.child("roomPhoto").getValue()!=null)currentRoomPhotoUrl=String.valueOf(s.child("roomPhoto").getValue());if(s.child("photo").getValue()!=null&&currentRoomPhotoUrl.isEmpty())currentRoomPhotoUrl=String.valueOf(s.child("photo").getValue());loadPhoto(roomHeaderProfileImg,currentRoomPhotoUrl);if(s.child("announcement").getValue()!=null)currentAnnouncement=String.valueOf(s.child("announcement").getValue());if(roomInfoText!=null)roomInfoText.setText(currentAnnouncement.isEmpty()?"Welcome to Premium Voice Room":currentAnnouncement);if(s.child("theme").getValue()!=null)selectedTheme=String.valueOf(s.child("theme").getValue());applyTheme();}catch(Exception ignored){}}public void onCancelled(@NonNull DatabaseError e){}});}
-private void applyTheme(){try{if(imgRoomBackground==null)return;if("Premium Gold".equals(selectedTheme))imgRoomBackground.setBackgroundColor(0xFF1A0B2E);else if("Royal Purple".equals(selectedTheme))imgRoomBackground.setBackgroundColor(0xFF2A0A4A);else if("Ocean Blue".equals(selectedTheme))imgRoomBackground.setBackgroundColor(0xFF0A1A3A);else imgRoomBackground.setBackgroundColor(0xFF1B1035);}catch(Exception ignored){}}
-private void joinRoom(){try{Map<String,Object> m=new HashMap<>();m.put("name",myName);m.put("photo",getMyPhoto());m.put("gender",myGender);m.put("country",myCountry);m.put("joinTime",System.currentTimeMillis());activeRoomRef.child("online_users").child(myId).setValue(m);activeRoomRef.child("online_users").child(myId).onDisconnect().removeValue();}catch(Exception ignored){}}
-private void leaveAndFinish(){if(isExiting)return;isExiting=true;try{if(activeRoomRef!=null)activeRoomRef.child("online_users").child(myId).removeValue();}catch(Exception ignored){}finish();}
-private void shareRoom(){try{ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("RoomID",roomId));Toast.makeText(this,"Room ID Copied : "+roomId,Toast.LENGTH_SHORT).show();}catch(Exception ignored){}}
-private void loadPhoto(ImageView iv,String url){if(iv==null)return;if(url==null||url.trim().isEmpty()||url.equals("null")){iv.setImageDrawable(null);return;}try{if(url.trim().startsWith("http"))Glide.with(this).load(url).circleCrop().into(iv);else if(url.trim().startsWith("content://")||url.trim().startsWith("file://"))Glide.with(this).load(Uri.parse(url.trim())).circleCrop().into(iv);else{byte[] b=Base64.decode(url.trim(),Base64.DEFAULT);Glide.with(this).load(b).circleCrop().into(iv);}}catch(Exception e){}}
-private void loadSeatPhoto(ImageView iv,TextView lt,String photo,String name){if(iv==null||lt==null)return;if(photo!=null&&!photo.trim().isEmpty()&&!photo.equals("null")){lt.setVisibility(View.GONE);iv.setVisibility(View.VISIBLE);try{if(photo.trim().startsWith("http"))Glide.with(this).load(photo.trim()).circleCrop().into(iv);else if(photo.trim().startsWith("content://")||photo.trim().startsWith("file://"))Glide.with(this).load(Uri.parse(photo.trim())).circleCrop().into(iv);else{byte[] b=Base64.decode(photo.trim(),Base64.DEFAULT);Glide.with(this).load(b).circleCrop().into(iv);}}catch(Exception e){iv.setVisibility(View.GONE);lt.setVisibility(View.VISIBLE);lt.setText(name.isEmpty()?"U":name.substring(0,1).toUpperCase());}}else{iv.setVisibility(View.GONE);iv.setImageDrawable(null);lt.setVisibility(View.VISIBLE);lt.setText(name.isEmpty()?"U":name.substring(0,1).toUpperCase());}}
-private void onSeatClick(int idx){String k="seat_"+idx;String uid=seatUserId.get(k);if(uid==null||uid.isEmpty()){if(amIOwner||amIAdmin)openSeatAction(idx,"","");else takeSeat(idx);}else{if(uid.equals(myId))openMySeat(idx);else openUserDialog(uid,seatUserName.get(k));}}
-private void onSeatLong(int idx){String k="seat_"+idx;String uid=seatUserId.get(k);if(uid!=null&&!uid.isEmpty()&&(amIOwner||amIAdmin||uid.equals(myId)))openSeatAction(idx,uid,seatUserName.get(k));}
-private void takeSeat(int idx){try{Map<String,Object> m=new HashMap<>();m.put("userId",myId);m.put("name",myName);m.put("photo",getMyPhoto());m.put("muted",false);m.put("locked",false);m.put("liveShowCoins",0);activeRoomRef.child("seats").child("seat_"+idx).setValue(m);Toast.makeText(this,"You are on Seat "+(idx+1)+" - Premium",Toast.LENGTH_SHORT).show();}catch(Exception ignored){}}
-private void openMySeat(int idx){new AlertDialog.Builder(this).setTitle("My Seat "+(idx+1)).setItems(new String[]{"Leave Seat","Mute / Unmute","Close"},(d,w)->{if(w==0)activeRoomRef.child("seats").child("seat_"+idx).removeValue();else if(w==1){Boolean c=seatMuted.get("seat_"+idx);boolean nm=c==null||!c;activeRoomRef.child("seats").child("seat_"+idx).child("muted").setValue(nm);}}).show();}
-private void openSeatAction(int idx,String uid,String name){String[] o={"Kick from Seat","Mute / Unmute","Lock / Unlock Seat","Close"};new AlertDialog.Builder(this).setTitle("Seat "+(idx+1)+" - "+(name==null?"":name)).setItems(o,(d,w)->{if(w==0)activeRoomRef.child("seats").child("seat_"+idx).removeValue();else if(w==1){Boolean c=seatMuted.get("seat_"+idx);boolean nm=c==null||!c;activeRoomRef.child("seats").child("seat_"+idx).child("muted").setValue(nm);}else if(w==2){Boolean c=seatLocked.get("seat_"+idx);boolean nl=c==null||!c;activeRoomRef.child("seats").child("seat_"+idx).child("locked").setValue(nl);}}).show();}
-private void openUserDialog(String uid,String name){if(uid==null)return;new AlertDialog.Builder(this).setTitle(name==null?"User":name).setItems(new String[]{"Send Gift","Share Room ID","Kick (Owner/Admin)","Close"},(d,w)->{if(w==0){selectedGiftTargetId=uid;selectedGiftTargetName=name==null?"User":name;openBottomGift();}else if(w==1){shareRoom();}else if(w==2){if(amIOwner||amIAdmin){for(int i=0;i<MAX_SEATS;i++){if(uid.equals(seatUserId.get("seat_"+i))){activeRoomRef.child("seats").child("seat_"+i).removeValue();break;}}}}} ).show();}
-private void updateAllSeats(){if(activeRoomRef==null)return;activeRoomRef.child("seats").addListenerForSingleValueEvent(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){for(int i=0;i<MAX_SEATS;i++){String k="seat_"+i;DataSnapshot cs=s.child(k);if(cs.exists()){String uid=String.valueOf(cs.child("userId").getValue()==null?"":cs.child("userId").getValue());String nm=String.valueOf(cs.child("name").getValue()==null?"User":cs.child("name").getValue());String ph=String.valueOf(cs.child("photo").getValue()==null?"":cs.child("photo").getValue());long coins=0;try{Object o=cs.child("liveShowCoins").getValue();if(o!=null)coins=Long.parseLong(String.valueOf(o));}catch(Exception ignored){}boolean mu=false,lo=false;try{Object o=cs.child("muted").getValue();if(o!=null)mu=Boolean.parseBoolean(String.valueOf(o));}catch(Exception ignored){}try{Object o=cs.child("locked").getValue();if(o!=null)lo=Boolean.parseBoolean(String.valueOf(o));}catch(Exception ignored){}seatUserId.put(k,uid);seatUserName.put(k,nm);seatUserPhoto.put(k,ph);seatMuted.put(k,mu);seatLocked.put(k,lo);seatShowCoins.put(k,coins);if(seatNameViews[i]!=null)seatNameViews[i].setText(nm);if(seatCoinViews[i]!=null){seatCoinViews[i].setText(coins>0?"🪙 "+formatCoins(coins):"🪙 0");seatCoinViews[i].setVisibility(View.VISIBLE);}loadSeatPhoto(seatImgViews[i],seatLetterViews[i],ph,nm);if(seatViews[i]!=null)seatViews[i].setAlpha(mu?0.5f:1f);}else{seatUserId.remove(k);seatUserName.remove(k);seatUserPhoto.remove(k);seatMuted.remove(k);seatLocked.remove(k);seatShowCoins.remove(k);if(seatNameViews[i]!=null)seatNameViews[i].setText(i==0?"Host":"");if(seatCoinViews[i]!=null){seatCoinViews[i].setText("🪙 0");seatCoinViews[i].setVisibility(View.GONE);}if(seatLetterViews[i]!=null){seatLetterViews[i].setVisibility(View.VISIBLE);seatLetterViews[i].setText(i==0?"👑":"+");}if(seatImgViews[i]!=null){seatImgViews[i].setVisibility(View.GONE);seatImgViews[i].setImageDrawable(null);}}}}public void onCancelled(@NonNull DatabaseError e){}});}
-private void listenChat(){if(chatQuery!=null&&chatListener!=null){try{chatQuery.removeEventListener(chatListener);}catch(Exception ignored){}}chatQuery=activeRoomRef.child("chat").orderByChild("time").limitToLast(50);chatListener=new ChildEventListener(){public void onChildAdded(@NonNull DataSnapshot sn,String p){addChat(sn);}public void onChildChanged(@NonNull DataSnapshot s,String p){}public void onChildRemoved(@NonNull DataSnapshot s){}public void onChildMoved(@NonNull DataSnapshot s,String p){}public void onCancelled(@NonNull DatabaseError e){}};chatQuery.addChildEventListener(chatListener);}
-private void addChat(DataSnapshot sn){if(chatListContainer==null||sn==null||!sn.exists())return;try{String n=sn.child("name").getValue(String.class);String msg=sn.child("msg").getValue(String.class);if(msg==null)msg="";if(n==null)n="User";TextView tv=new TextView(this);tv.setText(n+" : "+msg);tv.setTextColor(0xFFFFFFFF);tv.setTextSize(13);tv.setPadding(16,8,16,8);chatListContainer.addView(tv);if(chatListContainer.getChildCount()>40)chatListContainer.removeViewAt(0);}catch(Exception ignored){}}
-private void sendChat(String msg){if(msg==null||msg.trim().isEmpty())return;try{Map<String,Object> m=new HashMap<>();m.put("name",myName);m.put("msg",msg.trim());m.put("photo",getMyPhoto());m.put("senderId",myId);m.put("time",System.currentTimeMillis());activeRoomRef.child("chat").push().setValue(m);}catch(Exception ignored){}}
-private void openChatPopup(){BottomSheetDialog d=new BottomSheetDialog(this);LinearLayout lay=new LinearLayout(this);lay.setOrientation(LinearLayout.VERTICAL);lay.setPadding(30,30,30,30);EditText et=new EditText(this);et.setHint("Type message...");et.setTextColor(0xFFFFFFFF);et.setHintTextColor(0xFFAAAAAA);Button send=new Button(this);send.setText("Send");send.setOnClickListener(x->{sendChat(et.getText().toString());et.setText("");d.dismiss();});lay.addView(et);lay.addView(send);d.setContentView(lay);d.show();}
-private void openMembers(){new AlertDialog.Builder(this).setTitle("Room Members").setMessage(getMembersText()).setPositiveButton("Close",null).show();}
-private String getMembersText(){StringBuilder sb=new StringBuilder();for(int i=0;i<MAX_SEATS;i++){String u=seatUserId.get("seat_"+i);if(u!=null&&!u.isEmpty())sb.append("Seat ").append(i+1).append(" : ").append(seatUserName.getOrDefault("seat_"+i,u)).append("\n");}if(sb.length()==0)sb.append("Only you in room");return sb.toString();}
-private void openRanking(){activeRoomRef.child("ranking").child("daily").orderByChild("coins").limitToLast(20).addListenerForSingleValueEvent(new ValueEventListener(){public void onDataChange(@NonNull DataSnapshot s){List<DataSnapshot> list=new ArrayList<>();for(DataSnapshot c:s.getChildren())list.add(c);Collections.reverse(list);StringBuilder sb=new StringBuilder();sb.append("Total Today : ").append(formatCoins(roomTotalCoins)).append("\n\n");for(int i=0;i<list.size();i++){DataSnapshot c=list.get(i);String nm=String.valueOf(c.child("name").getValue()==null?"User":c.child("name").getValue());String co=String.valueOf(c.child("coins").getValue()==null?"0":c.child("coins").getValue());sb.append(i+1).append(". ").append(nm).append(" - ").append(formatCoins(Long.parseLong(co))).append(" Coins\n");}if(list.isEmpty())sb.append("No gifts yet");new AlertDialog.Builder(VoiceRoomActivity.this).setTitle("🏆 Ranking - Premium").setMessage(sb.toString()).setPositiveButton("Close",null).show();}public void onCancelled(@NonNull DatabaseError e){}});}
-private void openLuck(){new AlertDialog.Builder(this).setTitle("Lucky Gift - Premium").setMessage("Try your luck! Premium gift box.").setPositiveButton("Open Box",(d,w)->{Toast.makeText(this,"Greedy Lion - Activity Opened",Toast.LENGTH_SHORT).show();openLuckBox();}).setNegativeButton("Close",null).show();}
-private void openLuckBox(){try{FrameLayout decor=(FrameLayout)getWindow().getDecorView();FrameLayout overlay=new FrameLayout(this);overlay.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT));decor.addView(overlay);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);box.setPadding(60,40,60,40);GradientDrawable bg=new GradientDrawable();bg.setColors(new int[]{0xFF7B1FA2,0xFFFFD700});bg.setOrientation(GradientDrawable.Orientation.TL_BR);bg.setCornerRadius(40);box.setBackground(bg);TextView t=new TextView(this);t.setText("🎁\nLucky Box");t.setTextSize(40);t.setTextColor(0xFFFFFFFF);t.setGravity(Gravity.CENTER);box.addView(t);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT);lp.gravity=Gravity.CENTER;overlay.addView(box,lp);box.setOnClickListener(v->{try{decor.removeView(overlay);}catch(Exception ignored){}Toast.makeText(this,"You got 100 Coins Bonus!",Toast.LENGTH_SHORT).show();});}catch(Exception ignored){}}
-private void listenGiftEffects(){if(giftEffectListener!=null&&giftEffectQuery!=null){try{giftEffectQuery.removeEventListener(giftEffectListener);}catch(Exception ignored){}}giftEffectQuery=activeRoomRef.child("gift_effects").orderByChild("time").startAt(joinTime);giftEffectListener=new ChildEventListener(){public void onChildAdded(@NonNull DataSnapshot sn,String p){if(sn==null||!sn.exists())return;String key=sn.getKey();if(key!=null&&seenGiftEffectIds.contains(key))return;if(key!=null)seenGiftEffectIds.add(key);Long t=sn.child("time").getValue(Long.class);if(t!=null&&t<joinTime-2000)return;String sN=sn.child("senderName").getValue(String.class);String rN=sn.child("targetName").getValue(String.class);String rId=sn.child("targetId").getValue(String.class);String gN=sn.child("giftName").getValue(String.class);Long cnt=sn.child("giftCount").getValue(Long.class);showGiftAnim(sN==null?"User":sN,rN==null?"User":rN,rId==null?"":rId,gN==null?"Rose":gN,cnt==null?1:cnt.intValue());}public void onChildChanged(@NonNull DataSnapshot s,String p){}public void onChildRemoved(@NonNull DataSnapshot s){}public void onChildMoved(@NonNull DataSnapshot s,String p){}public void onCancelled(@NonNull DatabaseError e){}};giftEffectQuery.addChildEventListener(giftEffectListener);}
-private void showGiftAnim(String sN,String rN,String rId,String gN,int cnt){try{FrameLayout decor=(FrameLayout)getWindow().getDecorView();FrameLayout overlay=new FrameLayout(this);overlay.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT));overlay.setClickable(false);decor.addView(overlay);int ti=-1;for(int i=0;i<MAX_SEATS;i++){if(rId!=null&&rId.equals(seatUserId.get("seat_"+i))){ti=i;break;}}View tv=ti!=-1?seatViews[ti]:null;LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);box.setPadding(40,30,40,30);GradientDrawable bg=new GradientDrawable();bg.setColors(new int[]{0xFF7B1FA2,0xFFFF4081,0xFFFFD700});bg.setOrientation(GradientDrawable.Orientation.TL_BR);bg.setCornerRadius(40);box.setBackground(bg);TextView big=new TextView(this);big.setText(giftEmoji(gN));big.setTextSize(110);big.setGravity(Gravity.CENTER);box.addView(big);TextView t1=new TextView(this);t1.setText(sN+"  ➡️  "+rN);t1.setTextColor(0xFFFFFFFF);t1.setTextSize(17);t1.setTypeface(null,Typeface.BOLD);t1.setGravity(Gravity.CENTER);box.addView(t1);TextView t2=new TextView(this);t2.setText(cnt+"x "+gN+"  •  ID: "+rId);t2.setTextColor(0xFFFFD700);t2.setTextSize(18);t2.setTypeface(null,Typeface.BOLD);t2.setGravity(Gravity.CENTER);box.addView(t2);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,FrameLayout.LayoutParams.WRAP_CONTENT);lp.gravity=Gravity.CENTER;overlay.addView(box,lp);box.post(()->{int sw=decor.getWidth();int sh=decor.getHeight();int bw=box.getWidth();int bh=box.getHeight();float sx=-bw;float sy=sh*0.35f;float ex,ey;if(tv!=null){int[] loc=new int[2];tv.getLocationOnScreen(loc);ex=loc[0]+tv.getWidth()/2f-bw/2f;ey=loc[1]+tv.getHeight()/2f-bh/2f-100;}else{ex=sw-bw-40;ey=sh*0.22f;}box.setX(sx);box.setY(sy);box.setScaleX(0.5f);box.setScaleY(0.5f);box.setAlpha(0f);box.animate().alpha(1f).scaleX(1.2f).scaleY(1.2f).x(sw/2f-bw/2f).y(sh/2f-bh/2f).setDuration(600).withEndAction(()->{box.animate().scaleX(1.0f).scaleY(1.0f).x(ex).y(ey).setDuration(900).withEndAction(()->{box.animate().scaleX(1.5f).scaleY(1.5f).alpha(0f).setDuration(500).withEndAction(()->{try{decor.removeView(overlay);}catch(Exception ignored){}}).start();}).start();}).start();});}catch(Exception ignored){}}
-private void listenEntry(){activeRoomRef.child("online_users").addChildEventListener(new ChildEventListener(){public void onChildAdded(@NonNull DataSnapshot sn,String p){if(sn==null||sn.getKey()==null||sn.getKey().equals(myId))return;String n=sn.child("name").getValue(String.class);if(n==null)n="User";showVipEntry(sn.getKey(),n);}public void onChildChanged(@NonNull DataSnapshot s,String p){}public void onChildRemoved(@NonNull DataSnapshot s){}public void onChildMoved(@NonNull DataSnapshot s,String p){}public void onCancelled(@NonNull DatabaseError e){}});}
-private void showVipEntry(String uid,String name){fetchVip(uid,vip->{try{if(layoutEntryEffect!=null&&vip>=1&&vip<=8){if(entryShowing)return;entryShowing=true;if(txtEntryName!=null)txtEntryName.setText(vipEmoji(vip)+"  "+name);if(txtEntryVipName!=null)txtEntryVipName.setText("VIP "+vip+" • "+vipName(vip));layoutEntryEffect.setVisibility(View.VISIBLE);layoutEntryEffect.setAlpha(0f);layoutEntryEffect.setScaleX(0.8f);layoutEntryEffect.setScaleY(0.8f);layoutEntryEffect.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(400).start();layoutEntryEffect.postDelayed(()->{try{layoutEntryEffect.animate().alpha(0f).setDuration(400).withEndAction(()->{layoutEntryEffect.setVisibility(View.GONE);entryShowing=false;}).start();}catch(Exception ignored){entryShowing=false;}},3200);layoutEntryEffect.setOnClickListener(v->{layoutEntryEffect.setVisibility(View.GONE);entryShowing=false;});}}catch(Exception ignored){}});}
-private void openBottomGift(){BottomSheetDialog d=new BottomSheetDialog(this);LinearLayout lay=new LinearLayout(this);lay.setOrientation(LinearLayout.VERTICAL);lay.setPadding(30,30,30,30);TextView bal=new TextView(this);bal.setText("💰 "+myWalletBalance+" Coins");bal.setTextColor(0xFFFFFFFF);bal.setTextSize(16);bal.setTypeface(null,Typeface.BOLD);currentGiftBalanceView=bal;lay.addView(bal);TextView tgt=new TextView(this);tgt.setText("To : "+(selectedGiftTargetName.isEmpty()?"Select Seat User":selectedGiftTargetName));tgt.setTextColor(0xFFFFD700);tgt.setPadding(0,16,0,16);lay.addView(tgt);String[] gifts={"🌹 Rose - 10 Coins","❤️ Heart - 50 Coins","🎂 Cake - 100 Coins","💎 Diamond - 500 Coins","🚗 Car - 1000 Coins","👑 Crown - 2000 Coins","✈️ Plane - 5000 Coins","🏰 Castle - 10000 Coins"};String[] names={"Rose","Heart","Cake","Diamond","Car","Crown","Plane","Castle"};int[] prices={10,50,100,500,1000,2000,5000,10000};for(int i=0;i<gifts.length;i++){final int idx=i;Button b=new Button(this);b.setText(gifts[i]);b.setOnClickListener(v->{selectedGiftName=names[idx];selectedGiftPrice=prices[idx];sendGift(d);});lay.addView(b);}TextView hint=new TextView(this);hint.setText("Tap any gift to send to "+selectedGiftTargetName);hint.setTextColor(0xFFAAAAAA);lay.addView(hint);d.setContentView(lay);d.show();loadGiftTargetsForDialog();}
-private void loadGiftTargetsForDialog(){giftTargets.clear();for(int i=0;i<MAX_SEATS;i++){String uid=seatUserId.get("seat_"+i);if(uid!=null&&!uid.isEmpty()&&!uid.equals(myId)){Map<String,String> m=new HashMap<>();m.put("id",uid);m.put("name",seatUserName.getOrDefault("seat_"+i,"User"));giftTargets.add(m);}}if(giftTargets.isEmpty()&&roomOwnerId!=null&&!roomOwnerId.isEmpty()){Map<String,String> m=new HashMap<>();m.put("id",roomOwnerId);m.put("name","Room Owner");giftTargets.add(m);}if(selectedGiftTargetId.isEmpty()&&!giftTargets.isEmpty()){selectedGiftTargetId=giftTargets.get(0).get("id");selectedGiftTargetName=giftTargets.get(0).get("name");}}
-private void sendGift(BottomSheetDialog d){if(selectedGiftTargetId==null||selectedGiftTargetId.isEmpty()){Toast.makeText(this,"Select a target first - Tap a Seat User",Toast.LENGTH_SHORT).show();return;}long total=(long)selectedGiftPrice*selectedGiftCount;if(myWalletBalance<total){Toast.makeText(this,"Not enough coins",Toast.LENGTH_SHORT).show();return;}myWalletBalance-=total;refreshWalletUI();try{Map<String,Object> eff=new HashMap<>();eff.put("senderName",myName);eff.put("targetName",selectedGiftTargetName);eff.put("targetId",selectedGiftTargetId);eff.put("giftName",selectedGiftName);eff.put("giftCount",selectedGiftCount);eff.put("senderPhoto",getMyPhoto());eff.put("targetPhoto","");eff.put("time",System.currentTimeMillis());activeRoomRef.child("gift_effects").push().setValue(eff);activeRoomRef.child("ranking").child("daily").child(selectedGiftTargetId).child("coins").runTransaction(new Transaction.Handler(){@NonNull public Transaction.Result doTransaction(@NonNull MutableData cur){long old=0;try{if(cur.getValue()!=null)old=Long.parseLong(String.valueOf(cur.getValue()));}catch(Exception ignored){}cur.setValue(old+total);return Transaction.success(cur);}public void onComplete(DatabaseError e,boolean c,DataSnapshot s){}});activeRoomRef.child("ranking").child("daily").child(selectedGiftTargetId).child("name").setValue(selectedGiftTargetName);try{int si=-1;for(int i=0;i<MAX_SEATS;i++){if(selectedGiftTargetId.equals(seatUserId.get("seat_"+i))){si=i;break;}}if(si!=-1){activeRoomRef.child("seats").child("seat_"+si).child("liveShowCoins").runTransaction(new Transaction.Handler(){@NonNull public Transaction.Result doTransaction(@NonNull MutableData cur){long old=0;try{if(cur.getValue()!=null)old=Long.parseLong(String.valueOf(cur.getValue()));}catch(Exception ignored){}cur.setValue(old+total);return Transaction.success(cur);}public void onComplete(DatabaseError e,boolean c,DataSnapshot s){}});}}catch(Exception ignored){}if(d!=null)d.dismiss();Toast.makeText(this,"Gift Sent - Premium!",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Gift failed",Toast.LENGTH_SHORT).show();}}
-private void openMore(){new AlertDialog.Builder(this).setTitle("More - Premium").setItems(new String[]{"Seat Count","Theme","Announcement","Share Room ID","Close"},(d,w)->{if(w==0)openSeatCountDialog();else if(w==1)openTheme();else if(w==2)openAnnounce();else if(w==3)shareRoom();}).show();}
-private void openTheme(){String[] th={"Default","Premium Gold","Royal Purple","Ocean Blue"};new AlertDialog.Builder(this).setTitle("Room Theme - Premium").setItems(th,(d,w)->{selectedTheme=th[w];applyTheme();if(roomMetaRef!=null)roomMetaRef.child("theme").setValue(selectedTheme);}).setNegativeButton("Cancel",null).show();}
-private void openRoomSettings(){if(!amIOwner&&!amIAdmin){Toast.makeText(this,"Only Owner / Admin",Toast.LENGTH_SHORT).show();return;}new AlertDialog.Builder(this).setTitle("Room Settings").setItems(new String[]{"Seat Count","Theme","Announcement","Close"},(d,w)->{if(w==0)openSeatCountDialog();else if(w==1)openTheme();else if(w==2)openAnnounce();}).show();}
-private void openAnnounce(){EditText et=new EditText(this);et.setText(currentAnnouncement);et.setHint("Write announcement");new AlertDialog.Builder(this).setTitle("Announcement").setView(et).setPositiveButton("Save",(d,w)->{currentAnnouncement=et.getText().toString();if(roomMetaRef!=null)roomMetaRef.child("announcement").setValue(currentAnnouncement);if(roomInfoText!=null)roomInfoText.setText(currentAnnouncement);}).setNegativeButton("Cancel",null).show();}
-private void openRoomEdit(){if(!amIOwner){Toast.makeText(this,"Only Owner",Toast.LENGTH_SHORT).show();return;}EditText etN=new EditText(this);etN.setHint("Room Name");if(tvRoomName!=null)etN.setText(tvRoomName.getText().toString());EditText etA=new EditText(this);etA.setHint("Announcement");etA.setText(currentAnnouncement);LinearLayout lay=new LinearLayout(this);lay.setOrientation(LinearLayout.VERTICAL);lay.setPadding(40,30,40,30);lay.addView(etN);lay.addView(etA);new AlertDialog.Builder(this).setTitle("Edit Room - Premium").setView(lay).setPositiveButton("Save",(d,w)->{String nn=etN.getText().toString().trim();String aa=etA.getText().toString().trim();if(roomMetaRef!=null){if(!nn.isEmpty())roomMetaRef.child("roomName").setValue(nn);roomMetaRef.child("announcement").setValue(aa);if(pickedRoomPhotoBase64!=null)roomMetaRef.child("roomPhoto").setValue(pickedRoomPhotoBase64);}if(activeRoomRef!=null&&!nn.isEmpty())activeRoomRef.child("roomName").setValue(nn);currentAnnouncement=aa;Toast.makeText(this,"Room Updated - Premium",Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show();}
-protected void onDestroy(){super.onDestroy();try{if(activeRoomRef!=null)activeRoomRef.child("online_users").child(myId).removeValue();}catch(Exception ignored){}}
-}
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#1B1035">
+
+    <ImageView
+        android:id="@+id/imgRoomBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:background="#1B1035" />
+
+    <!-- PREMIUM GRADIENT OVERLAY - PURPLE TO PINK -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_gravity="top"
+        android:background="#33FF2E9A" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="180dp"
+        android:layout_gravity="bottom"
+        android:background="#22FF2E9A" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Header - PREMIUM -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#40000000"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <FrameLayout
+                android:layout_width="52dp"
+                android:layout_height="52dp">
+
+                <androidx.cardview.widget.CardView
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    app:cardCornerRadius="26dp"
+                    app:cardElevation="8dp"
+                    app:cardBackgroundColor="#FFD700">
+
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="23dp"
+                        app:cardElevation="0dp">
+
+                        <ImageView
+                            android:id="@+id/roomHeaderProfileImg"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop"
+                            android:background="#FFD9A0"
+                            android:src="@mipmap/ic_launcher" />
+                    </androidx.cardview.widget.CardView>
+                </androidx.cardview.widget.CardView>
+
+                <TextView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="top|end"
+                    android:gravity="center"
+                    android:text="👑"
+                    android:textSize="13sp"
+                    android:background="#FFD700" />
+
+                <ImageView
+                    android:id="@+id/roomHeaderHeadwearImg"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_gravity="top|end"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="10dp">
+
+                <TextView
+                    android:id="@+id/roomTitleText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sr Official's Room"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/roomInfoText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ID: "
+                    android:textColor="#FFD700"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvRoomName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Voice Room"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvRoomId"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Room ID: "
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvMyIdInRoom"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ID: "
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutRankingBanner"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#FFD700"
+                android:paddingStart="10dp"
+                android:paddingEnd="12dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/btnInRoomRanking"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🏆"
+                    android:textSize="14sp"
+                    android:paddingEnd="4dp" />
+
+                <TextView
+                    android:id="@+id/textRankingTotalCoins"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 &gt;"
+                    android:textColor="#000000"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/textRoomCoins"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🪙 0"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:paddingStart="2dp"
+                android:paddingEnd="6dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingStart="6dp">
+
+                <ImageButton
+                    android:id="@+id/btnPower"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_power_button"
+                    android:src="@drawable/ic_power_white"
+                    android:scaleType="centerInside"
+                    android:padding="5dp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="#60000000"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp">
+
+                    <TextView
+                        android:id="@+id/textOnlineCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="1"
+                        android:textColor="#FFD700"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnOnlineList"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text=" 👤"
+                        android:textSize="14sp"
+                        android:padding="2dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutOwnerTools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnRoomSet"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Room Set" />
+
+            <Button
+                android:id="@+id/btnRoomEdit"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Edit Room" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvOnline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <!-- Seats Row 1 - PREMIUM 0-4 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:weightSum="5"
+            android:paddingTop="14dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="2dp">
+
+            <LinearLayout
+                android:id="@+id/seat_0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="8dp"
+                        app:cardBackgroundColor="#FFD700">
+                        <ImageView
+                            android:id="@+id/seatImg_0"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_0"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="👑"
+                            android:textSize="22sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#4A1E7A" />
+                    </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="top|center_horizontal"
+                        android:gravity="center"
+                        android:text="👑"
+                        android:textSize="12sp" />
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Host"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_1"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_1"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_2"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_2"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_3"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_3"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_4"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_4"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Seats Row 2 - PREMIUM 5-9 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:weightSum="5"
+            android:padding="8dp">
+
+            <LinearLayout
+                android:id="@+id/seat_5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_5"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_5"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_5"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_6"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_6"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_6"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_7"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_7"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_7"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_7"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_8"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_8"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_8"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_8"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_9"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_9"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_9"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_9"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Seats Row 3 - FOR 15 SEAT MODE - HIDDEN NOW -->
+        <LinearLayout
+            android:id="@+id/seatRow3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:weightSum="5"
+            android:padding="8dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/seat_10"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_10"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_10"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_10"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_11"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_11"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_11"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_11"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_12"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_12"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_12"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_12"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_13"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_13"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_13"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_13"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/seat_14"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="4dp">
+                <FrameLayout
+                    android:layout_width="68dp"
+                    android:layout_height="68dp">
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:layout_gravity="center"
+                        app:cardCornerRadius="32dp"
+                        app:cardElevation="6dp"
+                        app:cardBackgroundColor="#FF2E9A">
+                        <ImageView
+                            android:id="@+id/seatImg_14"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/seatLetter_14"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textSize="26sp"
+                            android:textColor="#FFFFFF"
+                            android:background="#2A1345" />
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp" />
+                <TextView
+                    android:id="@+id/seatCoin_14"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🪙 0"
+                    android:textSize="11sp"
+                    android:textColor="#FFD700"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Announcement -->
+        <TextView
+            android:id="@+id/roomNoticeBarText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:background="@android:color/transparent"
+            android:textColor="#FFD700"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <ScrollView
+            android:id="@+id/chatScrollView"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:id="@+id/chatListContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="8dp"
+                android:background="@android:color/transparent" />
+        </ScrollView>
+
+        <!-- Bottom Bar - PREMIUM -->
+        <LinearLayout
+            android:id="@+id/bottomBarContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#40000000"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/btnOpenChat"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:text="💬  Say something..."
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:background="#66000000"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp" />
+
+            <TextView
+                android:id="@+id/btnGiftBox"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:gravity="center"
+                android:text="🎁"
+                android:textSize="24sp"
+                android:background="#66FF2E9A"
+                android:layout_marginStart="6dp" />
+
+            <TextView
+                android:id="@+id/btnGame"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:gravity="center"
+                android:text="🎮"
+                android:textSize="24sp"
+                android:background="#668B5CF6"
+                android:layout_marginStart="6dp" />
+
+            <TextView
+                android:id="@+id/btnRoomTools"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:gravity="center"
+                android:text="⊞"
+                android:textSize="26sp"
+                android:textColor="#FFD700"
+                android:textStyle="bold"
+                android:background="#66000000"
+                android:layout_marginStart="6dp" />
+
+            <TextView
+                android:id="@+id/btnMicToggle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:gravity="center"
+                android:text="🎤"
+                android:textSize="24sp"
+                android:background="#66FF2E9A"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/chatPopupBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone"
+            android:background="@android:color/transparent"
+            android:padding="8dp">
+
+            <EditText
+                android:id="@+id/inputChatMessage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Type message..."
+                android:textColor="#FFFFFF"
+                android:textColorHint="#AAAAAA"
+                android:textSize="14sp"
+                android:background="#33000000"
+                android:padding="12dp" />
+
+            <TextView
+                android:id="@+id/btnChatOption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Send"
+                android:textColor="#000000"
+                android:textStyle="bold"
+                android:background="#FFD700"
+                android:padding="12dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== VIP ENTRY EFFECT - FULL SCREEN ===== -->
+    <LinearLayout
+        android:id="@+id/layoutEntryEffect"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone"
+        android:background="#AA000000">
+
+        <ImageView
+            android:id="@+id/imgEntryVip"
+            android:layout_width="280dp"
+            android:layout_height="280dp"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/txtEntryName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:paddingTop="12dp" />
+
+        <TextView
+            android:id="@+id/txtEntryVipName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✨ Welcome to the Room ✨"
+            android:textColor="#FFD700"
+            android:textSize="14sp"
+            android:paddingTop="8dp" />
+
+    </LinearLayout>
+</FrameLayout>
