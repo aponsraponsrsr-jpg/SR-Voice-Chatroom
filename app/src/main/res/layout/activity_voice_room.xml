@@ -12,7 +12,6 @@
         android:scaleType="centerCrop"
         android:background="#1B1035" />
 
-    <!-- PREMIUM GRADIENT OVERLAY - PURPLE TO PINK -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -116,6 +115,15 @@
                     android:text="ID: "
                     android:textColor="#FFD700"
                     android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSeatCountLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✨ PREMIUM • 10 SEATS"
+                    android:textColor="#FF2E9A"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -275,6 +283,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_0"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -303,6 +312,15 @@
                             android:background="#4A1E7A" />
                     </androidx.cardview.widget.CardView>
                     <TextView
+                        android:id="@+id/seatMic_0"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🎤"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+                    <TextView
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:layout_gravity="top|center_horizontal"
@@ -311,6 +329,7 @@
                         android:textSize="12sp" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_0"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Host"
@@ -339,6 +358,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_1"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -366,8 +386,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_1"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -396,6 +426,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_2"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -423,8 +454,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_2"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -453,6 +494,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_3"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -480,8 +522,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_3"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -510,6 +562,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_4"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -537,8 +590,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_4"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_4"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -576,6 +639,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_5"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -603,8 +667,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_5"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_5"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -633,6 +707,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_6"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -660,8 +735,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_6"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_6"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -690,6 +775,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_7"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -717,8 +803,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_7"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_7"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -747,6 +843,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_8"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -774,8 +871,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_8"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_8"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -804,6 +911,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_9"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -831,8 +939,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_9"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_9"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -853,7 +971,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Seats Row 3 - FOR 15 SEAT MODE - HIDDEN NOW -->
+        <!-- Seats Row 3 - 15 SEAT MODE -->
         <LinearLayout
             android:id="@+id/seatRow3"
             android:layout_width="match_parent"
@@ -872,6 +990,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_10"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -899,8 +1018,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_10"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_10"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -929,6 +1058,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_11"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -956,8 +1086,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_11"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_11"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -986,6 +1126,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_12"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -1013,8 +1154,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_12"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_12"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -1043,6 +1194,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_13"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -1070,8 +1222,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_13"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_13"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -1100,6 +1262,7 @@
                 android:gravity="center"
                 android:padding="4dp">
                 <FrameLayout
+                    android:id="@+id/seatFrame_14"
                     android:layout_width="68dp"
                     android:layout_height="68dp">
                     <androidx.cardview.widget.CardView
@@ -1127,8 +1290,18 @@
                             android:textColor="#FFFFFF"
                             android:background="#2A1345" />
                     </androidx.cardview.widget.CardView>
+                    <TextView
+                        android:id="@+id/seatMic_14"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="bottom|end"
+                        android:gravity="center"
+                        android:text="🔇"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
                 </FrameLayout>
                 <TextView
+                    android:id="@+id/seatName_14"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
@@ -1283,7 +1456,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- ===== VIP ENTRY EFFECT - FULL SCREEN ===== -->
+    <!-- VIP ENTRY EFFECT -->
     <LinearLayout
         android:id="@+id/layoutEntryEffect"
         android:layout_width="match_parent"
