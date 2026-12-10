@@ -1,20 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="75dp"
-    android:layout_height="95dp"
+    android:layout_height="98dp"
     android:orientation="vertical"
     android:gravity="center_horizontal"
     android:background="@android:color/transparent">
 
-    <!-- GLOBAL VIP SEAT - GOL + JHAKJHAK - Sob User er jonno -->
+    <!-- GLOBAL VIP SEAT - PREMIUM GLASS + GOLDEN - Sob User er jonno, Sob Room e Same -->
     <FrameLayout
         android:layout_width="68dp"
         android:layout_height="68dp"
         android:background="@drawable/circle_bg"
         android:padding="0dp"
-        android:elevation="4dp">
+        android:elevation="6dp">
+
+        <!-- GOLDEN OUTER RING - PREMIUM -->
+        <View
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:layout_gravity="center"
+            android:background="@drawable/circle_bg" />
 
         <!-- Seat er Profile Pic - GOL - Sob User -->
+        <!-- Empty thakle transparent glass dekhabe, user bosle pic dekhabe -->
         <ImageView
             android:id="@+id/seatImg"
             android:layout_width="56dp"
@@ -32,6 +40,32 @@
             android:layout_height="68dp"
             android:layout_gravity="center"
             android:visibility="gone" />
+
+        <!-- PREMIUM SEAT NUMBER BADGE - Golden, top-left -->
+        <!-- Java theke number set korba: 1,2,3...15 -->
+        <TextView
+            android:id="@+id/seatNumBadge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="top|start"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#000000"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:background="#FFD700" />
+
+        <!-- MIC BADGE - Mic on/off dekhabe - Java theke control -->
+        <TextView
+            android:id="@+id/seatMicBadge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom|end"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="10sp"
+            android:visibility="gone"
+            android:background="#80000000" />
 
     </FrameLayout>
 
@@ -51,6 +85,6 @@
         android:shadowColor="#000000"
         android:shadowDx="1"
         android:shadowDy="1"
-        android:shadowRadius="2"/>
+        android:shadowRadius="2" />
 
 </LinearLayout>
