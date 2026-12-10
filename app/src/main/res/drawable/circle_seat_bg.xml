@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- PREMIUM GLOBAL SEAT BG 2 - Glass + Golden - Sob Room e Same -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
 
-    <solid android:color="#1E1438" />
+    <!-- Glass: Halka transparent, Background dekha jabe -->
+    <solid android:color="#26FFFFFF" />
 
+    <!-- Golden Border -->
     <stroke
         android:width="2dp"
         android:color="#FFD700" />
