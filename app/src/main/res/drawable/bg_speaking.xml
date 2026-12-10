@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- PREMIUM SPEAKING - Golden Glow - Sobuj bad, Golden -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="#00C853"/>
-    <stroke android:width="3dp" android:color="#FFFFFF"/>
+    <!-- Halka Golden Glass - kotha bolle jolbe -->
+    <solid android:color="#33FFD700" />
+    <!-- Mota Golden Border - 3dp -->
+    <stroke android:width="3dp" android:color="#FFD700" />
 </shape>
