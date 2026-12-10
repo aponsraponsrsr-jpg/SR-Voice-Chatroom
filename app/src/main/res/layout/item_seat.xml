@@ -6,14 +6,14 @@
     android:gravity="center_horizontal"
     android:background="@android:color/transparent">
 
-    <!-- PREMIUM GLASS SEAT - 1 ta Circle, Double na -->
+    <!-- DEMO MOTO GLASS SEAT - 1 ta Circle, Transparent -->
     <FrameLayout
         android:layout_width="68dp"
         android:layout_height="68dp"
         android:background="@drawable/circle_bg"
         android:elevation="6dp">
 
-        <!-- User bosle Profile Pic - GOL -->
+        <!-- User bosle Profile Pic -->
         <ImageView
             android:id="@+id/seatImg"
             android:layout_width="56dp"
@@ -22,8 +22,7 @@
             android:scaleType="centerCrop"
             android:background="@drawable/circle_bg" />
 
-        <!-- PREMIUM PLUS - Khali thakle dekhabe, User bosle lukabe -->
-        <!-- No Color, Transparent Glass, Background vitore dekha jabe -->
+        <!-- PREMIUM PLUS - Shudhu Plus, Sofa Nai, No Color -->
         <ImageView
             android:id="@+id/seatPlus"
             android:layout_width="24dp"
@@ -39,7 +38,7 @@
             android:layout_gravity="center"
             android:visibility="gone" />
 
-        <!-- MIC BADGE - Transparent -->
+        <!-- MIC BADGE -->
         <TextView
             android:id="@+id/seatMicBadge"
             android:layout_width="20dp"
@@ -53,18 +52,16 @@
 
     </FrameLayout>
 
-    <!-- NUMBER - Niche, Chotto Transparent Glass Banner - 1,2,3... -->
+    <!-- NUMBER - Niche, Shudhu Number, Kono Banner Nai - Demo Moto -->
     <TextView
         android:id="@+id/seatTxt"
-        android:layout_width="36dp"
-        android:layout_height="20dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:text="1"
         android:textColor="#FFFFFF"
-        android:textSize="12sp"
-        android:textStyle="bold"
+        android:textSize="14sp"
         android:gravity="center"
-        android:maxLines="1"
         android:layout_marginTop="6dp"
-        android:background="@drawable/bg_number_glass" />
+        android:background="@android:color/transparent" />
 
 </LinearLayout>
