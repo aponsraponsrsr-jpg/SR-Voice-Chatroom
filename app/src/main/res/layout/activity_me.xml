@@ -570,6 +570,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/layoutGeneralToolsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
@@ -579,6 +580,7 @@
                 android:weightSum="4">
 
                 <LinearLayout
+                    android:id="@+id/btnToolStore"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -586,6 +588,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvIconStore"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🛍️"
@@ -601,6 +604,7 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/btnToolDress"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -608,6 +612,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvIconDress"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="👗"
@@ -623,6 +628,7 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/btnToolBirthday"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -630,6 +636,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvIconBirthday"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="🎂"
@@ -653,6 +660,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvIconLevel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="📊"
