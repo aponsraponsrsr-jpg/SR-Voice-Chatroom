@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="32dp">
+        android:paddingBottom="36dp">
 
         <!-- Top Luxury Profile Header Box -->
         <LinearLayout
@@ -295,7 +295,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingTop="3dp"
-                        android:text="Coming Soon  •  Tap to Preview"
+                        android:text="Coming Soon  •  Royal Privileges"
                         android:textColor="#E0E0E0"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -303,9 +303,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text=">"
+                    android:text="Soon  >"
                     android:textColor="#FFD700"
-                    android:textSize="18sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -320,7 +320,8 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="16dp">
+                android:padding="16dp"
+                android:visibility="gone">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -377,7 +378,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="🏢 Agency Center"
+                        android:text="🏛️ Agency Center"
                         android:textColor="#FFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -665,26 +666,6 @@
                         android:textColor="#FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- Log Out Box -->
-            <LinearLayout
-                android:id="@+id/btnLogoutLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="24dp"
-                android:background="#281652"
-                android:gravity="center"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🚪 Log Out"
-                    android:textColor="#FF4081"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
         </LinearLayout>
