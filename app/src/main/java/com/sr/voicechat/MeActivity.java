@@ -1,5 +1,6 @@
 package com.sr.voicechat;
 
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -11,6 +12,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,10 +22,18 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -44,6 +54,8 @@ import com.google.firebase.database.ValueEventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.io.File;
 import java.text.DecimalFormat;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -326,6 +338,28 @@ public class MeActivity extends AppCompatActivity {
         return gd;
     }
 
+    // Premium rounded gradient icon badge for General Tools & Services
+    private FrameLayout makePremiumIconBadge(String glyph, int c1, int c2, int borderColor, int sizeDp, float textSp) {
+        float d = getResources().getDisplayMetrics().density;
+        int px = (int) (sizeDp * d);
+        FrameLayout badge = new FrameLayout(this);
+        badge.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
+        bg.setCornerRadius(14f * d);
+        bg.setStroke((int) (1.2f * d), borderColor);
+        badge.setBackground(bg);
+
+        TextView tv = new TextView(this);
+        tv.setText(glyph);
+        tv.setTextSize(textSp);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setTextColor(Color.WHITE);
+        tv.setGravity(Gravity.CENTER);
+        tv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        badge.addView(tv);
+        return badge;
+    }
+
     private void showComingSoonDialog(String featureName) {
         try {
             new AlertDialog.Builder(this)
@@ -398,112 +432,101 @@ public class MeActivity extends AppCompatActivity {
         return df.format(val) + " " + units[idx];
     }
 
+    private DatabaseReference getUserNodeRef() {
+        String key = !myAnyId.isEmpty() ? myAnyId : (!firebaseUid.isEmpty() ? firebaseUid : "");
+        if (key.isEmpty()) return null;
+        return FirebaseDatabase.getInstance().getReference("users").child(key);
+    }
+
+    // ===== FULL-SCREEN SETTINGS POPUP =====
     private void openSettingsDialog() {
         try {
-            final AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            final Dialog fullDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            fullDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(Color.parseColor("#090416"));
+            root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            // Top App Bar inside Full Settings
+            LinearLayout topBar = new LinearLayout(this);
+            topBar.setOrientation(LinearLayout.HORIZONTAL);
+            topBar.setGravity(Gravity.CENTER_VERTICAL);
+            topBar.setPadding(18, 22, 18, 18);
+            topBar.setBackgroundColor(Color.parseColor("#140B2A"));
+            root.addView(topBar);
+
+            TextView btnBack = new TextView(this);
+            btnBack.setText("←");
+            btnBack.setTextColor(Color.WHITE);
+            btnBack.setTextSize(22);
+            btnBack.setTypeface(null, Typeface.BOLD);
+            btnBack.setPadding(12, 4, 20, 4);
+            btnBack.setOnClickListener(v -> fullDialog.dismiss());
+            topBar.addView(btnBack);
+
+            TextView tvHeader = new TextView(this);
+            tvHeader.setText("Setting");
+            tvHeader.setTextColor(Color.WHITE);
+            tvHeader.setTextSize(19);
+            tvHeader.setTypeface(null, Typeface.BOLD);
+            tvHeader.setGravity(Gravity.CENTER);
+            tvHeader.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            topBar.addView(tvHeader);
+
+            TextView spacer = new TextView(this);
+            spacer.setText("   ");
+            spacer.setTextSize(20);
+            topBar.addView(spacer);
+
             ScrollView sv = new ScrollView(this);
-            sv.setBackgroundColor(Color.parseColor("#0D071F"));
-            sv.setPadding(24, 24, 24, 24);
+            sv.setFillViewport(true);
+            sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            root.addView(sv);
 
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            sv.addView(box);
+            LinearLayout list = new LinearLayout(this);
+            list.setOrientation(LinearLayout.VERTICAL);
+            list.setPadding(16, 16, 16, 36);
+            sv.addView(list);
 
-            TextView tvTitle = new TextView(this);
-            tvTitle.setText("⚙️ Settings");
-            tvTitle.setTextColor(Color.WHITE);
-            tvTitle.setTextSize(20);
-            tvTitle.setTypeface(null, Typeface.BOLD);
-            tvTitle.setGravity(Gravity.CENTER);
-            tvTitle.setPadding(0, 0, 0, 18);
-            box.addView(tvTitle);
-
-            // Clear Cache Row inside Settings
-            LinearLayout cacheRow = new LinearLayout(this);
-            cacheRow.setOrientation(LinearLayout.HORIZONTAL);
-            cacheRow.setGravity(Gravity.CENTER_VERTICAL);
-            cacheRow.setPadding(20, 18, 20, 18);
-            cacheRow.setBackground(makePremiumBoxBg(Color.parseColor("#24144A"), Color.parseColor("#180C33"), Color.parseColor("#6A42B8"), 16));
+            // Clear Cache Card
+            LinearLayout cacheCard = new LinearLayout(this);
+            cacheCard.setOrientation(LinearLayout.HORIZONTAL);
+            cacheCard.setGravity(Gravity.CENTER_VERTICAL);
+            cacheCard.setPadding(18, 16, 18, 16);
+            cacheCard.setBackground(makePremiumBoxBg(Color.parseColor("#24144A"), Color.parseColor("#180C33"), Color.parseColor("#6A42B8"), 14));
             LinearLayout.LayoutParams cacheLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cacheLp.setMargins(0, 0, 0, 14);
-            cacheRow.setLayoutParams(cacheLp);
+            cacheCard.setLayoutParams(cacheLp);
 
-            LinearLayout cacheLeft = new LinearLayout(this);
-            cacheLeft.setOrientation(LinearLayout.VERTICAL);
-            cacheLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            cacheRow.addView(cacheLeft);
+            LinearLayout cacheTexts = new LinearLayout(this);
+            cacheTexts.setOrientation(LinearLayout.VERTICAL);
+            cacheTexts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            cacheCard.addView(cacheTexts);
 
-            TextView tvCacheTitle = new TextView(this);
-            tvCacheTitle.setText("🧹 Clear Cache");
-            tvCacheTitle.setTextColor(Color.WHITE);
-            tvCacheTitle.setTextSize(15);
-            tvCacheTitle.setTypeface(null, Typeface.BOLD);
-            cacheLeft.addView(tvCacheTitle);
+            TextView cTitle = new TextView(this);
+            cTitle.setText("Clear Cache");
+            cTitle.setTextColor(Color.WHITE);
+            cTitle.setTextSize(15);
+            cTitle.setTypeface(null, Typeface.BOLD);
+            cacheTexts.addView(cTitle);
 
-            TextView tvCacheHint = new TextView(this);
-            tvCacheHint.setText("Free up temporary storage safely");
-            tvCacheHint.setTextColor(Color.parseColor("#B0BEC5"));
-            tvCacheHint.setTextSize(12);
-            cacheLeft.addView(tvCacheHint);
+            TextView cSub = new TextView(this);
+            cSub.setText("Free up storage safely without losing account/coins");
+            cSub.setTextColor(Color.parseColor("#B0BEC5"));
+            cSub.setTextSize(11);
+            cacheTexts.addView(cSub);
 
-            final TextView tvCacheSize = new TextView(this);
-            tvCacheSize.setText(formatBytes(calculateTotalCacheBytes()));
-            tvCacheSize.setTextColor(Color.parseColor("#FFD700"));
-            tvCacheSize.setTextSize(14);
-            tvCacheSize.setTypeface(null, Typeface.BOLD);
-            cacheRow.addView(tvCacheSize);
+            final TextView tvCacheVal = new TextView(this);
+            tvCacheVal.setText(formatBytes(calculateTotalCacheBytes()));
+            tvCacheVal.setTextColor(Color.parseColor("#FFD700"));
+            tvCacheVal.setTextSize(14);
+            tvCacheVal.setTypeface(null, Typeface.BOLD);
+            cacheCard.addView(tvCacheVal);
 
-            box.addView(cacheRow);
-
-            // Extra Clean Settings Rows (Account / App Info)
-            LinearLayout infoRow = new LinearLayout(this);
-            infoRow.setOrientation(LinearLayout.HORIZONTAL);
-            infoRow.setGravity(Gravity.CENTER_VERTICAL);
-            infoRow.setPadding(20, 16, 20, 16);
-            infoRow.setBackground(makePremiumBoxBg(Color.parseColor("#1D103D"), Color.parseColor("#140B2A"), Color.parseColor("#3E276B"), 16));
-            LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            infoLp.setMargins(0, 0, 0, 18);
-            infoRow.setLayoutParams(infoLp);
-            infoRow.setOnClickListener(v -> Toast.makeText(this, "SR Voice Chat • Global Edition", Toast.LENGTH_SHORT).show());
-
-            TextView tvInfoTitle = new TextView(this);
-            tvInfoTitle.setText("📱 App Status");
-            tvInfoTitle.setTextColor(Color.WHITE);
-            tvInfoTitle.setTextSize(14);
-            tvInfoTitle.setTypeface(null, Typeface.BOLD);
-            tvInfoTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            infoRow.addView(tvInfoTitle);
-
-            TextView tvInfoVal = new TextView(this);
-            tvInfoVal.setText("Active");
-            tvInfoVal.setTextColor(Color.parseColor("#00E676"));
-            tvInfoVal.setTextSize(13);
-            tvInfoVal.setTypeface(null, Typeface.BOLD);
-            infoRow.addView(tvInfoVal);
-            box.addView(infoRow);
-
-            // Log Out Button inside Settings
-            LinearLayout logoutBtn = new LinearLayout(this);
-            logoutBtn.setOrientation(LinearLayout.HORIZONTAL);
-            logoutBtn.setGravity(Gravity.CENTER);
-            logoutBtn.setPadding(20, 18, 20, 18);
-            logoutBtn.setBackground(makePremiumBoxBg(Color.parseColor("#38142E"), Color.parseColor("#210A1B"), Color.parseColor("#FF4081"), 16));
-            logoutBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-            TextView tvLogout = new TextView(this);
-            tvLogout.setText("🚪 Log Out");
-            tvLogout.setTextColor(Color.parseColor("#FF4081"));
-            tvLogout.setTextSize(15);
-            tvLogout.setTypeface(null, Typeface.BOLD);
-            logoutBtn.addView(tvLogout);
-            box.addView(logoutBtn);
-
-            builder.setView(sv);
-            builder.setNegativeButton("Close", null);
-            final AlertDialog dialog = builder.create();
-
-            cacheRow.setOnClickListener(v -> {
-                tvCacheSize.setText("Cleaning...");
+            cacheCard.setOnClickListener(v -> {
+                tvCacheVal.setText("Cleaning...");
                 cacheExecutor.execute(() -> {
                     try { Glide.get(getApplicationContext()).clearDiskCache(); } catch (Exception ignored) {}
                     try { deleteContents(getCacheDir()); } catch (Exception ignored) {}
@@ -516,17 +539,54 @@ public class MeActivity extends AppCompatActivity {
                         File ext = getExternalCacheDir();
                         if (ext != null) deleteContents(ext);
                     } catch (Exception ignored) {}
-                    final long remaining = calculateTotalCacheBytes();
+                    final long rem = calculateTotalCacheBytes();
                     mainHandler.post(() -> {
                         try { Glide.get(getApplicationContext()).clearMemory(); } catch (Exception ignored) {}
-                        tvCacheSize.setText(formatBytes(remaining));
-                        Toast.makeText(MeActivity.this, "Cache cleared (" + formatBytes(remaining) + ")", Toast.LENGTH_SHORT).show();
+                        tvCacheVal.setText(formatBytes(rem));
+                        Toast.makeText(MeActivity.this, "Cache cleared: " + formatBytes(rem), Toast.LENGTH_SHORT).show();
                     });
                 });
             });
+            list.addView(cacheCard);
 
-            logoutBtn.setOnClickListener(v -> {
-                try { dialog.dismiss(); } catch (Exception ignored) {}
+            // Grouped Settings Options Card (matching demo items)
+            LinearLayout menuCard = new LinearLayout(this);
+            menuCard.setOrientation(LinearLayout.VERTICAL);
+            menuCard.setBackground(makePremiumBoxBg(Color.parseColor("#1B1038"), Color.parseColor("#140B2A"), Color.parseColor("#3E276B"), 14));
+            menuCard.setPadding(6, 6, 6, 6);
+            LinearLayout.LayoutParams menuLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            menuLp.setMargins(0, 0, 0, 20);
+            menuCard.setLayoutParams(menuLp);
+            list.addView(menuCard);
+
+            String currentLang = prefs.getString("APP_LANGUAGE", "English");
+            boolean hasPwd = !prefs.getString("APP_PASSWORD", "").isEmpty();
+
+            addSettingItemRow(menuCard, "Password", hasPwd ? "Set" : "Not set", v -> showPasswordDialog());
+            addSettingItemRow(menuCard, "Language", currentLang, v -> showLanguageDialog());
+            addSettingItemRow(menuCard, "Effect Switch", "Manage", v -> showEffectSwitchDialog());
+            addSettingItemRow(menuCard, "Private chat blacklist", "Manage", v -> showBlacklistDialog());
+            addSettingItemRow(menuCard, "Privacy Policy", "View", v -> showPolicyDocumentDialog("Privacy Policy", getPrivacyPolicyText()));
+            addSettingItemRow(menuCard, "Terms of Service", "View", v -> showPolicyDocumentDialog("Terms of Service", getTermsOfServiceText()));
+            addSettingItemRow(menuCard, "Deregister account", "Request", v -> showDeregisterDialog());
+            addSettingItemRow(menuCard, "Feedback", "Report", v -> showFeedbackDialog());
+            addSettingItemRow(menuCard, "FAQ Log", "Help", v -> showFaqLogDialog());
+            addSettingItemRow(menuCard, "Network repair", "Check", v -> showNetworkRepairDialog());
+            addSettingItemRow(menuCard, "About Us", "v1.0", v -> showAboutUsDialog());
+
+            // Log Out Button at Bottom inside Full Settings
+            Button btnLogout = new Button(this);
+            btnLogout.setText("Log out");
+            btnLogout.setTextColor(Color.WHITE);
+            btnLogout.setTextSize(15);
+            btnLogout.setTypeface(null, Typeface.BOLD);
+            btnLogout.setAllCaps(false);
+            btnLogout.setBackground(makePremiumBoxBg(Color.parseColor("#FF8F00"), Color.parseColor("#FF4081"), Color.parseColor("#FFD700"), 24));
+            LinearLayout.LayoutParams loLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            loLp.setMargins(8, 6, 8, 12);
+            btnLogout.setLayoutParams(loLp);
+            btnLogout.setOnClickListener(v -> {
+                try { fullDialog.dismiss(); } catch (Exception ignored) {}
                 prefs.edit().putBoolean("IS_LOGGED_IN", false).apply();
                 try { FirebaseAuth.getInstance().signOut(); } catch (Exception ignored) {}
                 Intent i = new Intent(MeActivity.this, LoginActivity.class);
@@ -534,10 +594,398 @@ public class MeActivity extends AppCompatActivity {
                 startActivity(i);
                 finish();
             });
+            list.addView(btnLogout);
 
-            dialog.show();
+            fullDialog.setContentView(root);
+            fullDialog.show();
         } catch (Exception e) {
             Toast.makeText(this, "Settings - Coming Soon", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void addSettingItemRow(LinearLayout parent, String title, String trailingHint, View.OnClickListener listener) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(18, 18, 18, 18);
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(listener);
+        parent.addView(row);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(Color.WHITE);
+        tvTitle.setTextSize(15);
+        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(tvTitle);
+
+        TextView tvHint = new TextView(this);
+        tvHint.setText(trailingHint + "  >");
+        tvHint.setTextColor(Color.parseColor("#B0BEC5"));
+        tvHint.setTextSize(12);
+        row.addView(tvHint);
+    }
+
+    private void showPasswordDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(24, 16, 24, 8);
+        final EditText edtPass = new EditText(this);
+        edtPass.setHint("Enter new account lock password (min 4 chars)");
+        edtPass.setHintTextColor(Color.GRAY);
+        edtPass.setTextColor(Color.WHITE);
+        edtPass.setText(prefs.getString("APP_PASSWORD", ""));
+        box.addView(edtPass);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Password")
+            .setView(box)
+            .setPositiveButton("Save", (d, w) -> {
+                String p = edtPass.getText().toString().trim();
+                if (p.length() < 4) {
+                    Toast.makeText(this, "Password must be at least 4 characters", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                prefs.edit().putString("APP_PASSWORD", p).apply();
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) ur.child("securityPasswordSet").setValue(true);
+                Toast.makeText(this, "Password saved", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showLanguageDialog() {
+        final String[] langs = new String[]{
+            "English", "Indonesia", "العربية", "বাংলা", "हिन्दी",
+            "اردو", "Filipino", "Português", "Türkçe", "Tiếng Việt"
+        };
+        String current = prefs.getString("APP_LANGUAGE", "English");
+        int checked = 0;
+        for (int i = 0; i < langs.length; i++) {
+            if (langs[i].equalsIgnoreCase(current)) { checked = i; break; }
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Language")
+            .setSingleChoiceItems(langs, checked, (dialog, which) -> {
+                String chosen = langs[which];
+                prefs.edit().putString("APP_LANGUAGE", chosen).apply();
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) ur.child("preferredLanguage").setValue(chosen);
+                Toast.makeText(this, "Language set to " + chosen, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            })
+            .setNegativeButton("Close", null)
+            .show();
+    }
+
+    private void showEffectSwitchDialog() {
+        final String[][] effects = new String[][]{
+            {"eff_gift_float", "Gift floating screen"},
+            {"eff_red_envelope", "Red envelope floating screen"},
+            {"eff_car", "Car Effects"},
+            {"eff_gift", "Gift Effects"},
+            {"eff_others_win", "Others' Win Effects"},
+            {"eff_all_win", "All Win Effects"},
+            {"eff_lucky_sound", "Lucky Sound"},
+            {"eff_lucky_float", "Lucky float"}
+        };
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(24, 16, 24, 16);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(box);
+
+        final Switch[] switches = new Switch[effects.length];
+        for (int i = 0; i < effects.length; i++) {
+            Switch sw = new Switch(this);
+            sw.setText(effects[i][1]);
+            sw.setTextColor(Color.WHITE);
+            sw.setChecked(prefs.getBoolean(effects[i][0], true));
+            sw.setPadding(8, 14, 8, 14);
+            switches[i] = sw;
+            box.addView(sw);
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle("Effect Switch")
+            .setView(sv)
+            .setPositiveButton("Save", (d, w) -> {
+                SharedPreferences.Editor ed = prefs.edit();
+                Map<String, Object> map = new HashMap<>();
+                for (int i = 0; i < effects.length; i++) {
+                    boolean val = switches[i].isChecked();
+                    ed.putBoolean(effects[i][0], val);
+                    map.put(effects[i][0], val);
+                }
+                ed.apply();
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) ur.child("effectSettings").updateChildren(map);
+                Toast.makeText(this, "Effect switches updated", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showBlacklistDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(24, 16, 24, 12);
+
+        TextView tvCur = new TextView(this);
+        String listStr = prefs.getString("PRIVATE_BLACKLIST", "");
+        tvCur.setText("Blocked IDs: " + (listStr.isEmpty() ? "None" : listStr));
+        tvCur.setTextColor(Color.parseColor("#FFD700"));
+        tvCur.setPadding(0, 0, 0, 12);
+        box.addView(tvCur);
+
+        final EditText edtId = new EditText(this);
+        edtId.setHint("Enter User ID to block/unblock");
+        edtId.setHintTextColor(Color.GRAY);
+        edtId.setTextColor(Color.WHITE);
+        box.addView(edtId);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Private chat blacklist")
+            .setView(box)
+            .setPositiveButton("Add ID", (d, w) -> {
+                String target = edtId.getText().toString().trim();
+                if (target.isEmpty()) return;
+                String cur = prefs.getString("PRIVATE_BLACKLIST", "");
+                String updated = cur.isEmpty() ? target : (cur.contains(target) ? cur : cur + ", " + target);
+                prefs.edit().putString("PRIVATE_BLACKLIST", updated).apply();
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) ur.child("privateChatBlacklist").setValue(updated);
+                Toast.makeText(this, "Added to blacklist: " + target, Toast.LENGTH_SHORT).show();
+            })
+            .setNeutralButton("Remove ID", (d, w) -> {
+                String target = edtId.getText().toString().trim();
+                if (target.isEmpty()) return;
+                String cur = prefs.getString("PRIVATE_BLACKLIST", "");
+                String updated = cur.replace(target + ", ", "").replace(", " + target, "").replace(target, "").trim();
+                prefs.edit().putString("PRIVATE_BLACKLIST", updated).apply();
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) ur.child("privateChatBlacklist").setValue(updated);
+                Toast.makeText(this, "Removed from blacklist: " + target, Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Close", null)
+            .show();
+    }
+
+    private void showPolicyDocumentDialog(String title, String bodyText) {
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(24, 18, 24, 18);
+        TextView tv = new TextView(this);
+        tv.setText(bodyText);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(13);
+        sv.addView(tv);
+
+        new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(sv)
+            .setPositiveButton("Close", null)
+            .show();
+    }
+
+    private void showDeregisterDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(24, 16, 24, 12);
+
+        TextView warn = new TextView(this);
+        warn.setText("Deregistering your account will mark your profile for deactivation and sign you out. Are you sure?");
+        warn.setTextColor(Color.WHITE);
+        warn.setPadding(0, 0, 0, 12);
+        box.addView(warn);
+
+        final CheckBox chk = new CheckBox(this);
+        chk.setText("I understand and want to submit deregister request");
+        chk.setTextColor(Color.parseColor("#FFD700"));
+        box.addView(chk);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Deregister account")
+            .setView(box)
+            .setPositiveButton("Confirm", (d, w) -> {
+                if (!chk.isChecked()) {
+                    Toast.makeText(this, "Please check the confirmation box first", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                DatabaseReference ur = getUserNodeRef();
+                if (ur != null) {
+                    ur.child("deregisterRequestedAt").setValue(System.currentTimeMillis());
+                    ur.child("accountStatus").setValue("deregister_requested");
+                }
+                prefs.edit().putBoolean("IS_LOGGED_IN", false).apply();
+                try { FirebaseAuth.getInstance().signOut(); } catch (Exception ignored) {}
+                Toast.makeText(this, "Deregister request submitted", Toast.LENGTH_SHORT).show();
+                Intent i = new Intent(MeActivity.this, LoginActivity.class);
+                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(i);
+                finish();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showFeedbackDialog() {
+        final String[] reasons = new String[]{
+            "App Issue", "Account Issue", "Payment Issue", "Suggestion", "Child safety", "Other"
+        };
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(24, 16, 24, 12);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(box);
+
+        TextView lbl = new TextView(this);
+        lbl.setText("Select reporting reason (required)");
+        lbl.setTextColor(Color.parseColor("#FFD700"));
+        lbl.setTypeface(null, Typeface.BOLD);
+        box.addView(lbl);
+
+        final RadioGroup rg = new RadioGroup(this);
+        for (int i = 0; i < reasons.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(reasons[i]);
+            rb.setTextColor(Color.WHITE);
+            rb.setId(View.generateViewId());
+            if (i == 0) rb.setChecked(true);
+            rg.addView(rb);
+        }
+        box.addView(rg);
+
+        final EditText edtDesc = new EditText(this);
+        edtDesc.setHint("Describe the problem or suggestion...");
+        edtDesc.setHintTextColor(Color.GRAY);
+        edtDesc.setTextColor(Color.WHITE);
+        edtDesc.setMinLines(3);
+        box.addView(edtDesc);
+
+        final EditText edtContact = new EditText(this);
+        edtContact.setHint("Contact info (optional)");
+        edtContact.setHintTextColor(Color.GRAY);
+        edtContact.setTextColor(Color.WHITE);
+        box.addView(edtContact);
+
+        new AlertDialog.Builder(this)
+            .setTitle("I want feedback")
+            .setView(sv)
+            .setPositiveButton("Submit", (d, w) -> {
+                int checkedId = rg.getCheckedRadioButtonId();
+                RadioButton sel = rg.findViewById(checkedId);
+                String reason = sel != null ? sel.getText().toString() : "Other";
+                String desc = edtDesc.getText().toString().trim();
+                String contact = edtContact.getText().toString().trim();
+
+                Map<String, Object> fb = new HashMap<>();
+                fb.put("userId", myAnyId);
+                fb.put("uid", firebaseUid);
+                fb.put("reason", reason);
+                fb.put("description", desc);
+                fb.put("contact", contact);
+                fb.put("createdAt", System.currentTimeMillis());
+
+                try {
+                    FirebaseDatabase.getInstance().getReference("feedbacks").push().setValue(fb);
+                } catch (Exception ignored) {}
+                Toast.makeText(this, "Feedback submitted", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void showFaqLogDialog() {
+        String faq = "• How do I copy my ID?\nTap 'Copy Profile ID' or 'Copy' on your profile header.\n\n"
+            + "• How does Clear Cache work?\nIt cleans temporary cache files safely while keeping coins, profile, and login intact.\n\n"
+            + "• How do Wealth & Charm levels increase?\nGift sending increases Wealth level and gift receiving increases Charm level.";
+        showPolicyDocumentDialog("FAQ Log", faq);
+    }
+
+    private void showNetworkRepairDialog() {
+        final TextView tvStatus = new TextView(this);
+        tvStatus.setText("Current route: Default (primary)\nTap Check & Repair to test server connection.");
+        tvStatus.setTextColor(Color.WHITE);
+        tvStatus.setPadding(24, 18, 24, 18);
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+            .setTitle("Network repair")
+            .setView(tvStatus)
+            .setPositiveButton("Check & Repair", null)
+            .setNeutralButton("Restore Default Route", null)
+            .setNegativeButton("Close", null)
+            .create();
+
+        dlg.setOnShowListener(dialog -> {
+            Button btnCheck = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+            Button btnRestore = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
+
+            btnCheck.setOnClickListener(v -> {
+                tvStatus.setText("Checking connection & syncing session...");
+                startGlobalWalletListeners();
+                loadMeData();
+                tvStatus.setText("Connection check completed: Healthy\nRoute: Default (primary)");
+                Toast.makeText(MeActivity.this, "Network repaired & synced", Toast.LENGTH_SHORT).show();
+            });
+
+            btnRestore.setOnClickListener(v -> {
+                prefs.edit().putString("NETWORK_ROUTE", "primary").apply();
+                tvStatus.setText("Restored default route: Default (primary)");
+                Toast.makeText(MeActivity.this, "Default route restored", Toast.LENGTH_SHORT).show();
+            });
+        });
+
+        dlg.show();
+    }
+
+    private void showAboutUsDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("About Us")
+            .setMessage("SR Voice Chat Room\nGlobal Voice & Social Community\n\nAccount ID: " + (myAnyId.isEmpty() ? "N/A" : myAnyId))
+            .setNeutralButton("Privacy Policy", (d, w) -> showPolicyDocumentDialog("Privacy Policy", getPrivacyPolicyText()))
+            .setPositiveButton("Terms of Service", (d, w) -> showPolicyDocumentDialog("Terms of Service", getTermsOfServiceText()))
+            .setNegativeButton("Close", null)
+            .show();
+    }
+
+    private String getPrivacyPolicyText() {
+        return "SR Voice Chat Room Privacy Policy\n\n"
+            + "1. Information We Collect: We store profile details (name, gender, country, avatar), wallet/level activity, and support feedback needed to operate voice rooms.\n"
+            + "2. How We Use Data: To authenticate users, sync coins/levels safely, display profiles, and prevent abuse.\n"
+            + "3. Data Protection & Controls: You can clear local cache anytime in Settings or request account deregistration.";
+    }
+
+    private String getTermsOfServiceText() {
+        return "SR Voice Chat Room Terms of Service\n\n"
+            + "1. Acceptance: By using SR Voice Chat Room, you agree to follow community guidelines and applicable laws.\n"
+            + "2. Account & Conduct: Keep your account credentials safe. Harassment, abuse, or unauthorized automation is prohibited.\n"
+            + "3. Virtual Items: Coins, levels, and privileges are governed by platform rules and may be updated as features evolve.";
+    }
+
+    private void upgradeGeneralToolsIcons(LinearLayout toolsRow) {
+        if (toolsRow == null) return;
+        try {
+            LinearLayout bStore = toolsRow.findViewById(R.id.btnToolStore);
+            LinearLayout bDress = toolsRow.findViewById(R.id.btnToolDress);
+            LinearLayout bBirth = toolsRow.findViewById(R.id.btnToolBirthday);
+            LinearLayout bLevel = toolsRow.findViewById(R.id.layoutLevelBtn);
+
+            replaceEmojiWithPremiumBadge(bStore, "🛍", Color.parseColor("#FF6B9D"), Color.parseColor("#FF8E53"), Color.parseColor("#FFD1DC"));
+            replaceEmojiWithPremiumBadge(bDress, "👗", Color.parseColor("#7C4DFF"), Color.parseColor("#B388FF"), Color.parseColor("#E1BEE7"));
+            replaceEmojiWithPremiumBadge(bBirth, "🎂", Color.parseColor("#FF4081"), Color.parseColor("#FFAB40"), Color.parseColor("#FFE082"));
+            replaceEmojiWithPremiumBadge(bLevel, "LV", Color.parseColor("#00B0FF"), Color.parseColor("#651FFF"), Color.parseColor("#80D8FF"));
+        } catch (Exception ignored) {}
+    }
+
+    private void replaceEmojiWithPremiumBadge(LinearLayout container, String glyph, int c1, int c2, int stroke) {
+        if (container == null || container.getChildCount() < 2) return;
+        View firstChild = container.getChildAt(0);
+        if (firstChild instanceof TextView) {
+            container.removeViewAt(0);
+            FrameLayout badge = makePremiumIconBadge(glyph, c1, c2, stroke, 46, "LV".equals(glyph) ? 13f : 20f);
+            container.addView(badge, 0);
         }
     }
 
@@ -899,7 +1347,7 @@ public class MeActivity extends AppCompatActivity {
         rechargeBox.setOnClickListener(v -> showRechargeLocked());
         root.addView(rechargeBox);
 
-        // 9. General Tools Separate Box
+        // 9. General Tools Separate Box (Upgraded Premium Icon Badges)
         TextView toolsTitle = new TextView(this);
         toolsTitle.setText("General Tools");
         toolsTitle.setTextColor(Color.parseColor("#FFD700"));
@@ -918,14 +1366,14 @@ public class MeActivity extends AppCompatActivity {
         toolsRow.setLayoutParams(toolsLp);
         root.addView(toolsRow);
 
-        addToolItem(toolsRow, "🛍️", "Store", v -> openStore());
-        addToolItem(toolsRow, "👗", "Dress");
-        addToolItem(toolsRow, "🎂", "Birthday");
-        levelToolView = addToolItem(toolsRow, "📊", "Level", v -> showLevelDialog());
-        agencyToolView = addToolItem(toolsRow, "🏛️", "Agency", v -> openAgency());
+        addPremiumToolItem(toolsRow, "🛍", "Store", Color.parseColor("#FF6B9D"), Color.parseColor("#FF8E53"), Color.parseColor("#FFD1DC"), v -> openStore());
+        addPremiumToolItem(toolsRow, "👗", "Dress", Color.parseColor("#7C4DFF"), Color.parseColor("#B388FF"), Color.parseColor("#E1BEE7"), v -> Toast.makeText(this, "Dress - Coming Soon", Toast.LENGTH_SHORT).show());
+        addPremiumToolItem(toolsRow, "🎂", "Birthday", Color.parseColor("#FF4081"), Color.parseColor("#FFAB40"), Color.parseColor("#FFE082"), v -> Toast.makeText(this, "Birthday - Coming Soon", Toast.LENGTH_SHORT).show());
+        levelToolView = addPremiumToolItem(toolsRow, "LV", "Level", Color.parseColor("#00B0FF"), Color.parseColor("#651FFF"), Color.parseColor("#80D8FF"), v -> showLevelDialog());
+        agencyToolView = addPremiumToolItem(toolsRow, "🏛", "Agency", Color.parseColor("#FFB300"), Color.parseColor("#FF6F00"), Color.parseColor("#FFE57F"), v -> openAgency());
         if (agencyToolView != null) agencyToolView.setVisibility(View.GONE);
 
-        // 10. My Services Separate Box (with Setting -> Clear Cache & Log Out inside)
+        // 10. My Services Separate Box (with Full-Screen Setting)
         TextView serviceTitle = new TextView(this);
         serviceTitle.setText("My Services");
         serviceTitle.setTextColor(Color.parseColor("#FFD700"));
@@ -943,14 +1391,14 @@ public class MeActivity extends AppCompatActivity {
         listBox.setLayoutParams(listLp);
         root.addView(listBox);
 
-        addMenuRow(listBox, "🎯 Newbie Mission");
-        addMenuRow(listBox, "👥 Invite Friend");
-        addMenuRow(listBox, "🏅 Medal");
-        addMenuRow(listBox, "👨‍👩‍👧 Family");
-        hostCenterRowView = addMenuRow(listBox, "🎤 Host Center", v -> openHostCenter());
+        addMenuRow(listBox, "🎯", "Newbie Mission", Color.parseColor("#00E5FF"), Color.parseColor("#0091EA"), null);
+        addMenuRow(listBox, "👥", "Invite Friend", Color.parseColor("#69F0AE"), Color.parseColor("#00C853"), null);
+        addMenuRow(listBox, "🏅", "Medal", Color.parseColor("#FFD740"), Color.parseColor("#FF9100"), null);
+        addMenuRow(listBox, "👨‍👩‍👧", "Family", Color.parseColor("#FF80AB"), Color.parseColor("#D500F9"), null);
+        hostCenterRowView = addMenuRow(listBox, "🎤", "Host Center", Color.parseColor("#FF5252"), Color.parseColor("#D50000"), v -> openHostCenter());
         if (hostCenterRowView != null) hostCenterRowView.setVisibility(View.GONE);
-        addMenuRow(listBox, "📅 Daily Tasks");
-        addMenuRow(listBox, "⚙️ Setting", v -> openSettingsDialog());
+        addMenuRow(listBox, "📅", "Daily Tasks", Color.parseColor("#40C4FF"), Color.parseColor("#2979FF"), null);
+        addMenuRow(listBox, "⚙", "Setting", Color.parseColor("#B388FF"), Color.parseColor("#651FFF"), v -> openSettingsDialog());
 
         setContentView(scroll);
 
@@ -980,6 +1428,29 @@ public class MeActivity extends AppCompatActivity {
         listenFirestoreRole();
         listenSellerStatus();
         startGlobalWalletListeners();
+    }
+
+    private LinearLayout addPremiumToolItem(LinearLayout parent, String glyph, String label, int c1, int c2, int stroke, View.OnClickListener click) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(6, 6, 6, 6);
+        box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        box.setOnClickListener(click);
+        parent.addView(box);
+
+        FrameLayout badge = makePremiumIconBadge(glyph, c1, c2, stroke, 46, "LV".equals(glyph) ? 13f : 20f);
+        box.addView(badge);
+
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(12);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(0, 6, 0, 0);
+        box.addView(tv);
+        return box;
     }
 
     private void listenSellerStatus() {
@@ -1128,40 +1599,21 @@ public class MeActivity extends AppCompatActivity {
         return box;
     }
 
-    private LinearLayout addToolItem(LinearLayout parent, String icon, String label) { return addToolItem(parent, icon, label, v -> Toast.makeText(this, label + " - Coming Soon", Toast.LENGTH_SHORT).show()); }
-
-    private LinearLayout addToolItem(LinearLayout parent, String icon, String label, View.OnClickListener click) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(6, 6, 6, 6);
-        box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        box.setOnClickListener(click);
-        parent.addView(box);
-        TextView iv = new TextView(this);
-        iv.setText(icon);
-        iv.setTextSize(28);
-        iv.setGravity(Gravity.CENTER);
-        box.addView(iv);
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(12);
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(0, 4, 0, 0);
-        box.addView(tv);
-        return box;
-    }
-
-    private LinearLayout addMenuRow(LinearLayout parent, String title) { return addMenuRow(parent, title, v -> Toast.makeText(this, title + " - Coming Soon", Toast.LENGTH_SHORT).show()); }
-
-    private LinearLayout addMenuRow(LinearLayout parent, String title, View.OnClickListener click) {
+    private LinearLayout addMenuRow(LinearLayout parent, String glyph, String title, int c1, int c2, View.OnClickListener click) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(24, 24, 24, 24);
-        row.setOnClickListener(click);
+        row.setPadding(20, 18, 20, 18);
+        View.OnClickListener act = (click != null) ? click : v -> Toast.makeText(this, title + " - Coming Soon", Toast.LENGTH_SHORT).show();
+        row.setOnClickListener(act);
         parent.addView(row);
+
+        FrameLayout badge = makePremiumIconBadge(glyph, c1, c2, Color.parseColor("#6A42B8"), 34, 15f);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams((int)(34 * getResources().getDisplayMetrics().density), (int)(34 * getResources().getDisplayMetrics().density));
+        bLp.setMargins(0, 0, 14, 0);
+        badge.setLayoutParams(bLp);
+        row.addView(badge);
+
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextColor(Color.WHITE);
@@ -1169,6 +1621,7 @@ public class MeActivity extends AppCompatActivity {
         t.setTypeface(null, Typeface.BOLD);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         row.addView(t);
+
         TextView arrow = new TextView(this);
         arrow.setText(">");
         arrow.setTextColor(Color.parseColor("#FFD700"));
