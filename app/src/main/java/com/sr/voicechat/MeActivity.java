@@ -14,6 +14,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -40,6 +42,10 @@ import com.google.firebase.database.MutableData;
 import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
+import java.io.File;
+import java.text.DecimalFormat;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MeActivity extends AppCompatActivity {
     private ImageView imgAvatar;
@@ -61,7 +67,6 @@ public class MeActivity extends AppCompatActivity {
     private boolean vipAssignmentListenerStarted = false;
     private TextView txtVipBadge;
     private TextView txtVipCenterStatus;
-    private TextView txtVipStatusBox;
     private int myVipLevel = 0;
     private TextView txtWealthBadge = null;
     private TextView txtCharmBadge = null;
@@ -77,14 +82,15 @@ public class MeActivity extends AppCompatActivity {
     private boolean sellerListenerStarted = false;
     private String cachedPhoto = "";
     private long walletCoins = 0;
-    private boolean walletSyncing = false;
 
     private ValueEventListener uidWalletListener = null;
     private DatabaseReference uidWalletRef = null;
     private ValueEventListener mappingListener = null;
     private DatabaseReference mappingRef = null;
-    private ValueEventListener uidVipListener = null;
     private boolean globalWalletStarted = false;
+
+    private final ExecutorService cacheExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private BroadcastReceiver profileReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -111,8 +117,8 @@ public class MeActivity extends AppCompatActivity {
     }
 
     private long getCoinsFromSnap(DataSnapshot s){
-        if(s.hasChild("coins") && s.child("coins").getValue()!=null){ long v = getLongVal(s, "coins"); return v; }
-        if(s.hasChild("walletCoins") && s.child("walletCoins").getValue()!=null){ long v = getLongVal(s, "walletCoins"); return v; }
+        if(s.hasChild("coins") && s.child("coins").getValue()!=null){ return getLongVal(s, "coins"); }
+        if(s.hasChild("walletCoins") && s.child("walletCoins").getValue()!=null){ return getLongVal(s, "walletCoins"); }
         return -1;
     }
 
@@ -200,15 +206,9 @@ public class MeActivity extends AppCompatActivity {
                 long nw = oldVal + delta; if(nw < 0) nw = 0;
                 cur.setValue(nw); return Transaction.success(cur);
             }
-            @Override public void onComplete(@Nullable DatabaseError e, boolean committed, @Nullable DataSnapshot snap){
-                if(committed && snap!=null && snap.getValue()!=null){
-                    try{ long nw = Long.parseLong(String.valueOf(snap.getValue())); }catch(Exception ignored){}
-                }
-            }
+            @Override public void onComplete(@Nullable DatabaseError e, boolean committed, @Nullable DataSnapshot snap){}
         });
     }
-
-    private void addMyWallet(long delta){ if(!myProfileId.isEmpty()) addWalletCoins(this, myProfileId, delta); }
 
     private void updateLevelBadge(){
         if(txtWealthBadge==null || txtCharmBadge==null) return;
@@ -338,12 +338,217 @@ public class MeActivity extends AppCompatActivity {
         }
     }
 
+    // ===== GLOBAL: Safe Cache Size & Clear Cache System =====
+    private long calculateTotalCacheBytes() {
+        long total = 0;
+        try { total += getDirSize(getCacheDir()); } catch (Exception ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && getCodeCacheDir() != null) {
+                total += getDirSize(getCodeCacheDir());
+            }
+        } catch (Exception ignored) {}
+        try {
+            File extCache = getExternalCacheDir();
+            if (extCache != null) total += getDirSize(extCache);
+        } catch (Exception ignored) {}
+        return Math.max(0L, total);
+    }
+
+    private long getDirSize(File dir) {
+        if (dir == null || !dir.exists()) return 0L;
+        long bytes = 0L;
+        if (dir.isDirectory()) {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    bytes += getDirSize(f);
+                }
+            }
+        } else {
+            bytes += dir.length();
+        }
+        return bytes;
+    }
+
+    private boolean deleteContents(File dir) {
+        if (dir == null || !dir.exists()) return true;
+        boolean ok = true;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isDirectory()) {
+                    if (!deleteContents(f)) ok = false;
+                }
+                if (!f.delete()) ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes <= 0L) return "0 B";
+        final String[] units = new String[]{"B", "KB", "MB", "GB"};
+        int idx = 0;
+        double val = (double) bytes;
+        while (val >= 1024.0 && idx < units.length - 1) {
+            val /= 1024.0;
+            idx++;
+        }
+        DecimalFormat df = (idx == 0) ? new DecimalFormat("#,##0") : new DecimalFormat("#,##0.##");
+        return df.format(val) + " " + units[idx];
+    }
+
+    private void openSettingsDialog() {
+        try {
+            final AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            ScrollView sv = new ScrollView(this);
+            sv.setBackgroundColor(Color.parseColor("#0D071F"));
+            sv.setPadding(24, 24, 24, 24);
+
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            sv.addView(box);
+
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText("⚙️ Settings");
+            tvTitle.setTextColor(Color.WHITE);
+            tvTitle.setTextSize(20);
+            tvTitle.setTypeface(null, Typeface.BOLD);
+            tvTitle.setGravity(Gravity.CENTER);
+            tvTitle.setPadding(0, 0, 0, 18);
+            box.addView(tvTitle);
+
+            // Clear Cache Row inside Settings
+            LinearLayout cacheRow = new LinearLayout(this);
+            cacheRow.setOrientation(LinearLayout.HORIZONTAL);
+            cacheRow.setGravity(Gravity.CENTER_VERTICAL);
+            cacheRow.setPadding(20, 18, 20, 18);
+            cacheRow.setBackground(makePremiumBoxBg(Color.parseColor("#24144A"), Color.parseColor("#180C33"), Color.parseColor("#6A42B8"), 16));
+            LinearLayout.LayoutParams cacheLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cacheLp.setMargins(0, 0, 0, 14);
+            cacheRow.setLayoutParams(cacheLp);
+
+            LinearLayout cacheLeft = new LinearLayout(this);
+            cacheLeft.setOrientation(LinearLayout.VERTICAL);
+            cacheLeft.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            cacheRow.addView(cacheLeft);
+
+            TextView tvCacheTitle = new TextView(this);
+            tvCacheTitle.setText("🧹 Clear Cache");
+            tvCacheTitle.setTextColor(Color.WHITE);
+            tvCacheTitle.setTextSize(15);
+            tvCacheTitle.setTypeface(null, Typeface.BOLD);
+            cacheLeft.addView(tvCacheTitle);
+
+            TextView tvCacheHint = new TextView(this);
+            tvCacheHint.setText("Free up temporary storage safely");
+            tvCacheHint.setTextColor(Color.parseColor("#B0BEC5"));
+            tvCacheHint.setTextSize(12);
+            cacheLeft.addView(tvCacheHint);
+
+            final TextView tvCacheSize = new TextView(this);
+            tvCacheSize.setText(formatBytes(calculateTotalCacheBytes()));
+            tvCacheSize.setTextColor(Color.parseColor("#FFD700"));
+            tvCacheSize.setTextSize(14);
+            tvCacheSize.setTypeface(null, Typeface.BOLD);
+            cacheRow.addView(tvCacheSize);
+
+            box.addView(cacheRow);
+
+            // Extra Clean Settings Rows (Account / App Info)
+            LinearLayout infoRow = new LinearLayout(this);
+            infoRow.setOrientation(LinearLayout.HORIZONTAL);
+            infoRow.setGravity(Gravity.CENTER_VERTICAL);
+            infoRow.setPadding(20, 16, 20, 16);
+            infoRow.setBackground(makePremiumBoxBg(Color.parseColor("#1D103D"), Color.parseColor("#140B2A"), Color.parseColor("#3E276B"), 16));
+            LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            infoLp.setMargins(0, 0, 0, 18);
+            infoRow.setLayoutParams(infoLp);
+            infoRow.setOnClickListener(v -> Toast.makeText(this, "SR Voice Chat • Global Edition", Toast.LENGTH_SHORT).show());
+
+            TextView tvInfoTitle = new TextView(this);
+            tvInfoTitle.setText("📱 App Status");
+            tvInfoTitle.setTextColor(Color.WHITE);
+            tvInfoTitle.setTextSize(14);
+            tvInfoTitle.setTypeface(null, Typeface.BOLD);
+            tvInfoTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            infoRow.addView(tvInfoTitle);
+
+            TextView tvInfoVal = new TextView(this);
+            tvInfoVal.setText("Active");
+            tvInfoVal.setTextColor(Color.parseColor("#00E676"));
+            tvInfoVal.setTextSize(13);
+            tvInfoVal.setTypeface(null, Typeface.BOLD);
+            infoRow.addView(tvInfoVal);
+            box.addView(infoRow);
+
+            // Log Out Button inside Settings
+            LinearLayout logoutBtn = new LinearLayout(this);
+            logoutBtn.setOrientation(LinearLayout.HORIZONTAL);
+            logoutBtn.setGravity(Gravity.CENTER);
+            logoutBtn.setPadding(20, 18, 20, 18);
+            logoutBtn.setBackground(makePremiumBoxBg(Color.parseColor("#38142E"), Color.parseColor("#210A1B"), Color.parseColor("#FF4081"), 16));
+            logoutBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView tvLogout = new TextView(this);
+            tvLogout.setText("🚪 Log Out");
+            tvLogout.setTextColor(Color.parseColor("#FF4081"));
+            tvLogout.setTextSize(15);
+            tvLogout.setTypeface(null, Typeface.BOLD);
+            logoutBtn.addView(tvLogout);
+            box.addView(logoutBtn);
+
+            builder.setView(sv);
+            builder.setNegativeButton("Close", null);
+            final AlertDialog dialog = builder.create();
+
+            cacheRow.setOnClickListener(v -> {
+                tvCacheSize.setText("Cleaning...");
+                cacheExecutor.execute(() -> {
+                    try { Glide.get(getApplicationContext()).clearDiskCache(); } catch (Exception ignored) {}
+                    try { deleteContents(getCacheDir()); } catch (Exception ignored) {}
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && getCodeCacheDir() != null) {
+                            deleteContents(getCodeCacheDir());
+                        }
+                    } catch (Exception ignored) {}
+                    try {
+                        File ext = getExternalCacheDir();
+                        if (ext != null) deleteContents(ext);
+                    } catch (Exception ignored) {}
+                    final long remaining = calculateTotalCacheBytes();
+                    mainHandler.post(() -> {
+                        try { Glide.get(getApplicationContext()).clearMemory(); } catch (Exception ignored) {}
+                        tvCacheSize.setText(formatBytes(remaining));
+                        Toast.makeText(MeActivity.this, "Cache cleared (" + formatBytes(remaining) + ")", Toast.LENGTH_SHORT).show();
+                    });
+                });
+            });
+
+            logoutBtn.setOnClickListener(v -> {
+                try { dialog.dismiss(); } catch (Exception ignored) {}
+                prefs.edit().putBoolean("IS_LOGGED_IN", false).apply();
+                try { FirebaseAuth.getInstance().signOut(); } catch (Exception ignored) {}
+                Intent i = new Intent(MeActivity.this, LoginActivity.class);
+                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(i);
+                finish();
+            });
+
+            dialog.show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Settings - Coming Soon", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("SR_USER", MODE_PRIVATE);
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null) firebaseUid = user.getUid();
+        try {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user != null) firebaseUid = user.getUid();
+        } catch (Exception ignored) {}
         if (firebaseUid.isEmpty()) firebaseUid = prefs.getString("FIREBASE_UID", "");
         myAnyId = getMyAnyIdFromPrefs(); myProfileId = myAnyId; myUidResolved = firebaseUid;
         cachedPhoto = getCachedPhoto();
@@ -572,7 +777,7 @@ public class MeActivity extends AppCompatActivity {
         LinearLayout.LayoutParams vipCenterLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vipCenterLp.setMargins(0, 0, 0, 18);
         vipCenterBox.setLayoutParams(vipCenterLp);
-        vipCenterBox.setOnClickListener(v -> showComingSoonDialog("VIP Center"));
+        vipCenterBox.setOnClickListener(v -> openVipCenter());
         root.addView(vipCenterBox);
 
         LinearLayout vipLeft = new LinearLayout(this);
@@ -686,7 +891,7 @@ public class MeActivity extends AppCompatActivity {
         sellerWalletBox.addView(sellerArrow);
 
         // 8. Separate Recharge Box
-        LinearLayout rechargeBox = makeBigCard("🎁 Recharge", "Top up Coins  >", "#2B1859", Color.WHITE);
+        LinearLayout rechargeBox = makeBigCard("🎁 Recharge", "Top up Coins  >", "#FF6D00", Color.WHITE);
         rechargeBox.setBackground(makePremiumBoxBg(Color.parseColor("#FF6D00"), Color.parseColor("#E65100"), Color.parseColor("#FFCC80"), 18));
         LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         recLp.setMargins(0, 0, 0, 22);
@@ -720,7 +925,7 @@ public class MeActivity extends AppCompatActivity {
         agencyToolView = addToolItem(toolsRow, "🏛️", "Agency", v -> openAgency());
         if (agencyToolView != null) agencyToolView.setVisibility(View.GONE);
 
-        // 10. My Services Separate Box
+        // 10. My Services Separate Box (with Setting -> Clear Cache & Log Out inside)
         TextView serviceTitle = new TextView(this);
         serviceTitle.setText("My Services");
         serviceTitle.setTextColor(Color.parseColor("#FFD700"));
@@ -734,7 +939,7 @@ public class MeActivity extends AppCompatActivity {
         listBox.setBackground(makePremiumBoxBg(Color.parseColor("#1D103D"), Color.parseColor("#140B2A"), Color.parseColor("#472C7A"), 18));
         listBox.setPadding(6, 8, 6, 8);
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        listLp.setMargins(0, 0, 0, 22);
+        listLp.setMargins(0, 0, 0, 24);
         listBox.setLayoutParams(listLp);
         root.addView(listBox);
 
@@ -745,34 +950,7 @@ public class MeActivity extends AppCompatActivity {
         hostCenterRowView = addMenuRow(listBox, "🎤 Host Center", v -> openHostCenter());
         if (hostCenterRowView != null) hostCenterRowView.setVisibility(View.GONE);
         addMenuRow(listBox, "📅 Daily Tasks");
-        addMenuRow(listBox, "⚙️ Setting");
-
-        // 11. Separate Log Out Box
-        LinearLayout logoutLayout = new LinearLayout(this);
-        logoutLayout.setOrientation(LinearLayout.HORIZONTAL);
-        logoutLayout.setGravity(Gravity.CENTER);
-        logoutLayout.setPadding(20, 24, 20, 24);
-        logoutLayout.setBackground(makePremiumBoxBg(Color.parseColor("#2B164A"), Color.parseColor("#1B0D33"), Color.parseColor("#7A2858"), 18));
-        LinearLayout.LayoutParams logoutLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        logoutLp.setMargins(0, 0, 0, 24);
-        logoutLayout.setLayoutParams(logoutLp);
-
-        TextView btnLogout = new TextView(this);
-        btnLogout.setText("🚪 Log Out");
-        btnLogout.setTextColor(Color.parseColor("#FF4081"));
-        btnLogout.setTextSize(16);
-        btnLogout.setTypeface(null, Typeface.BOLD);
-        logoutLayout.addView(btnLogout);
-
-        logoutLayout.setOnClickListener(v -> {
-            prefs.edit().putBoolean("IS_LOGGED_IN", false).apply();
-            FirebaseAuth.getInstance().signOut();
-            Intent i = new Intent(MeActivity.this, LoginActivity.class);
-            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(i);
-            finish();
-        });
-        root.addView(logoutLayout);
+        addMenuRow(listBox, "⚙️ Setting", v -> openSettingsDialog());
 
         setContentView(scroll);
 
@@ -896,7 +1074,12 @@ public class MeActivity extends AppCompatActivity {
     private void openWalletDialog() { try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); } catch (Exception e) { Toast.makeText(this, "Wallet - Coming Soon", Toast.LENGTH_SHORT).show(); } }
     private void showRechargeLocked() { try { WalletRechargeDialog dialog = new WalletRechargeDialog(); dialog.show(getSupportFragmentManager(), "WalletRechargeDialog"); } catch (Exception e) { Toast.makeText(this, "Recharge - Coming Soon", Toast.LENGTH_SHORT).show(); } }
 
-    @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {} try{ if(uidWalletRef!=null && uidWalletListener!=null) uidWalletRef.removeEventListener(uidWalletListener); if(mappingRef!=null && mappingListener!=null) mappingRef.removeEventListener(mappingListener); }catch(Exception ignored){} }
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {}
+        try{ if(uidWalletRef!=null && uidWalletListener!=null) uidWalletRef.removeEventListener(uidWalletListener); if(mappingRef!=null && mappingListener!=null) mappingRef.removeEventListener(mappingListener); }catch(Exception ignored){}
+        try { cacheExecutor.shutdownNow(); } catch (Exception ignored) {}
+    }
 
     private TextView addCountItem(LinearLayout parent, String num, String label, Runnable onClick) {
         LinearLayout box = new LinearLayout(this);
