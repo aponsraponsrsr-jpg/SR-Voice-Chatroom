@@ -38,7 +38,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#40000000"
+            android:background="#4D000000"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="10dp"
@@ -206,9 +206,13 @@
                     android:src="@drawable/ic_power_white" />
 
                 <LinearLayout
+                    android:id="@+id/layoutOnlinePill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="#60000000"
+                    android:layout_marginTop="3dp"
+                    android:background="#77000000"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="8dp"
@@ -338,10 +342,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="1"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_0"
@@ -420,10 +426,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="2"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_1"
@@ -502,10 +510,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="3"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_2"
@@ -584,10 +594,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="4"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_3"
@@ -666,10 +678,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="5"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_4"
@@ -757,10 +771,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="6"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_5"
@@ -839,10 +855,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="7"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_6"
@@ -921,10 +939,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="8"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_7"
@@ -1003,10 +1023,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="9"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_8"
@@ -1085,10 +1107,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="10"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_9"
@@ -1178,10 +1202,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="11"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_10"
@@ -1260,10 +1286,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="12"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_11"
@@ -1342,10 +1370,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="13"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_12"
@@ -1424,10 +1454,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="14"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_13"
@@ -1506,10 +1538,12 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@android:color/transparent"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:paddingTop="4dp"
                     android:text="15"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_14"
@@ -1635,7 +1669,7 @@
             android:id="@+id/bottomBarContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#40000000"
+            android:background="#55000000"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="10dp">
@@ -1643,90 +1677,98 @@
             <TextView
                 android:id="@+id/btnOpenChat"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:background="#38FFFFFF"
+                android:background="#44000000"
                 android:gravity="center_vertical"
-                android:paddingStart="14dp"
+                android:paddingStart="16dp"
                 android:paddingEnd="14dp"
                 android:text="Type..."
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
+                android:textColor="#E5E5E5"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/btnGiftBox"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="6dp"
                 android:background="#66FFD700"
                 android:gravity="center"
                 android:text="🎁"
-                android:textSize="22sp" />
+                android:textSize="20sp" />
 
             <TextView
                 android:id="@+id/btnGame"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="6dp"
                 android:background="#664A1E7A"
                 android:gravity="center"
                 android:text="🎮"
-                android:textSize="22sp" />
+                android:textSize="20sp" />
 
             <TextView
                 android:id="@+id/btnRoomTools"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="6dp"
                 android:background="#66000000"
                 android:gravity="center"
                 android:text="⊞"
                 android:textColor="#FFD700"
-                android:textSize="24sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/btnMicToggle"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="6dp"
                 android:background="#66FFD700"
                 android:gravity="center"
                 android:text="🎤"
-                android:textSize="22sp" />
+                android:textSize="20sp" />
         </LinearLayout>
 
+        <!-- Compact Premium Inline Input Bar (Single-tap & Round Send Icon) -->
         <LinearLayout
             android:id="@+id/chatPopupBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#66000000"
+            android:background="#CC121318"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="8dp"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
             android:visibility="gone">
 
             <EditText
                 android:id="@+id/inputChatMessage"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:background="#44000000"
+                android:background="#26FFFFFF"
                 android:hint="Type your words here..."
-                android:padding="12dp"
+                android:imeOptions="actionSend"
+                android:inputType="textCapSentences"
+                android:maxLines="1"
+                android:paddingHorizontal="14dp"
                 android:textColor="#FFFFFF"
-                android:textColorHint="#CCCCCC"
-                android:textSize="14sp" />
+                android:textColorHint="#B8B8C2"
+                android:textSize="13.5sp" />
 
             <TextView
                 android:id="@+id/btnChatOption"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_marginStart="8dp"
                 android:background="#FFD700"
-                android:padding="12dp"
-                android:text="Send"
-                android:textColor="#000000"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="↑"
+                android:textColor="#111111"
+                android:textSize="18sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
