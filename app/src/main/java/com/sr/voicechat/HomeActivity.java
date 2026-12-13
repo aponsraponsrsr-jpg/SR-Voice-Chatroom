@@ -67,7 +67,6 @@ public class HomeActivity extends AppCompatActivity {
 
     // Slim Banner Carousel
     private TextView bannerTitleView, bannerSubtitleView;
-    private RelativeLayoutOrViewHolder bannerBgView;
     private View slimBannerBgLayout;
     private final Handler bannerHandler = new Handler(Looper.getMainLooper());
     private int bannerIndex = 0;
