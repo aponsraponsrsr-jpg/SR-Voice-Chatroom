@@ -56,6 +56,11 @@
         <activity android:name=".InboxActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
         <activity android:name=".MeActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
 
+        <!-- CP / RANK / FAMILY - NEW HOME SHORTCUT SCREENS -->
+        <activity android:name=".CpActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
+        <activity android:name=".RankActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
+        <activity android:name=".FamilyActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
+
         <!-- VIP ACTIVITY - NEW - MeActivity VIP Button Theke Khulbe - EITA NA THAKLE CRASH KORTO -->
         <activity android:name=".VipActivity" android:exported="false" android:theme="@style/Theme.SRVoiceChat" />
 
