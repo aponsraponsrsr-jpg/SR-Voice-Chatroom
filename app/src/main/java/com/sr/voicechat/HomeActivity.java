@@ -1,5 +1,6 @@
 package com.sr.voicechat;
 
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +9,8 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +20,7 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.GridView;
@@ -24,11 +28,13 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.cardview.widget.CardView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.bumptech.glide.Glide;
 import com.google.firebase.database.DataSnapshot;
@@ -58,6 +64,26 @@ public class HomeActivity extends AppCompatActivity {
     private ValueEventListener activeRoomsListener = null;
     private boolean isRefreshingManual = false;
     private Set<String> syncingIds = new HashSet<>();
+
+    // Slim Banner Carousel
+    private TextView bannerTitleView, bannerSubtitleView;
+    private RelativeLayoutOrViewHolder bannerBgView;
+    private View slimBannerBgLayout;
+    private final Handler bannerHandler = new Handler(Looper.getMainLooper());
+    private int bannerIndex = 0;
+    private final String[][] bannerSlides = new String[][]{
+        {"👑 SR Voice Chatroom • Weekly Gala & Rewards", "Tap to view Top Rank & Weekly Leaderboard"},
+        {"💞 CP Space & Partner Binding", "Pair up, build intimacy & unlock CP badges"},
+        {"🏰 Family Hall & Clan Ranking", "Join or create a Family & compete weekly"}
+    };
+    private final Runnable bannerRunnable = new Runnable() {
+        @Override
+        public void run() {
+            bannerIndex = (bannerIndex + 1) % bannerSlides.length;
+            applyBannerSlide(bannerIndex);
+            bannerHandler.postDelayed(this, 4000L);
+        }
+    };
 
     // ===== GLOBAL + MOJBUT - Retry + Cache =====
     private Handler retryHandler = new Handler(Looper.getMainLooper());
@@ -134,16 +160,185 @@ public class HomeActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
+    private void setupBannerAndShortcuts() {
+        float d = getResources().getDisplayMetrics().density;
+        bannerTitleView = findViewById(R.id.bannerTitle);
+        bannerSubtitleView = findViewById(R.id.bannerSubtitle);
+        slimBannerBgLayout = findViewById(R.id.slimBannerBg);
+        CardView cardBanner = findViewById(R.id.cardSlimBanner);
+
+        applyBannerSlide(0);
+
+        if (cardBanner != null) {
+            cardBanner.setOnClickListener(v -> {
+                if (bannerIndex == 1) {
+                    startActivity(new Intent(HomeActivity.this, CpActivity.class));
+                } else if (bannerIndex == 2) {
+                    startActivity(new Intent(HomeActivity.this, FamilyActivity.class));
+                } else {
+                    startActivity(new Intent(HomeActivity.this, RankActivity.class));
+                }
+            });
+        }
+
+        LinearLayout cpCard = findViewById(R.id.cardCpShortcut);
+        LinearLayout rankCard = findViewById(R.id.cardRankShortcut);
+        LinearLayout familyCard = findViewById(R.id.cardFamilyShortcut);
+
+        if (cpCard != null) {
+            GradientDrawable cpBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#4A148C"), Color.parseColor("#880E4F")}
+            );
+            cpBg.setCornerRadius(12f * d);
+            cpBg.setStroke((int) (1f * d), Color.parseColor("#FF80AB"));
+            cpCard.setBackground(cpBg);
+            cpCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, CpActivity.class)));
+        }
+
+        if (rankCard != null) {
+            GradientDrawable rankBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#311B92"), Color.parseColor("#6A1B9A")}
+            );
+            rankBg.setCornerRadius(12f * d);
+            rankBg.setStroke((int) (1f * d), Color.parseColor("#FFD700"));
+            rankCard.setBackground(rankBg);
+            rankCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, RankActivity.class)));
+        }
+
+        if (familyCard != null) {
+            GradientDrawable famBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#1A237E"), Color.parseColor("#4A148C")}
+            );
+            famBg.setCornerRadius(12f * d);
+            famBg.setStroke((int) (1f * d), Color.parseColor("#80D8FF"));
+            familyCard.setBackground(famBg);
+            familyCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, FamilyActivity.class)));
+        }
+    }
+
+    private void applyBannerSlide(int idx) {
+        if (bannerTitleView != null) bannerTitleView.setText(bannerSlides[idx][0]);
+        if (bannerSubtitleView != null) bannerSubtitleView.setText(bannerSlides[idx][1]);
+        if (slimBannerBgLayout != null) {
+            int[][] palettes = new int[][]{
+                new int[]{Color.parseColor("#2B145C"), Color.parseColor("#4A148C")},
+                new int[]{Color.parseColor("#4A148C"), Color.parseColor("#880E4F")},
+                new int[]{Color.parseColor("#1A237E"), Color.parseColor("#311B92")}
+            };
+            GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, palettes[idx % palettes.length]);
+            slimBannerBgLayout.setBackground(gd);
+        }
+    }
+
+    private void showExitConfirmPopup() {
+        try {
+            final Dialog dialog = new Dialog(this);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            }
+            dialog.setCancelable(true);
+
+            float d = getResources().getDisplayMetrics().density;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding((int)(22 * d), (int)(20 * d), (int)(22 * d), (int)(18 * d));
+            GradientDrawable boxBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#24134A"), Color.parseColor("#140A2B")}
+            );
+            boxBg.setCornerRadius(20f * d);
+            boxBg.setStroke((int)(1.5f * d), Color.parseColor("#FFD700"));
+            box.setBackground(boxBg);
+
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText("Exit");
+            tvTitle.setTextColor(Color.parseColor("#FFD700"));
+            tvTitle.setTextSize(18f);
+            tvTitle.setTypeface(null, Typeface.BOLD);
+            tvTitle.setGravity(Gravity.CENTER);
+            box.addView(tvTitle);
+
+            TextView tvMsg = new TextView(this);
+            tvMsg.setText("Do you want to exit SR Voice Chat?");
+            tvMsg.setTextColor(Color.parseColor("#E8EAF6"));
+            tvMsg.setTextSize(13f);
+            tvMsg.setGravity(Gravity.CENTER);
+            tvMsg.setPadding(0, (int)(8 * d), 0, (int)(18 * d));
+            box.addView(tvMsg);
+
+            LinearLayout btnRow = new LinearLayout(this);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            btnRow.setGravity(Gravity.CENTER);
+
+            Button btnCancel = new Button(this);
+            btnCancel.setText("Cancel");
+            btnCancel.setAllCaps(false);
+            btnCancel.setTextColor(Color.WHITE);
+            btnCancel.setTextSize(13f);
+            btnCancel.setTypeface(null, Typeface.BOLD);
+            GradientDrawable cancelBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#39246B"), Color.parseColor("#27174D")}
+            );
+            cancelBg.setCornerRadius(14f * d);
+            cancelBg.setStroke((int)(1f * d), Color.parseColor("#7E57C2"));
+            btnCancel.setBackground(cancelBg);
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, (int)(42 * d), 1f);
+            cLp.setMarginEnd((int)(8 * d));
+            btnCancel.setLayoutParams(cLp);
+            btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+            Button btnExit = new Button(this);
+            btnExit.setText("Exit");
+            btnExit.setAllCaps(false);
+            btnExit.setTextColor(Color.WHITE);
+            btnExit.setTextSize(13f);
+            btnExit.setTypeface(null, Typeface.BOLD);
+            GradientDrawable exitBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#FF6D00"), Color.parseColor("#D81B60")}
+            );
+            exitBg.setCornerRadius(14f * d);
+            exitBg.setStroke((int)(1f * d), Color.parseColor("#FFD700"));
+            btnExit.setBackground(exitBg);
+            LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(0, (int)(42 * d), 1f);
+            eLp.setMarginStart((int)(8 * d));
+            btnExit.setLayoutParams(eLp);
+            btnExit.setOnClickListener(v -> {
+                dialog.dismiss();
+                finishAffinity();
+            });
+
+            btnRow.addView(btnCancel);
+            btnRow.addView(btnExit);
+            box.addView(btnRow);
+
+            dialog.setContentView(box);
+            dialog.show();
+        } catch (Exception e) {
+            new AlertDialog.Builder(this)
+                .setTitle("Exit")
+                .setMessage("Do you want to exit SR Voice Chat?")
+                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
+                .setPositiveButton("Exit", (d, w) -> finishAffinity())
+                .show();
+        }
+    }
+
     private void highlightTab(Button activeBtn) {
         Button[] all = new Button[]{btnHomeTab, btnMomentTab, btnInboxTab, btnMeTab};
         for (Button b : all) {
             if (b == null) continue;
             if (b == activeBtn) {
                 b.setTextColor(Color.parseColor("#FFD700"));
-                b.setTypeface(null, android.graphics.Typeface.BOLD);
+                b.setTypeface(null, Typeface.BOLD);
             } else {
                 b.setTextColor(Color.parseColor("#C5CAE9"));
-                b.setTypeface(null, android.graphics.Typeface.NORMAL);
+                b.setTypeface(null, Typeface.NORMAL);
             }
         }
     }
@@ -154,6 +349,13 @@ public class HomeActivity extends AppCompatActivity {
         prefs = getSharedPreferences("SR_USER", MODE_PRIVATE);
         try { FirebaseDatabase.getInstance().setPersistenceEnabled(true); } catch (Exception ignored) {}
         setContentView(R.layout.activity_home);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                showExitConfirmPopup();
+            }
+        });
 
         try {
             activeRoomsRef = FirebaseDatabase.getInstance().getReference("active_rooms");
@@ -171,6 +373,7 @@ public class HomeActivity extends AppCompatActivity {
         roomGridView = findViewById(R.id.roomGridView);
 
         applyPremiumTopAndBottomStyling();
+        setupBannerAndShortcuts();
 
         roomModelList = new ArrayList<>();
         roomGridAdapter = new RoomGridAdapter(this, roomModelList);
@@ -344,14 +547,22 @@ public class HomeActivity extends AppCompatActivity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        try { bannerHandler.removeCallbacks(bannerRunnable); } catch (Exception ignored) {}
         try { retryHandler.removeCallbacksAndMessages(null); } catch (Exception ignored) {}
         try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {}
         try { if(activeRoomsRef!=null && activeRoomsListener!=null) activeRoomsRef.removeEventListener(activeRoomsListener); } catch(Exception ignored){}
     }
 
+    @Override protected void onPause() {
+        super.onPause();
+        bannerHandler.removeCallbacks(bannerRunnable);
+    }
+
     @Override protected void onResume(){
         super.onResume();
         highlightTab(btnHomeTab);
+        bannerHandler.removeCallbacks(bannerRunnable);
+        bannerHandler.postDelayed(bannerRunnable, 4000L);
         if(activeRoomsListener == null) loadActiveRooms();
         else doManualRefresh();
     }
