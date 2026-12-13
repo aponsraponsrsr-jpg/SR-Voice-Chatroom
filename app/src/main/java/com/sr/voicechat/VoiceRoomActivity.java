@@ -109,6 +109,18 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 
+    private static class GiftTargetEntry {
+        final String id;
+        final String name;
+        final String photo;
+
+        GiftTargetEntry(String id, String name, String photo) {
+            this.id = id;
+            this.name = name;
+            this.photo = photo;
+        }
+    }
+
     private final List<StoredChatItem> storedChatItems = new ArrayList<>();
 
     private static final int MAX_SEATS = 15;
@@ -119,7 +131,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private Map<String, Boolean> seatMuted = new HashMap<>(), seatLocked = new HashMap<>();
     private Map<String, Long> seatShowCoins = new HashMap<>();
     private Map<String, Integer> seatVipCache = new HashMap<>();
-    private List> giftTargets = new ArrayList<>();
+    private List<GiftTargetEntry> giftTargets = new ArrayList<>();
     private Set<String> seenGiftEffectIds = new HashSet<>();
 
     private String monthKey() {
@@ -1171,21 +1183,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private void loadGiftTargets(String pre) {
         giftTargets.clear();
-        Map<String, String> a = new HashMap<>();
-        a.put("id", "ALL_MIC");
-        a.put("name", "All Mic");
-        a.put("photo", "");
-        giftTargets.add(a);
-        Map<String, String> b = new HashMap<>();
-        b.put("id", "ALL_ROOM");
-        b.put("name", "All Room");
-        b.put("photo", "");
-        giftTargets.add(b);
-        Map<String, String> me = new HashMap<>();
-        me.put("id", myId);
-        me.put("name", myName + " (You)");
-        me.put("photo", getMyPhoto());
-        giftTargets.add(me);
+        giftTargets.add(new GiftTargetEntry("ALL_MIC", "All Mic", ""));
+        giftTargets.add(new GiftTargetEntry("ALL_ROOM", "All Room", ""));
+        giftTargets.add(new GiftTargetEntry(myId, myName + " (You)", getMyPhoto()));
         selectedGiftTargetId = pre == null || pre.isEmpty() ? myId : pre;
         activeRoomRef.child("online_users").addListenerForSingleValueEvent(new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
@@ -1196,15 +1196,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 for (DataSnapshot c : sn.getChildren()) {
                     if (c.getKey() == null || seen.contains(c.getKey())) continue;
                     seen.add(c.getKey());
-                    Map<String, String> m = new HashMap<>();
-                    m.put("id", c.getKey());
-                    m.put("name", c.child("name").getValue(String.class) == null ? "User" : c.child("name").getValue(String.class));
+                    String nm = c.child("name").getValue(String.class);
+                    if (nm == null) nm = "User";
                     String ph = c.child("photo").getValue(String.class);
                     if (ph == null || ph.isEmpty()) ph = c.child("photoUrl").getValue(String.class);
-                    m.put("photo", ph == null ? "" : ph);
-                    giftTargets.add(m);
+                    giftTargets.add(new GiftTargetEntry(c.getKey(), nm, ph == null ? "" : ph));
                 }
-                for (Map<String, String> m : giftTargets) if (m.get("id").equals(selectedGiftTargetId)) selectedGiftTargetName = m.get("name");
+                for (GiftTargetEntry entry : giftTargets) {
+                    if (entry.id.equals(selectedGiftTargetId)) selectedGiftTargetName = entry.name;
+                }
             }
 
             public void onCancelled(@NonNull DatabaseError e) {}
@@ -1267,15 +1267,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
             return;
         }
         if ("ALL_MIC".equals(selectedGiftTargetId)) {
-            List> tg = new ArrayList<>();
+            List<GiftTargetEntry> tg = new ArrayList<>();
             for (int i = 0; i < MAX_SEATS; i++) {
                 String uid = seatUserId.get("seat_" + i);
                 if (uid != null && !uid.isEmpty()) {
-                    Map<String, String> m = new HashMap<>();
-                    m.put("id", uid);
-                    m.put("name", seatUserName.get("seat_" + i) == null ? "User" : seatUserName.get("seat_" + i));
-                    m.put("photo", seatUserPhoto.get("seat_" + i) == null ? "" : seatUserPhoto.get("seat_" + i));
-                    tg.add(m);
+                    String nm = seatUserName.get("seat_" + i);
+                    String ph = seatUserPhoto.get("seat_" + i);
+                    tg.add(new GiftTargetEntry(uid, nm == null ? "User" : nm, ph == null ? "" : ph));
                 }
             }
             if (tg.isEmpty()) {
@@ -1286,15 +1284,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } else if ("ALL_ROOM".equals(selectedGiftTargetId)) {
             activeRoomRef.child("online_users").addListenerForSingleValueEvent(new ValueEventListener() {
                 public void onDataChange(@NonNull DataSnapshot sn) {
-                    List> tg = new ArrayList<>();
+                    List<GiftTargetEntry> tg = new ArrayList<>();
                     for (DataSnapshot c : sn.getChildren()) {
-                        Map<String, String> m = new HashMap<>();
-                        m.put("id", c.getKey());
-                        m.put("name", c.child("name").getValue(String.class) == null ? "User" : c.child("name").getValue(String.class));
+                        String nm = c.child("name").getValue(String.class);
                         String ph = c.child("photo").getValue(String.class);
                         if (ph == null || ph.isEmpty()) ph = c.child("photoUrl").getValue(String.class);
-                        m.put("photo", ph == null ? "" : ph);
-                        tg.add(m);
+                        tg.add(new GiftTargetEntry(c.getKey(), nm == null ? "User" : nm, ph == null ? "" : ph));
                     }
                     if (tg.isEmpty()) {
                         Toast.makeText(VoiceRoomActivity.this, "No one in Room", Toast.LENGTH_SHORT).show();
@@ -1306,19 +1301,18 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 public void onCancelled(@NonNull DatabaseError e) {}
             });
         } else {
-            Map<String, String> m = new HashMap<>();
-            m.put("id", selectedGiftTargetId);
-            m.put("name", selectedGiftTargetName == null || selectedGiftTargetName.isEmpty() ? selectedGiftTargetId : selectedGiftTargetName);
+            String tName = (selectedGiftTargetName == null || selectedGiftTargetName.isEmpty()) ? selectedGiftTargetId : selectedGiftTargetName;
             String tp = "";
-            for (Map<String, String> gt : giftTargets) if (gt.get("id").equals(selectedGiftTargetId)) tp = gt.get("photo") == null ? "" : gt.get("photo");
-            m.put("photo", tp);
-            List> tg = new ArrayList<>();
-            tg.add(m);
+            for (GiftTargetEntry gt : giftTargets) {
+                if (gt.id.equals(selectedGiftTargetId)) tp = gt.photo == null ? "" : gt.photo;
+            }
+            List<GiftTargetEntry> tg = new ArrayList<>();
+            tg.add(new GiftTargetEntry(selectedGiftTargetId, tName, tp));
             doSend(tg, d, tvBal);
         }
     }
 
-    private void doSend(List> targets, BottomSheetDialog d, TextView tvBal) {
+    private void doSend(List<GiftTargetEntry> targets, BottomSheetDialog d, TextView tvBal) {
         long total = (long) selectedGiftPrice * selectedGiftCount * targets.size();
         long per = (long) selectedGiftPrice * selectedGiftCount;
         resolveKey(myId, senderKey -> {
@@ -1335,7 +1329,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                         return;
                     }
                     boolean hasSelf = false;
-                    for (Map<String, String> tt : targets) if (myId.equals(tt.get("id"))) hasSelf = true;
+                    for (GiftTargetEntry tt : targets) if (myId.equals(tt.id)) hasSelf = true;
                     long selfEx = hasSelf ? (per * 30) / 100 : 0;
                     long fin = real - total + selfEx;
                     long curSend = getLong(ss, "sending");
@@ -1362,7 +1356,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     myWalletBalance = fin;
                     myLevel = String.valueOf(wealth);
                     if (tvBal != null) tvBal.setText("💰 " + fin + " Coins");
-                    for (Map<String, String> t : targets) {
+                    for (GiftTargetEntry t : targets) {
                         postOneGift(t, per);
                     }
                     Toast.makeText(VoiceRoomActivity.this, "Gift " + selectedGiftName + " x" + selectedGiftCount + " sent 🎁", Toast.LENGTH_SHORT).show();
@@ -1376,10 +1370,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
     }
 
-    private void postOneGift(Map<String, String> t, long per) {
-        String tid = t.get("id");
-        String tname = t.get("name");
-        String tphoto = t.get("photo") == null ? "" : t.get("photo");
+    private void postOneGift(GiftTargetEntry t, long per) {
+        String tid = t.id;
+        String tname = t.name;
+        String tphoto = t.photo == null ? "" : t.photo;
         if (tphoto.isEmpty() && myId.equals(tid)) tphoto = getMyPhoto();
         Map<String, Object> gm = new HashMap<>();
         gm.put("senderId", myId);
@@ -1516,12 +1510,20 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 if (key != null) seenGiftEffectIds.add(key);
                 Long t = sn.child("time").getValue(Long.class);
                 if (t != null && t < joinTime - 2000) return;
+                int cnt = 1;
+                Object cVal = sn.child("giftCount").getValue();
+                if (cVal instanceof Number) cnt = ((Number) cVal).intValue();
+                else if (cVal != null) {
+                    try {
+                        cnt = Integer.parseInt(String.valueOf(cVal));
+                    } catch (Exception ignored) {}
+                }
                 showGiftAnim(
                     sn.child("senderName").getValue(String.class) == null ? "User" : sn.child("senderName").getValue(String.class),
                     sn.child("targetName").getValue(String.class) == null ? "User" : sn.child("targetName").getValue(String.class),
                     sn.child("targetId").getValue(String.class) == null ? "" : sn.child("targetId").getValue(String.class),
                     sn.child("giftName").getValue(String.class) == null ? "Rose" : sn.child("giftName").getValue(String.class),
-                    sn.child("giftCount").getValue(Long.class) == null ? 1 : sn.child("giftCount").getValue(String.class).intValue()
+                    cnt
                 );
             }
 
