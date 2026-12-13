@@ -8,9 +8,15 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -135,28 +141,172 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
+    private Drawable createCustomIconDrawable(String kind, int tintColor) {
+        float d = getResources().getDisplayMetrics().density;
+        int size = Math.max(24, Math.round(22 * d));
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(tintColor);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(2f, 2.2f * d));
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+
+        float w = size;
+        float h = size;
+
+        switch (kind) {
+            case "search": {
+                c.drawCircle(w * 0.44f, h * 0.44f, w * 0.25f, p);
+                c.drawLine(w * 0.63f, h * 0.63f, w * 0.84f, h * 0.84f, p);
+                break;
+            }
+            case "add": {
+                c.drawRoundRect(new RectF(w * 0.14f, h * 0.14f, w * 0.86f, h * 0.86f), w * 0.22f, h * 0.22f, p);
+                c.drawLine(w * 0.50f, h * 0.32f, w * 0.50f, h * 0.68f, p);
+                c.drawLine(w * 0.32f, h * 0.50f, w * 0.68f, h * 0.50f, p);
+                break;
+            }
+            case "home": {
+                Path roof = new Path();
+                roof.moveTo(w * 0.16f, h * 0.48f);
+                roof.lineTo(w * 0.50f, h * 0.18f);
+                roof.lineTo(w * 0.84f, h * 0.48f);
+                c.drawPath(roof, p);
+                c.drawRect(new RectF(w * 0.25f, h * 0.47f, w * 0.75f, h * 0.83f), p);
+                break;
+            }
+            case "moment": {
+                c.drawCircle(w * 0.50f, h * 0.50f, w * 0.22f, p);
+                c.drawLine(w * 0.50f, h * 0.10f, w * 0.50f, h * 0.20f, p);
+                c.drawLine(w * 0.50f, h * 0.80f, w * 0.50f, h * 0.90f, p);
+                c.drawLine(w * 0.10f, h * 0.50f, h * 0.20f, h * 0.50f, p);
+                c.drawLine(w * 0.80f, h * 0.50f, h * 0.90f, h * 0.50f, p);
+                break;
+            }
+            case "inbox": {
+                c.drawRoundRect(new RectF(w * 0.14f, h * 0.22f, w * 0.86f, h * 0.78f), w * 0.14f, h * 0.14f, p);
+                Path flap = new Path();
+                flap.moveTo(w * 0.17f, h * 0.26f);
+                flap.lineTo(w * 0.50f, h * 0.54f);
+                flap.lineTo(w * 0.83f, h * 0.26f);
+                c.drawPath(flap, p);
+                break;
+            }
+            case "me": {
+                c.drawCircle(w * 0.50f, h * 0.34f, w * 0.18f, p);
+                Path body = new Path();
+                body.moveTo(w * 0.20f, h * 0.83f);
+                body.quadTo(w * 0.50f, h * 0.56f, w * 0.80f, h * 0.83f);
+                c.drawPath(body, p);
+                break;
+            }
+            case "cp": {
+                Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fill.setColor(tintColor);
+                c.drawCircle(w * 0.36f, h * 0.44f, w * 0.16f, fill);
+                c.drawCircle(w * 0.64f, h * 0.44f, w * 0.16f, fill);
+                Path tri = new Path();
+                tri.moveTo(w * 0.21f, h * 0.50f);
+                tri.lineTo(w * 0.50f, h * 0.84f);
+                tri.lineTo(w * 0.79f, h * 0.50f);
+                tri.close();
+                c.drawPath(tri, fill);
+                break;
+            }
+            case "rank": {
+                Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fill.setColor(tintColor);
+                c.drawRoundRect(new RectF(w * 0.26f, h * 0.20f, w * 0.74f, h * 0.56f), w * 0.12f, h * 0.12f, fill);
+                c.drawRect(new RectF(w * 0.44f, h * 0.56f, w * 0.56f, h * 0.74f), fill);
+                c.drawRoundRect(new RectF(w * 0.24f, h * 0.74f, w * 0.76f, h * 0.86f), w * 0.06f, h * 0.06f, fill);
+                break;
+            }
+            case "family": {
+                Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fill.setColor(tintColor);
+                c.drawRect(new RectF(w * 0.20f, h * 0.40f, w * 0.80f, h * 0.84f), fill);
+                Path crown = new Path();
+                crown.moveTo(w * 0.20f, h * 0.40f);
+                crown.lineTo(w * 0.28f, h * 0.20f);
+                crown.lineTo(w * 0.50f, h * 0.33f);
+                crown.lineTo(w * 0.72f, h * 0.20f);
+                crown.lineTo(w * 0.80f, h * 0.40f);
+                crown.close();
+                c.drawPath(crown, fill);
+                break;
+            }
+        }
+        return new BitmapDrawable(getResources(), bmp);
+    }
+
+    private void applyTopBarIcons() {
+        try {
+            if (btnSearchRoom != null) {
+                btnSearchRoom.setImageDrawable(createCustomIconDrawable("search", Color.parseColor("#FFD700")));
+                btnSearchRoom.setColorFilter(null);
+            }
+            if (btnCreateRoomTop != null) {
+                btnCreateRoomTop.setImageDrawable(createCustomIconDrawable("add", Color.parseColor("#FFD700")));
+                btnCreateRoomTop.setColorFilter(null);
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void applyPremiumTopAndBottomStyling() {
         try {
             LinearLayout topBar = findViewById(R.id.topBarLayout);
             if (topBar != null) {
                 GradientDrawable topBg = new GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{Color.parseColor("#1B0E38"), Color.parseColor("#2B1152"), Color.parseColor("#160B2E")}
+                    new int[]{Color.parseColor("#180C33"), Color.parseColor("#28104E"), Color.parseColor("#140A29")}
                 );
                 topBar.setBackground(topBg);
             }
+            applyTopBarIcons();
+
             LinearLayout bottomBar = findViewById(R.id.bottomNavLayout);
             if (bottomBar != null) {
                 GradientDrawable botBg = new GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{Color.parseColor("#120926"), Color.parseColor("#1C0F3B"), Color.parseColor("#120926")}
+                    new int[]{Color.parseColor("#110824"), Color.parseColor("#1D0E3D"), Color.parseColor("#110824")}
                 );
                 float d = getResources().getDisplayMetrics().density;
-                botBg.setStroke((int) (1f * d), Color.parseColor("#3B236B"));
+                botBg.setStroke((int) (1.2f * d), Color.parseColor("#5A379E"));
                 bottomBar.setBackground(botBg);
             }
             highlightTab(btnHomeTab);
         } catch (Exception ignored) {}
+    }
+
+    private void styleShortcutCard(LinearLayout card, String iconKind, String label, int[] gradColors, int strokeColor) {
+        if (card == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, gradColors);
+        bg.setCornerRadius(14f * d);
+        bg.setStroke((int) (1.4f * d), strokeColor);
+        card.setBackground(bg);
+        card.removeAllViews();
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding((int) (8 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
+
+        ImageView iv = new ImageView(this);
+        int iconPx = (int) (20 * d);
+        LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(iconPx, iconPx);
+        ivLp.setMarginEnd((int) (6 * d));
+        iv.setLayoutParams(ivLp);
+        iv.setImageDrawable(createCustomIconDrawable(iconKind, Color.parseColor("#FFD700")));
+        card.addView(iv);
+
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(Color.parseColor("#FFF8E1"));
+        tv.setTextSize(13f);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setMaxLines(1);
+        card.addView(tv);
     }
 
     private void setupBannerAndShortcuts() {
@@ -165,6 +315,11 @@ public class HomeActivity extends AppCompatActivity {
         bannerSubtitleView = findViewById(R.id.bannerSubtitle);
         slimBannerBgLayout = findViewById(R.id.slimBannerBg);
         CardView cardBanner = findViewById(R.id.cardSlimBanner);
+
+        if (cardBanner != null) {
+            cardBanner.setCardBackgroundColor(Color.parseColor("#1D0F3D"));
+            cardBanner.setRadius(14f * d);
+        }
 
         applyBannerSlide(0);
 
@@ -184,36 +339,30 @@ public class HomeActivity extends AppCompatActivity {
         LinearLayout rankCard = findViewById(R.id.cardRankShortcut);
         LinearLayout familyCard = findViewById(R.id.cardFamilyShortcut);
 
+        styleShortcutCard(
+            cpCard, "cp", "CP",
+            new int[]{Color.parseColor("#3B105C"), Color.parseColor("#6A1B4D")},
+            Color.parseColor("#E6B84C")
+        );
         if (cpCard != null) {
-            GradientDrawable cpBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.parseColor("#4A148C"), Color.parseColor("#880E4F")}
-            );
-            cpBg.setCornerRadius(12f * d);
-            cpBg.setStroke((int) (1f * d), Color.parseColor("#FF80AB"));
-            cpCard.setBackground(cpBg);
             cpCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, CpActivity.class)));
         }
 
+        styleShortcutCard(
+            rankCard, "rank", "Rank",
+            new int[]{Color.parseColor("#2A1354"), Color.parseColor("#54217A")},
+            Color.parseColor("#FFD700")
+        );
         if (rankCard != null) {
-            GradientDrawable rankBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.parseColor("#311B92"), Color.parseColor("#6A1B9A")}
-            );
-            rankBg.setCornerRadius(12f * d);
-            rankBg.setStroke((int) (1f * d), Color.parseColor("#FFD700"));
-            rankCard.setBackground(rankBg);
             rankCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, RankActivity.class)));
         }
 
+        styleShortcutCard(
+            familyCard, "family", "Family",
+            new int[]{Color.parseColor("#1B1654"), Color.parseColor("#3E196B")},
+            Color.parseColor("#E6B84C")
+        );
         if (familyCard != null) {
-            GradientDrawable famBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.parseColor("#1A237E"), Color.parseColor("#4A148C")}
-            );
-            famBg.setCornerRadius(12f * d);
-            famBg.setStroke((int) (1f * d), Color.parseColor("#80D8FF"));
-            familyCard.setBackground(famBg);
             familyCard.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, FamilyActivity.class)));
         }
     }
@@ -222,12 +371,15 @@ public class HomeActivity extends AppCompatActivity {
         if (bannerTitleView != null) bannerTitleView.setText(bannerSlides[idx][0]);
         if (bannerSubtitleView != null) bannerSubtitleView.setText(bannerSlides[idx][1]);
         if (slimBannerBgLayout != null) {
+            float d = getResources().getDisplayMetrics().density;
             int[][] palettes = new int[][]{
-                new int[]{Color.parseColor("#2B145C"), Color.parseColor("#4A148C")},
-                new int[]{Color.parseColor("#4A148C"), Color.parseColor("#880E4F")},
-                new int[]{Color.parseColor("#1A237E"), Color.parseColor("#311B92")}
+                new int[]{Color.parseColor("#261254"), Color.parseColor("#4A1678")},
+                new int[]{Color.parseColor("#3E1259"), Color.parseColor("#7A1C52")},
+                new int[]{Color.parseColor("#1A1757"), Color.parseColor("#3B186E")}
             };
             GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, palettes[idx % palettes.length]);
+            gd.setCornerRadius(14f * d);
+            gd.setStroke((int) (1.2f * d), Color.parseColor("#E6B84C"));
             slimBannerBgLayout.setBackground(gd);
         }
     }
@@ -330,15 +482,27 @@ public class HomeActivity extends AppCompatActivity {
 
     private void highlightTab(Button activeBtn) {
         Button[] all = new Button[]{btnHomeTab, btnMomentTab, btnInboxTab, btnMeTab};
-        for (Button b : all) {
+        String[] kinds = new String[]{"home", "moment", "inbox", "me"};
+        String[] labels = new String[]{"Home", "Moment", "Inbox", "Me"};
+        float d = getResources().getDisplayMetrics().density;
+        int iconPad = (int) (3 * d);
+
+        for (int i = 0; i < all.length; i++) {
+            Button b = all[i];
             if (b == null) continue;
-            if (b == activeBtn) {
-                b.setTextColor(Color.parseColor("#FFD700"));
-                b.setTypeface(null, Typeface.BOLD);
-            } else {
-                b.setTextColor(Color.parseColor("#C5CAE9"));
-                b.setTypeface(null, Typeface.NORMAL);
-            }
+            boolean isActive = (b == activeBtn);
+            int color = isActive ? Color.parseColor("#FFD700") : Color.parseColor("#B8B2D8");
+            b.setText(labels[i]);
+            b.setTextColor(color);
+            b.setTypeface(null, isActive ? Typeface.BOLD : Typeface.NORMAL);
+            b.setCompoundDrawablesWithIntrinsicBounds(null, createCustomIconDrawable(kinds[i], color), null, null);
+            b.setCompoundDrawablePadding(iconPad);
+            b.setPadding(
+                (int) (2 * d),
+                (int) (5 * d),
+                (int) (2 * d),
+                (int) (4 * d)
+            );
         }
     }
 
