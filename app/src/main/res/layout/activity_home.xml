@@ -79,10 +79,9 @@
                 android:clickable="true"
                 android:contentDescription="Create Room"
                 android:focusable="true"
-                android:padding="6dp"
+                android:padding="5dp"
                 android:scaleType="centerInside"
-                android:src="@android:drawable/ic_input_add"
-                app:tint="#FFD700" />
+                android:src="@drawable/ic_plus_premium" />
         </FrameLayout>
     </LinearLayout>
 
@@ -95,48 +94,133 @@
         android:layout_below="@id/topBarLayout"
         android:orientation="vertical">
 
+        <!-- Slim Banner Carousel -->
         <androidx.cardview.widget.CardView
+            android:id="@+id/cardSlimBanner"
             android:layout_width="match_parent"
-            android:layout_height="124dp"
+            android:layout_height="76dp"
             android:layout_marginHorizontal="12dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginBottom="6dp"
-            app:cardBackgroundColor="#1E113F"
-            app:cardCornerRadius="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            app:cardBackgroundColor="#24134A"
+            app:cardCornerRadius="14dp"
             app:cardElevation="6dp">
 
             <RelativeLayout
+                android:id="@+id/slimBannerBg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="#261452"
-                android:padding="14dp">
+                android:background="#2B145C"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="8dp">
 
-                <TextView
-                    android:id="@+id/bannerTitle"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_centerHorizontal="true"
                     android:layout_centerVertical="true"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="👑 SR Voice Chatroom Official"
-                    android:textColor="#FFD700"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_below="@id/bannerTitle"
-                    android:layout_centerHorizontal="true"
-                    android:layout_marginTop="4dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Global Voice &amp; Live Party Rooms"
-                    android:textColor="#D1C4E9"
-                    android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/bannerTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="👑 SR Voice Chatroom • Weekly Gala &amp; Rewards"
+                        android:textColor="#FFD700"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bannerSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Tap banner for event details • Swipe rooms below"
+                        android:textColor="#E1BEE7"
+                        android:textSize="11sp" />
+                </LinearLayout>
             </RelativeLayout>
         </androidx.cardview.widget.CardView>
+
+        <!-- Quick Feature Cards: CP | Rank | Family -->
+        <LinearLayout
+            android:id="@+id/quickFeatureRow"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/cardCpShortcut"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="💞 CP"
+                    android:textColor="#FFD700"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardRankShortcut"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="🏆 Rank"
+                    android:textColor="#FFD700"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardFamilyShortcut"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="🏰 Family"
+                    android:textColor="#FFD700"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
 
         <GridView
             android:id="@+id/roomGridView"
@@ -148,7 +232,7 @@
             android:nestedScrollingEnabled="true"
             android:numColumns="2"
             android:paddingHorizontal="10dp"
-            android:paddingTop="4dp"
+            android:paddingTop="2dp"
             android:paddingBottom="16dp"
             android:scrollbarStyle="outsideOverlay"
             android:scrollbars="vertical"
@@ -156,7 +240,7 @@
             android:verticalSpacing="8dp" />
     </LinearLayout>
 
-    <!-- Permanent 4-Tab Bottom Navigation Bar (+ Removed) -->
+    <!-- Permanent 4-Tab Bottom Navigation Bar -->
     <LinearLayout
         android:id="@+id/bottomNavLayout"
         android:layout_width="match_parent"
