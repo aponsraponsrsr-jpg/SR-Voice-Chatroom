@@ -7,11 +7,14 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -44,7 +47,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class HomeActivity extends AppCompatActivity {
-    private TextView btnPlus;
     private ImageView btnSearchRoom, btnCreateRoomTop;
     private Button btnHomeTab, btnMomentTab, btnInboxTab, btnMeTab;
     private GridView roomGridView;
@@ -78,7 +80,9 @@ public class HomeActivity extends AppCompatActivity {
                     pickedCreatePhotoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT);
                 }
             } catch (Exception e) { pickedCreatePhotoBase64 = null; }
-            if (dialogCreatePhoto != null) Glide.with(this).load(uri).circleCrop().into(dialogCreatePhoto);
+            if (dialogCreatePhoto != null) {
+                try { Glide.with(this).load(uri).circleCrop().into(dialogCreatePhoto); } catch (Exception ignored) {}
+            }
         }
     });
 
@@ -87,6 +91,7 @@ public class HomeActivity extends AppCompatActivity {
     };
 
     private String getMyId(){
+        if (prefs == null) return "";
         String id = prefs.getString("MY_9_DIGIT_ID", "");
         if(id == null || id.isEmpty()) id = prefs.getString("PROFILE_ID", "");
         if(id == null) id = "";
@@ -95,23 +100,68 @@ public class HomeActivity extends AppCompatActivity {
 
     private void openVoiceRoomPermanent(String ownerId){
         if(ownerId==null||ownerId.isEmpty()) return;
-        Intent intent = new Intent(HomeActivity.this, VoiceRoomActivity.class);
-        intent.putExtra("ROOM_ID", ownerId);
-        intent.putExtra("ROOM_OWNER_ID", ownerId);
-        startActivity(intent);
+        try {
+            Intent intent = new Intent(HomeActivity.this, VoiceRoomActivity.class);
+            intent.putExtra("ROOM_ID", ownerId);
+            intent.putExtra("ROOM_OWNER_ID", ownerId);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Unable to open room right now", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyPremiumTopAndBottomStyling() {
+        try {
+            LinearLayout topBar = findViewById(R.id.topBarLayout);
+            if (topBar != null) {
+                GradientDrawable topBg = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#1B0E38"), Color.parseColor("#2B1152"), Color.parseColor("#160B2E")}
+                );
+                topBar.setBackground(topBg);
+            }
+            LinearLayout bottomBar = findViewById(R.id.bottomNavLayout);
+            if (bottomBar != null) {
+                GradientDrawable botBg = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#120926"), Color.parseColor("#1C0F3B"), Color.parseColor("#120926")}
+                );
+                float d = getResources().getDisplayMetrics().density;
+                botBg.setStroke((int) (1f * d), Color.parseColor("#3B236B"));
+                bottomBar.setBackground(botBg);
+            }
+            highlightTab(btnHomeTab);
+        } catch (Exception ignored) {}
+    }
+
+    private void highlightTab(Button activeBtn) {
+        Button[] all = new Button[]{btnHomeTab, btnMomentTab, btnInboxTab, btnMeTab};
+        for (Button b : all) {
+            if (b == null) continue;
+            if (b == activeBtn) {
+                b.setTextColor(Color.parseColor("#FFD700"));
+                b.setTypeface(null, android.graphics.Typeface.BOLD);
+            } else {
+                b.setTextColor(Color.parseColor("#C5CAE9"));
+                b.setTypeface(null, android.graphics.Typeface.NORMAL);
+            }
+        }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_home);
         prefs = getSharedPreferences("SR_USER", MODE_PRIVATE);
-        // FIX: Offline cache ON - Net na thakleo ager Room dekhabe
-        try{ FirebaseDatabase.getInstance().setPersistenceEnabled(true); }catch(Exception ignored){}
-        activeRoomsRef = FirebaseDatabase.getInstance().getReference("active_rooms");
-        roomsRef = FirebaseDatabase.getInstance().getReference("rooms");
-        try{ activeRoomsRef.keepSynced(true); roomsRef.keepSynced(true); }catch(Exception ignored){}
-        btnPlus = findViewById(R.id.btnPlus);
+        try { FirebaseDatabase.getInstance().setPersistenceEnabled(true); } catch (Exception ignored) {}
+        setContentView(R.layout.activity_home);
+
+        try {
+            activeRoomsRef = FirebaseDatabase.getInstance().getReference("active_rooms");
+            roomsRef = FirebaseDatabase.getInstance().getReference("rooms");
+            activeRoomsRef.keepSynced(true);
+            roomsRef.keepSynced(true);
+        } catch (Exception ignored) {}
+
         btnSearchRoom = findViewById(R.id.btnSearchRoom);
         btnCreateRoomTop = findViewById(R.id.btnCreateRoomTop);
         btnHomeTab = findViewById(R.id.btnHomeTab);
@@ -119,11 +169,17 @@ public class HomeActivity extends AppCompatActivity {
         btnInboxTab = findViewById(R.id.btnInboxTab);
         btnMeTab = findViewById(R.id.btnMeTab);
         roomGridView = findViewById(R.id.roomGridView);
+
+        applyPremiumTopAndBottomStyling();
+
         roomModelList = new ArrayList<>();
         roomGridAdapter = new RoomGridAdapter(this, roomModelList);
-        if (roomGridView != null) roomGridAdapter = new RoomGridAdapter(this, roomModelList);
-        if (roomGridView != null) roomGridView.setAdapter(roomGridAdapter);
+        if (roomGridView != null) {
+            roomGridView.setAdapter(roomGridAdapter);
+        }
+
         setupPullToRefresh();
+
         try {
             IntentFilter filter = new IntentFilter("com.sr.voicechat.PROFILE_UPDATED");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -132,25 +188,60 @@ public class HomeActivity extends AppCompatActivity {
                 registerReceiver(profileReceiver, filter);
             }
         } catch (Exception ignored) {}
-        // FIX: Age Cache theke dekhao - khali screen ar asbe na - tarpor Live load
+
         loadRoomsCache();
         loadActiveRooms();
+
         View.OnClickListener createRoomListener = v -> checkAndCreateRoom();
-        if (btnPlus != null) btnPlus.setOnClickListener(createRoomListener);
         if (btnCreateRoomTop != null) btnCreateRoomTop.setOnClickListener(createRoomListener);
         if (btnSearchRoom != null) btnSearchRoom.setOnClickListener(v -> showSearchRoomDialog());
+
         if (roomGridView != null) {
             roomGridView.setOnItemClickListener((parent, view, position, id) -> {
-                if (position < roomModelList.size()) {
+                if (position >= 0 && position < roomModelList.size()) {
                     RoomModel selectedRoom = roomModelList.get(position);
-                    openVoiceRoomPermanent(selectedRoom.getRoomOwnerId());
+                    if (selectedRoom != null) {
+                        openVoiceRoomPermanent(selectedRoom.getRoomOwnerId());
+                    }
                 }
             });
         }
-        if (btnHomeTab != null) btnHomeTab.setOnClickListener(v -> { doManualRefresh(); Toast.makeText(this, "Home", Toast.LENGTH_SHORT).show(); });
-        if (btnInboxTab != null) btnInboxTab.setOnClickListener(v -> { Intent intent = new Intent(HomeActivity.this, InboxActivity.class); startActivity(intent); });
-        if (btnMeTab != null) btnMeTab.setOnClickListener(v -> { Intent intent = new Intent(HomeActivity.this, MeActivity.class); startActivity(intent); });
-        if (btnMomentTab != null) btnMomentTab.setOnClickListener(v -> Toast.makeText(this, "SR Moments Coming Soon!", Toast.LENGTH_SHORT).show());
+
+        if (btnHomeTab != null) {
+            btnHomeTab.setOnClickListener(v -> {
+                highlightTab(btnHomeTab);
+                doManualRefresh();
+                Toast.makeText(this, "Home", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (btnMomentTab != null) {
+            btnMomentTab.setOnClickListener(v -> {
+                highlightTab(btnMomentTab);
+                Toast.makeText(this, "SR Moments Coming Soon!", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (btnInboxTab != null) {
+            btnInboxTab.setOnClickListener(v -> {
+                highlightTab(btnInboxTab);
+                try {
+                    Intent intent = new Intent(HomeActivity.this, InboxActivity.class);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(this, "Inbox - Coming Soon", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        if (btnMeTab != null) {
+            btnMeTab.setOnClickListener(v -> {
+                highlightTab(btnMeTab);
+                try {
+                    Intent intent = new Intent(HomeActivity.this, MeActivity.class);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(this, "Me - Coming Soon", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     // ===== CACHE - Fail holeo Room dekhabe =====
@@ -158,16 +249,18 @@ public class HomeActivity extends AppCompatActivity {
         try{
             JSONArray arr = new JSONArray();
             for(RoomModel r: roomModelList){
+                if (r == null) continue;
                 JSONObject o = new JSONObject();
-                o.put("ownerId", r.getRoomOwnerId());
-                o.put("name", r.getRoomName());
-                o.put("bio", r.getRoomBio()!=null?r.getRoomBio():"");
-                o.put("img", r.getRoomImage()!=null?r.getRoomImage():"");
+                o.put("ownerId", r.getRoomOwnerId() != null ? r.getRoomOwnerId() : "");
+                o.put("name", r.getRoomName() != null ? r.getRoomName() : "Voice Room");
+                o.put("bio", r.getRoomBio() != null ? r.getRoomBio() : "");
+                o.put("img", r.getRoomImage() != null ? r.getRoomImage() : "");
                 arr.put(o);
             }
             prefs.edit().putString(CACHE_KEY, arr.toString()).putLong("CACHED_ROOMS_TIME", System.currentTimeMillis()).apply();
         }catch(Exception ignored){}
     }
+
     private void loadRoomsCache(){
         try{
             String json = prefs.getString(CACHE_KEY, "");
@@ -177,7 +270,10 @@ public class HomeActivity extends AppCompatActivity {
             roomModelList.clear();
             for(int i=0;i<arr.length();i++){
                 JSONObject o = arr.getJSONObject(i);
-                roomModelList.add(new RoomModel(o.optString("ownerId"), o.optString("name","Voice Room"), o.optString("bio",""), o.optString("img","")));
+                String oid = o.optString("ownerId", "");
+                if (!oid.isEmpty()) {
+                    roomModelList.add(new RoomModel(oid, o.optString("name","Voice Room"), o.optString("bio",""), o.optString("img","")));
+                }
             }
             if(roomGridAdapter!=null) roomGridAdapter.notifyDataSetChanged();
         }catch(Exception ignored){}
@@ -194,7 +290,6 @@ public class HomeActivity extends AppCompatActivity {
         retryHandler.postDelayed(() -> {
             isRetrying = false;
             if(retryCount>5){ retryCount=0; return; }
-            // Listener more geche - abar lagao
             activeRoomsListener = null;
             loadActiveRooms();
         }, delay);
@@ -202,28 +297,38 @@ public class HomeActivity extends AppCompatActivity {
 
     private void setupPullToRefresh(){
         try{
-            ViewGroup root = findViewById(android.R.id.content);
-            if(root==null || root.getChildCount()==0) return;
-            View content = root.getChildAt(0);
-            if(content instanceof SwipeRefreshLayout) { swipeRefresh=(SwipeRefreshLayout)content; return; }
-            root.removeView(content);
+            View content = findViewById(R.id.homeContentContainer);
+            if (content == null || content.getParent() == null) return;
+            ViewGroup parent = (ViewGroup) content.getParent();
+            int idx = parent.indexOfChild(content);
+            if (content instanceof SwipeRefreshLayout) {
+                swipeRefresh = (SwipeRefreshLayout) content;
+                return;
+            }
+            ViewGroup.LayoutParams oldLp = content.getLayoutParams();
+            parent.removeViewAt(idx);
+
             swipeRefresh = new SwipeRefreshLayout(this);
-            swipeRefresh.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            swipeRefresh.setLayoutParams(oldLp);
             swipeRefresh.setColorSchemeColors(0xFFFFD700, 0xFFFF4081, 0xFF7B1FA2, 0xFF00BCD4);
             swipeRefresh.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            root.addView(swipeRefresh);
-            swipeRefresh.setOnRefreshListener(() -> doManualRefresh());
+            parent.addView(swipeRefresh, idx);
+            swipeRefresh.setOnRefreshListener(this::doManualRefresh);
         }catch(Exception ignored){}
     }
+
     private void doManualRefresh(){
+        if (activeRoomsRef == null) {
+            stopRefresh();
+            if (roomModelList.isEmpty()) loadRoomsCache();
+            return;
+        }
         if(swipeRefresh!=null && !swipeRefresh.isRefreshing()) swipeRefresh.setRefreshing(true);
         isRefreshingManual = true;
-        // FIX: Manual refresh e list clear korbo na - Fail hole ager Room thakbe
         activeRoomsRef.addListenerForSingleValueEvent(new ValueEventListener(){
             @Override public void onDataChange(@NonNull DataSnapshot snapshot){ retryCount=0; applyRoomsSnapshot(snapshot); stopRefresh(); }
             @Override public void onCancelled(@NonNull DatabaseError error){
                 stopRefresh();
-                // FIX: Age "Load failed: Permission denied" Toast dito - ekhon Cache + Retry
                 if(roomModelList.isEmpty()) loadRoomsCache();
                 Toast.makeText(HomeActivity.this, "Retrying... Check internet / Rules", Toast.LENGTH_SHORT).show();
                 scheduleRetry();
@@ -231,18 +336,22 @@ public class HomeActivity extends AppCompatActivity {
         });
         if(roomGridView!=null) roomGridView.postDelayed(this::stopRefresh, 3000);
     }
+
     private void stopRefresh(){
         isRefreshingManual = false;
         if(swipeRefresh!=null && swipeRefresh.isRefreshing()) swipeRefresh.setRefreshing(false);
     }
+
     @Override protected void onDestroy() {
         super.onDestroy();
         try { retryHandler.removeCallbacksAndMessages(null); } catch (Exception ignored) {}
         try { unregisterReceiver(profileReceiver); } catch (Exception ignored) {}
         try { if(activeRoomsRef!=null && activeRoomsListener!=null) activeRoomsRef.removeEventListener(activeRoomsListener); } catch(Exception ignored){}
     }
+
     @Override protected void onResume(){
         super.onResume();
+        highlightTab(btnHomeTab);
         if(activeRoomsListener == null) loadActiveRooms();
         else doManualRefresh();
     }
@@ -251,7 +360,15 @@ public class HomeActivity extends AppCompatActivity {
         String myId = getMyId();
         if (myId.isEmpty()) {
             Toast.makeText(this, "Profile পাওয়া যায় নাই, আবার Login করো", Toast.LENGTH_LONG).show();
-            Intent i = new Intent(this, EditProfileActivity.class); startActivity(i); return;
+            try {
+                Intent i = new Intent(this, EditProfileActivity.class);
+                startActivity(i);
+            } catch (Exception ignored) {}
+            return;
+        }
+        if (activeRoomsRef == null || roomsRef == null) {
+            showCreateRoomDialog();
+            return;
         }
         activeRoomsRef.child(myId).addListenerForSingleValueEvent(new ValueEventListener(){
             @Override public void onDataChange(@NonNull DataSnapshot activeSnap){
@@ -298,10 +415,14 @@ public class HomeActivity extends AppCompatActivity {
         dialogCreatePhoto = null;
         AlertDialog.Builder builder = new AlertDialog.Builder(HomeActivity.this);
         builder.setTitle("🎙️ Create Your Voice Room");
-        LinearLayout layout = new LinearLayout(HomeActivity.this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(50,20,50,20); layout.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        LinearLayout layout = new LinearLayout(HomeActivity.this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(50,20,50,20);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+
         dialogCreatePhoto = new ImageView(HomeActivity.this);
         LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(220, 220);
-        imgLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        imgLp.gravity = Gravity.CENTER_HORIZONTAL;
         imgLp.bottomMargin = 20;
         dialogCreatePhoto.setLayoutParams(imgLp);
         String myPhotoForCreate = prefs.getString("USER_PHOTO", "");
@@ -315,15 +436,25 @@ public class HomeActivity extends AppCompatActivity {
         } else dialogCreatePhoto.setImageResource(R.mipmap.ic_launcher);
         dialogCreatePhoto.setOnClickListener(v -> pickCreatePhoto.launch("image/*"));
         layout.addView(dialogCreatePhoto);
+
         TextView tvTapPhoto = new TextView(HomeActivity.this);
         tvTapPhoto.setText("👆 Tap Photo to Change Header Photo");
-        tvTapPhoto.setGravity(android.view.Gravity.CENTER);
+        tvTapPhoto.setGravity(Gravity.CENTER);
         tvTapPhoto.setTextSize(13);
         tvTapPhoto.setPadding(0, 0, 0, 20);
         tvTapPhoto.setOnClickListener(v -> pickCreatePhoto.launch("image/*"));
         layout.addView(tvTapPhoto);
-        final EditText inputRoomName = new EditText(HomeActivity.this); inputRoomName.setHint("Enter Room Name (e.g. My Chat Room)..."); inputRoomName.setText(prefs.getString("USER_NAME", "User") + "'s Room"); layout.addView(inputRoomName);
-        final EditText inputRoomBio = new EditText(HomeActivity.this); inputRoomBio.setHint("Enter Room Notice / Bio..."); inputRoomBio.setText("Welcome to my voice chat room!"); layout.addView(inputRoomBio);
+
+        final EditText inputRoomName = new EditText(HomeActivity.this);
+        inputRoomName.setHint("Enter Room Name (e.g. My Chat Room)...");
+        inputRoomName.setText(prefs.getString("USER_NAME", "User") + "'s Room");
+        layout.addView(inputRoomName);
+
+        final EditText inputRoomBio = new EditText(HomeActivity.this);
+        inputRoomBio.setHint("Enter Room Notice / Bio...");
+        inputRoomBio.setText("Welcome to my voice chat room!");
+        layout.addView(inputRoomBio);
+
         builder.setView(layout);
         builder.setPositiveButton("CONFIRM", (dialog, which) -> {
             String roomName = inputRoomName.getText().toString().trim();
@@ -341,6 +472,7 @@ public class HomeActivity extends AppCompatActivity {
             String finalRoomName = roomName;
             String finalRoomBio = roomBio;
             String finalUserImage = finalPhoto;
+            if (activeRoomsRef == null || roomsRef == null) return;
             activeRoomsRef.child(myId).addListenerForSingleValueEvent(new ValueEventListener(){
                 @Override public void onDataChange(@NonNull DataSnapshot actSnap){
                     if(actSnap.exists()){ openVoiceRoomPermanent(myId); return; }
@@ -356,6 +488,7 @@ public class HomeActivity extends AppCompatActivity {
                     meta.put("theme", "Default");
                     meta.put("roomLabel", "Friends");
                     meta.put("createdAt", System.currentTimeMillis());
+
                     Map<String,Object> active = new HashMap<>();
                     active.put("roomOwnerId", myId);
                     active.put("roomId", myId);
@@ -370,6 +503,7 @@ public class HomeActivity extends AppCompatActivity {
                     active.put("lastActive", System.currentTimeMillis());
                     active.put("isOnline", true);
                     active.put("memberCount", 1);
+
                     roomsRef.child("room_" + myId).child("meta").setValue(meta).addOnCompleteListener(t1 -> {
                         if(!t1.isSuccessful()){
                             Toast.makeText(HomeActivity.this, "Room save failed: "+(t1.getException()!=null?t1.getException().getMessage():"Permission denied"), Toast.LENGTH_LONG).show();
@@ -396,13 +530,14 @@ public class HomeActivity extends AppCompatActivity {
         builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
         builder.show();
     }
+
     private void loadActiveRooms() {
+        if (activeRoomsRef == null) return;
         if(activeRoomsListener != null) return;
         activeRoomsListener = new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot snapshot) { retryCount=0; applyRoomsSnapshot(snapshot); stopRefresh(); }
             @Override public void onCancelled(@NonNull DatabaseError error) {
                 stopRefresh();
-                // FIX: Listener morleo list clear korbo na + Cache dekhabo + Retry korbo
                 activeRoomsListener = null;
                 if(roomModelList.isEmpty()) loadRoomsCache();
                 scheduleRetry();
@@ -410,6 +545,7 @@ public class HomeActivity extends AppCompatActivity {
         };
         activeRoomsRef.addValueEventListener(activeRoomsListener);
     }
+
     private void applyRoomsSnapshot(DataSnapshot snapshot){
         roomModelList.clear();
         if(snapshot != null){
@@ -432,9 +568,10 @@ public class HomeActivity extends AppCompatActivity {
         }
         if(roomGridAdapter!=null) roomGridAdapter.notifyDataSetChanged();
         if(!roomModelList.isEmpty()) saveRoomsCache();
-        if(roomModelList.isEmpty() && roomGridAdapter != null){ roomGridAdapter.notifyDataSetChanged(); }
     }
+
     private void syncMetaToList(RoomModel rm){
+        if (rm == null || roomsRef == null) return;
         String ownerId = rm.getRoomOwnerId();
         if(ownerId==null || ownerId.isEmpty()) return;
         if(syncingIds.contains(ownerId)) return;
@@ -457,10 +594,14 @@ public class HomeActivity extends AppCompatActivity {
             @Override public void onCancelled(@NonNull DatabaseError e){ syncingIds.remove(ownerId); }
         });
     }
+
     private void showSearchRoomDialog() {
+        if (activeRoomsRef == null || roomsRef == null) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(HomeActivity.this);
         builder.setTitle("🔍 Search Room by ID");
-        final EditText input = new EditText(HomeActivity.this); input.setHint("Enter 9-Digit Owner ID..."); builder.setView(input);
+        final EditText input = new EditText(HomeActivity.this);
+        input.setHint("Enter 9-Digit Owner ID...");
+        builder.setView(input);
         builder.setPositiveButton("Search", (dialog, which) -> {
             String searchId = input.getText().toString().trim();
             if (!searchId.isEmpty()) {
@@ -472,8 +613,9 @@ public class HomeActivity extends AppCompatActivity {
                             AlertDialog.Builder roomPopup = new AlertDialog.Builder(HomeActivity.this);
                             roomPopup.setTitle("🌟 Room Found!");
                             roomPopup.setMessage("Room Name: " + rName + "\nBio: " + rBio + "\nOwner ID: " + searchId);
-                            roomPopup.setPositiveButton("Enter Room", (d, w) -> { openVoiceRoomPermanent(searchId); });
-                            roomPopup.setNegativeButton("Cancel", (d, w) -> d.dismiss()); roomPopup.show();
+                            roomPopup.setPositiveButton("Enter Room", (d, w) -> openVoiceRoomPermanent(searchId));
+                            roomPopup.setNegativeButton("Cancel", (d, w) -> d.dismiss());
+                            roomPopup.show();
                         } else {
                             roomsRef.child("room_"+searchId).child("meta").addListenerForSingleValueEvent(new ValueEventListener(){
                                 @Override public void onDataChange(@NonNull DataSnapshot ms){
@@ -484,7 +626,8 @@ public class HomeActivity extends AppCompatActivity {
                                         roomPopup.setTitle("🌟 Room Found!");
                                         roomPopup.setMessage("Room Name: " + rName2 + "\nBio: " + rBio2 + "\nOwner ID: " + searchId);
                                         roomPopup.setPositiveButton("Enter Room", (d, w) -> openVoiceRoomPermanent(searchId));
-                                        roomPopup.setNegativeButton("Cancel", (d, w) -> d.dismiss()); roomPopup.show();
+                                        roomPopup.setNegativeButton("Cancel", (d, w) -> d.dismiss());
+                                        roomPopup.show();
                                     } else Toast.makeText(HomeActivity.this, "Room not found or offline!", Toast.LENGTH_SHORT).show();
                                 }
                                 @Override public void onCancelled(@NonNull DatabaseError e){}
@@ -495,6 +638,7 @@ public class HomeActivity extends AppCompatActivity {
                 });
             }
         });
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel()); builder.show();
+        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
+        builder.show();
     }
 }
