@@ -54,15 +54,19 @@ import java.util.TimeZone;
 
 public class CpActivity extends AppCompatActivity {
 
-    private static final long INVITE_COIN_COST = 100_000L;
-    // Adjustable remove coin cost (e.g., 500_000 / 900_000 / 1_000_000)
-    private static final long REMOVE_COIN_COST = 900_000L;
+    // CP Coin Costs
+    private static final long CP_INVITE_COIN_COST = 100_000L;
+    private static final long CP_REMOVE_COIN_COST = 900_000L;
 
-    // Weekly CP Reward Rules (Top 1: 100k, Top 2: 60k, Top 3: 25k, #4-#10: 20k each)
-    private static final long REWARD_TOP_1 = 100_000L;
-    private static final long REWARD_TOP_2 = 60_000L;
-    private static final long REWARD_TOP_3 = 25_000L;
-    private static final long REWARD_4_TO_10_EACH = 20_000L;
+    // Friends Coin Costs (Invite = 200k, Remove/Cancel = 500k)
+    private static final long FRIEND_INVITE_COIN_COST = 200_000L;
+    private static final long FRIEND_REMOVE_COIN_COST = 500_000L;
+
+    // CP Weekly Coin Rewards (Friends has NO coin reward)
+    private static final long CP_REWARD_TOP_1 = 100_000L;
+    private static final long CP_REWARD_TOP_2 = 60_000L;
+    private static final long CP_REWARD_TOP_3 = 25_000L;
+    private static final long CP_REWARD_4_TO_10_EACH = 20_000L;
 
     private SharedPreferences prefs;
     private String myId = "";
@@ -87,7 +91,9 @@ public class CpActivity extends AppCompatActivity {
         public void run() {
             String timerText = formatGlobalWeeklyCountdown();
             if (tvRankingCountdownMini != null) {
-                tvRankingCountdownMini.setText("Global Timer: " + timerText + " • Top 1–10 Rewards");
+                tvRankingCountdownMini.setText(
+                    "Global Timer: " + timerText + (isCoupleTab ? " • Top 1–10 Rewards" : " • Top 1–3 Perks (No Coin Reward)")
+                );
             }
             if (liveGlobalTimerView != null) {
                 liveGlobalTimerView.setText(timerText);
@@ -129,8 +135,21 @@ public class CpActivity extends AppCompatActivity {
         refreshBondDisplay();
         startHeartAnimation();
         bindEvents();
-        loadCpDataFromFirebase();
+        loadBondDataFromFirebase(true);
+        loadBondDataFromFirebase(false);
         timerHandler.post(globalTimerRunnable);
+    }
+
+    private long getCurrentInviteCost() {
+        return isCoupleTab ? CP_INVITE_COIN_COST : FRIEND_INVITE_COIN_COST;
+    }
+
+    private long getCurrentRemoveCost() {
+        return isCoupleTab ? CP_REMOVE_COIN_COST : FRIEND_REMOVE_COIN_COST;
+    }
+
+    private String getFirebaseRelationPath(boolean coupleMode) {
+        return coupleMode ? "cp_relations" : "friend_relations";
     }
 
     private void bindViews() {
@@ -190,7 +209,7 @@ public class CpActivity extends AppCompatActivity {
         GradientDrawable cardBg = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             new int[]{
-                Color.parseColor("#FFFFFF"),
+                Color.WHITE,
                 Color.parseColor("#FFE5F0"),
                 Color.parseColor("#FAD1E4")
             }
@@ -247,12 +266,16 @@ public class CpActivity extends AppCompatActivity {
             tabFriends.setTextColor(Color.parseColor("#8E6E7E"));
             tabFriends.setTypeface(null, Typeface.NORMAL);
             tvLoveHouseTitle.setText("🏡 Love House  •  Couple Points: 0 ~ 5,000,000");
+            tvLoveHouseSub.setText("🔒 1 Coin = 1 Point • Gift to unlock Love House & Castle");
+            tvRankingCardTitle.setText("👑 CP RANKING (TOP 1 — 10)");
         } else {
             tabFriends.setTextColor(Color.parseColor("#C2185B"));
             tabFriends.setTypeface(null, Typeface.BOLD);
             tabCouple.setTextColor(Color.parseColor("#8E6E7E"));
             tabCouple.setTypeface(null, Typeface.NORMAL);
-            tvLoveHouseTitle.setText("🌸 Friends Garden  •  Friendship Points: 0 ~ 5,000,000");
+            tvLoveHouseTitle.setText("🤝 Friends Perks  •  Top 1–3 VIP, Frame, BG & Bubble");
+            tvLoveHouseSub.setText("✨ No Coin Reward • Top 1–3 with gifts get VIP, Frame, Background & Chat Bubble");
+            tvRankingCardTitle.setText("🏅 FRIENDS RANKING (TOP 1 — 10)");
         }
     }
 
@@ -305,9 +328,9 @@ public class CpActivity extends AppCompatActivity {
         }
     }
 
-    private void loadCpDataFromFirebase() {
+    private void loadBondDataFromFirebase(final boolean coupleMode) {
         if (dbRef == null || myId.isEmpty()) return;
-        dbRef.child("cp_relations").child(myId).addListenerForSingleValueEvent(new ValueEventListener() {
+        dbRef.child(getFirebaseRelationPath(coupleMode)).child(myId).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snap) {
                 if (!snap.exists()) return;
@@ -327,14 +350,17 @@ public class CpActivity extends AppCompatActivity {
                 } catch (Exception ignored) {}
 
                 if (!partner.isEmpty() && !partner.equals("Not Bound Yet")) {
+                    String prefix = coupleMode ? "CP_BOND_" : "FRIEND_BOND_";
                     prefs.edit()
-                        .putString("CP_BOND_PARTNER", partner)
-                        .putInt("CP_BOND_DAYS", Math.max(1, prefs.getInt("CP_BOND_DAYS", 1)))
-                        .putInt("CP_BOND_LEVEL", level)
-                        .putLong("CP_BOND_POINTS", intimacy)
-                        .putBoolean("CP_BOND_HIDDEN", hiddenVal != null && hiddenVal)
+                        .putString(prefix + "PARTNER", partner)
+                        .putInt(prefix + "DAYS", Math.max(1, prefs.getInt(prefix + "DAYS", 1)))
+                        .putInt(prefix + "LEVEL", level)
+                        .putLong(prefix + "POINTS", intimacy)
+                        .putBoolean(prefix + "HIDDEN", hiddenVal != null && hiddenVal)
                         .apply();
-                    refreshBondDisplay();
+                    if (coupleMode == isCoupleTab) {
+                        refreshBondDisplay();
+                    }
                 }
             }
 
@@ -365,17 +391,19 @@ public class CpActivity extends AppCompatActivity {
         btnRulesIcon.setOnClickListener(v -> showRulesPopupDialog());
         btnMoreMenu.setOnClickListener(this::showThreeDotMenu);
 
-        View.OnClickListener openRanking = v -> showCpRankingDialog();
+        View.OnClickListener openRanking = v -> showRankingDialog();
         btnOpenRanking.setOnClickListener(openRanking);
         btnOpenCpRankingCard.setOnClickListener(openRanking);
     }
 
-    // ===== + INVITE & ACCEPT FLOW =====
+    // ===== + INVITE & WALLET COIN DEDUCTION =====
     private void showInviteSearchDialog() {
         if (myId.isEmpty()) {
             Toast.makeText(this, "Profile ID not found", Toast.LENGTH_SHORT).show();
             return;
         }
+
+        final long inviteCost = getCurrentInviteCost();
 
         final Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -405,7 +433,7 @@ public class CpActivity extends AppCompatActivity {
         box.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Enter Partner/Friend ID • Invite Fee: " + formatNumber(INVITE_COIN_COST) + " Coins");
+        sub.setText("Enter User ID • Invite Fee: " + formatNumber(inviteCost) + " Coins");
         sub.setTextColor(Color.parseColor("#5D3A4B"));
         sub.setTextSize(12f);
         sub.setGravity(Gravity.CENTER);
@@ -446,7 +474,7 @@ public class CpActivity extends AppCompatActivity {
         btnCancel.setOnClickListener(v -> dialog.dismiss());
 
         Button btnSend = new Button(this);
-        btnSend.setText("Send Invite");
+        btnSend.setText("Send (-" + formatCompact(inviteCost) + ")");
         btnSend.setAllCaps(false);
         btnSend.setTextColor(Color.WHITE);
         btnSend.setTypeface(null, Typeface.BOLD);
@@ -467,6 +495,7 @@ public class CpActivity extends AppCompatActivity {
                 return;
             }
             dialog.dismiss();
+            deductCoinsFromWallet(inviteCost, "Invite sent (-" + formatNumber(inviteCost) + " Coins)");
             showAcceptInviteDialog(targetId);
         });
 
@@ -536,7 +565,6 @@ public class CpActivity extends AppCompatActivity {
                 .apply();
 
             if (dbRef != null && !myId.isEmpty()) {
-                String path = isCoupleTab ? "cp_relations" : "friend_relations";
                 Map<String, Object> data = new HashMap<>();
                 data.put("userId", myId);
                 data.put("partnerId", targetId);
@@ -544,7 +572,7 @@ public class CpActivity extends AppCompatActivity {
                 data.put("intimacy", 0);
                 data.put("hidden", false);
                 data.put("updatedAt", System.currentTimeMillis());
-                dbRef.child(path).child(myId).setValue(data);
+                dbRef.child(getFirebaseRelationPath(isCoupleTab)).child(myId).setValue(data);
             }
 
             refreshBondDisplay();
@@ -557,18 +585,19 @@ public class CpActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    // ===== THREE DOT MENU: SHOW / HIDE & REMOVE (COIN DEDUCTION) =====
+    // ===== THREE DOT MENU: SHOW / HIDE & REMOVE =====
     private void showThreeDotMenu(View anchor) {
+        long removeCost = getCurrentRemoveCost();
         PopupMenu popup = new PopupMenu(this, anchor);
         popup.getMenu().add(0, 1, 0, isHidden ? "Show" : "Hide");
-        popup.getMenu().add(0, 2, 1, "Remove (" + formatNumber(REMOVE_COIN_COST) + " Coins)");
+        popup.getMenu().add(0, 2, 1, "Remove (" + formatNumber(removeCost) + " Coins)");
 
         popup.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 toggleHideShow();
                 return true;
             } else if (item.getItemId() == 2) {
-                confirmRemoveBond();
+                confirmRemoveBond(removeCost);
                 return true;
             }
             return false;
@@ -582,15 +611,14 @@ public class CpActivity extends AppCompatActivity {
         prefs.edit().putBoolean(prefix + "HIDDEN", isHidden).apply();
 
         if (dbRef != null && !myId.isEmpty()) {
-            String path = isCoupleTab ? "cp_relations" : "friend_relations";
-            dbRef.child(path).child(myId).child("hidden").setValue(isHidden);
+            dbRef.child(getFirebaseRelationPath(isCoupleTab)).child(myId).child("hidden").setValue(isHidden);
         }
 
         refreshBondDisplay();
         Toast.makeText(this, isHidden ? "Hidden" : "Shown", Toast.LENGTH_SHORT).show();
     }
 
-    private void confirmRemoveBond() {
+    private void confirmRemoveBond(final long removeCost) {
         final Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         if (dialog.getWindow() != null) {
@@ -611,7 +639,7 @@ public class CpActivity extends AppCompatActivity {
         box.setBackground(bg);
 
         TextView title = new TextView(this);
-        title.setText("Remove Relationship?");
+        title.setText(isCoupleTab ? "Remove Couple?" : "Cancel / Remove Friendship?");
         title.setTextColor(Color.parseColor("#880E4F"));
         title.setTextSize(17f);
         title.setTypeface(null, Typeface.BOLD);
@@ -620,7 +648,7 @@ public class CpActivity extends AppCompatActivity {
 
         TextView msg = new TextView(this);
         msg.setText(
-            "Removing will deduct " + formatNumber(REMOVE_COIN_COST) + " coins from your wallet.\n" +
+            "Removing will deduct " + formatNumber(removeCost) + " coins from your wallet.\n" +
             "Items are not refunded and points reset to 0."
         );
         msg.setTextColor(Color.parseColor("#4A1A33"));
@@ -646,7 +674,7 @@ public class CpActivity extends AppCompatActivity {
         btnCancel.setOnClickListener(v -> dialog.dismiss());
 
         Button btnRemove = new Button(this);
-        btnRemove.setText("Remove (-" + formatCompact(REMOVE_COIN_COST) + ")");
+        btnRemove.setText("Remove (-" + formatCompact(removeCost) + ")");
         btnRemove.setAllCaps(false);
         btnRemove.setTextColor(Color.WHITE);
         btnRemove.setTypeface(null, Typeface.BOLD);
@@ -662,7 +690,7 @@ public class CpActivity extends AppCompatActivity {
 
         btnRemove.setOnClickListener(v -> {
             dialog.dismiss();
-            executeRemoveAndDeductCoins();
+            executeRemoveAndDeductCoins(removeCost);
         });
 
         row.addView(btnCancel);
@@ -673,7 +701,7 @@ public class CpActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void executeRemoveAndDeductCoins() {
+    private void executeRemoveAndDeductCoins(final long removeCost) {
         String prefix = isCoupleTab ? "CP_BOND_" : "FRIEND_BOND_";
         prefs.edit()
             .remove(prefix + "PARTNER")
@@ -685,9 +713,14 @@ public class CpActivity extends AppCompatActivity {
         refreshBondDisplay();
 
         if (dbRef != null && !myId.isEmpty()) {
-            String path = isCoupleTab ? "cp_relations" : "friend_relations";
-            dbRef.child(path).child(myId).removeValue();
+            dbRef.child(getFirebaseRelationPath(isCoupleTab)).child(myId).removeValue();
+        }
 
+        deductCoinsFromWallet(removeCost, "Removed • -" + formatNumber(removeCost) + " Coins");
+    }
+
+    private void deductCoinsFromWallet(final long amount, final String toastMsg) {
+        if (dbRef != null && !myId.isEmpty()) {
             DatabaseReference coinsRef = dbRef.child("wallets").child(myId).child("coins");
             coinsRef.runTransaction(new Transaction.Handler() {
                 @NonNull
@@ -695,21 +728,17 @@ public class CpActivity extends AppCompatActivity {
                 public Transaction.Result doTransaction(@NonNull MutableData currentData) {
                     Long cur = currentData.getValue(Long.class);
                     long currentCoins = cur != null ? cur : 0L;
-                    currentData.setValue(Math.max(0L, currentCoins - REMOVE_COIN_COST));
+                    currentData.setValue(Math.max(0L, currentCoins - amount));
                     return Transaction.success(currentData);
                 }
 
                 @Override
                 public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
-                    Toast.makeText(
-                        CpActivity.this,
-                        "Removed • -" + formatNumber(REMOVE_COIN_COST) + " Coins",
-                        Toast.LENGTH_SHORT
-                    ).show();
+                    Toast.makeText(CpActivity.this, toastMsg, Toast.LENGTH_SHORT).show();
                 }
             });
         } else {
-            Toast.makeText(this, "Removed • -" + formatNumber(REMOVE_COIN_COST) + " Coins", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -735,11 +764,11 @@ public class CpActivity extends AppCompatActivity {
         cardBg.setStroke((int) (2f * d), Color.parseColor("#FF69B4"));
         card.setBackground(cardBg);
         card.setLayoutParams(new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, (int) (520 * d)
+            LinearLayout.LayoutParams.MATCH_PARENT, (int) (540 * d)
         ));
 
         TextView title = new TextView(this);
-        title.setText("Intimacy Rules");
+        title.setText(isCoupleTab ? "Couple Rules" : "Friends Rules");
         title.setTextColor(Color.parseColor("#2A0D1C"));
         title.setTextSize(18f);
         title.setTypeface(null, Typeface.BOLD);
@@ -750,18 +779,29 @@ public class CpActivity extends AppCompatActivity {
         body.setTextColor(Color.parseColor("#3B1228"));
         body.setTextSize(12.5f);
         body.setLineSpacing(4f, 1.15f);
-        body.setText(
-            "1. To form a relationship, sending an invitation costs " + formatNumber(INVITE_COIN_COST) + " gold coins.\n\n" +
-            "2. Once accepted, your relationship card is shown on your profile.\n\n" +
-            "3. Gifting earns intimacy points (1 Gold Coin = 1 Point) to level up.\n\n" +
-            "4. Tap ⋮ to Hide or Show your relationship.\n\n" +
-            "5. Tap ⋮ to Remove (" + formatNumber(REMOVE_COIN_COST) + " coins deducted; items are not refunded and points reset).\n\n" +
-            "6. Weekly CP Ranking (Top 1 — Top 10) Rewards:\n" +
-            "   • Top 1: " + formatNumber(REWARD_TOP_1) + " Coins\n" +
-            "   • Top 2: " + formatNumber(REWARD_TOP_2) + " Coins\n" +
-            "   • Top 3: " + formatNumber(REWARD_TOP_3) + " Coins\n" +
-            "   • Top 4 — Top 10: " + formatNumber(REWARD_4_TO_10_EACH) + " Coins each"
-        );
+
+        if (isCoupleTab) {
+            body.setText(
+                "1. Sending a CP invitation costs " + formatNumber(CP_INVITE_COIN_COST) + " gold coins.\n\n" +
+                "2. Gifting earns intimacy points (1 Gold Coin = 1 Point) to level up.\n\n" +
+                "3. Tap ⋮ to Hide or Show your relationship.\n\n" +
+                "4. Tap ⋮ to Remove (" + formatNumber(CP_REMOVE_COIN_COST) + " coins deducted; items are not refunded and points reset).\n\n" +
+                "5. CP Weekly Coin Rewards (Top 1 — Top 10):\n" +
+                "   • Top 1: " + formatNumber(CP_REWARD_TOP_1) + " Coins\n" +
+                "   • Top 2: " + formatNumber(CP_REWARD_TOP_2) + " Coins\n" +
+                "   • Top 3: " + formatNumber(CP_REWARD_TOP_3) + " Coins\n" +
+                "   • Top 4 — Top 10: " + formatNumber(CP_REWARD_4_TO_10_EACH) + " Coins each"
+            );
+        } else {
+            body.setText(
+                "1. Sending a Friends invitation costs " + formatNumber(FRIEND_INVITE_COIN_COST) + " gold coins.\n\n" +
+                "2. Tap ⋮ to Hide or Show your friend bond.\n\n" +
+                "3. Tap ⋮ to Remove/Cancel friendship (" + formatNumber(FRIEND_REMOVE_COIN_COST) + " coins deducted).\n\n" +
+                "4. Friends Ranking (Top 1 — Top 10) Perks:\n" +
+                "   • No Coin Reward in Friends Ranking.\n" +
+                "   • Top 1, Top 2, and Top 3 pairs with gifts receive VIP, Frame, Background, and Chat Bubble perks."
+            );
+        }
 
         ScrollView sv = new ScrollView(this);
         LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
@@ -796,8 +836,8 @@ public class CpActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    // ===== CP RANKING SCREEN (TOP 1 - TOP 10 ONLY + GLOBAL TIMER + REWARDS) =====
-    private void showCpRankingDialog() {
+    // ===== RANKING DIALOG (TOP 1 - TOP 10; COINS ONLY FOR CP, PERKS FOR FRIENDS) =====
+    private void showRankingDialog() {
         final Dialog dialog = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
         float d = getResources().getDisplayMetrics().density;
 
@@ -826,7 +866,7 @@ public class CpActivity extends AppCompatActivity {
         top.addView(backBtn);
 
         TextView hTitle = new TextView(this);
-        hTitle.setText("CP Ranking");
+        hTitle.setText(isCoupleTab ? "CP Ranking" : "Friends Ranking");
         hTitle.setTextColor(Color.parseColor("#FFD700"));
         hTitle.setTextSize(18f);
         hTitle.setTypeface(null, Typeface.BOLD);
@@ -846,7 +886,6 @@ public class CpActivity extends AppCompatActivity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (24 * d));
 
-        // Premium Couple Banner + Global Timer
         LinearLayout banner = new LinearLayout(this);
         banner.setOrientation(LinearLayout.VERTICAL);
         banner.setGravity(Gravity.CENTER);
@@ -869,7 +908,7 @@ public class CpActivity extends AppCompatActivity {
         banner.addView(art);
 
         TextView bTitle = new TextView(this);
-        bTitle.setText("👑 CP RANKING");
+        bTitle.setText(isCoupleTab ? "👑 CP RANKING" : "🏅 FRIENDS RANKING");
         bTitle.setTextColor(Color.parseColor("#FFD700"));
         bTitle.setTextSize(20f);
         bTitle.setTypeface(null, Typeface.BOLD);
@@ -892,7 +931,6 @@ public class CpActivity extends AppCompatActivity {
         banner.addView(liveGlobalTimerView);
         content.addView(banner);
 
-        // Sub-Tabs: Ranking (1-10) | Reward
         LinearLayout subTabs = new LinearLayout(this);
         subTabs.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
@@ -911,17 +949,17 @@ public class CpActivity extends AppCompatActivity {
         rLp.setMarginEnd((int) (6 * d));
         btnTabRank.setLayoutParams(rLp);
 
-        final TextView btnTabReward = new TextView(this);
-        btnTabReward.setText("Weekly Reward");
-        btnTabReward.setGravity(Gravity.CENTER);
-        btnTabReward.setTextSize(13f);
-        btnTabReward.setTypeface(null, Typeface.BOLD);
+        final TextView btnTabPerks = new TextView(this);
+        btnTabPerks.setText(isCoupleTab ? "Weekly Reward" : "Top 1–3 Perks");
+        btnTabPerks.setGravity(Gravity.CENTER);
+        btnTabPerks.setTextSize(13f);
+        btnTabPerks.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams rwLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         rwLp.setMarginStart((int) (6 * d));
-        btnTabReward.setLayoutParams(rwLp);
+        btnTabPerks.setLayoutParams(rwLp);
 
         subTabs.addView(btnTabRank);
-        subTabs.addView(btnTabReward);
+        subTabs.addView(btnTabPerks);
         content.addView(subTabs);
 
         final LinearLayout bodyContainer = new LinearLayout(this);
@@ -930,18 +968,22 @@ public class CpActivity extends AppCompatActivity {
 
         Runnable renderRanking = () -> {
             styleRankSubTab(btnTabRank, true, d);
-            styleRankSubTab(btnTabReward, false, d);
+            styleRankSubTab(btnTabPerks, false, d);
             renderTop1To10List(bodyContainer, d);
         };
 
-        Runnable renderRewards = () -> {
+        Runnable renderPerksOrRewards = () -> {
             styleRankSubTab(btnTabRank, false, d);
-            styleRankSubTab(btnTabReward, true, d);
-            renderRewardsList(bodyContainer, d);
+            styleRankSubTab(btnTabPerks, true, d);
+            if (isCoupleTab) {
+                renderCpRewardsList(bodyContainer, d);
+            } else {
+                renderFriendsTop3Perks(bodyContainer, d);
+            }
         };
 
         btnTabRank.setOnClickListener(v -> renderRanking.run());
-        btnTabReward.setOnClickListener(v -> renderRewards.run());
+        btnTabPerks.setOnClickListener(v -> renderPerksOrRewards.run());
 
         renderRanking.run();
 
@@ -971,9 +1013,9 @@ public class CpActivity extends AppCompatActivity {
         List<TopTenPair> items = buildTop10Pairs();
 
         TextView top3Hdr = new TextView(this);
-        top3Hdr.setText("👑 TOP 1 • TOP 2 • TOP 3");
+        top3Hdr.setText(isCoupleTab ? "👑 TOP 1 • TOP 2 • TOP 3" : "👑 TOP 1 • TOP 2 • TOP 3 (VIP, Frame, BG & Bubble)");
         top3Hdr.setTextColor(Color.parseColor("#FFD700"));
-        top3Hdr.setTextSize(14f);
+        top3Hdr.setTextSize(13.5f);
         top3Hdr.setTypeface(null, Typeface.BOLD);
         top3Hdr.setGravity(Gravity.CENTER);
         top3Hdr.setPadding(0, 0, 0, (int) (8 * d));
@@ -1050,7 +1092,11 @@ public class CpActivity extends AppCompatActivity {
             col.addView(tvNm);
 
             TextView tvLv = new TextView(this);
-            tvLv.setText("💞 " + p.levelLabel);
+            if (!isCoupleTab && isTop3) {
+                tvLv.setText("✨ VIP • Frame • BG • Chat Bubble");
+            } else {
+                tvLv.setText((isCoupleTab ? "💞 " : "🤝 ") + p.levelLabel);
+            }
             tvLv.setTextColor(Color.parseColor("#FF80AB"));
             tvLv.setTextSize(10.5f);
             col.addView(tvLv);
@@ -1078,14 +1124,14 @@ public class CpActivity extends AppCompatActivity {
         }
     }
 
-    private void renderRewardsList(LinearLayout container, float d) {
+    private void renderCpRewardsList(LinearLayout container, float d) {
         container.removeAllViews();
 
         String[][] rows = new String[][]{
-            {"👑 Top 1", formatNumber(REWARD_TOP_1) + " Coins"},
-            {"🥈 Top 2", formatNumber(REWARD_TOP_2) + " Coins"},
-            {"🥉 Top 3", formatNumber(REWARD_TOP_3) + " Coins"},
-            {"🏅 Rank #4 — #10", formatNumber(REWARD_4_TO_10_EACH) + " Coins each"}
+            {"👑 Top 1", formatNumber(CP_REWARD_TOP_1) + " Coins"},
+            {"🥈 Top 2", formatNumber(CP_REWARD_TOP_2) + " Coins"},
+            {"🥉 Top 3", formatNumber(CP_REWARD_TOP_3) + " Coins"},
+            {"🏅 Rank #4 — #10", formatNumber(CP_REWARD_4_TO_10_EACH) + " Coins each"}
         };
 
         for (String[] r : rows) {
@@ -1126,26 +1172,83 @@ public class CpActivity extends AppCompatActivity {
         }
     }
 
-    private List<TopTenPair> buildTop10Pairs() {
-        String[][] top10Names = new String[][]{
-            {"Prince", "Angel"},
-            {"Ayan", "Diya"},
-            {"Rafi", "Nila"},
-            {"Siam", "Tania"},
-            {"Arif", "Mahi"},
-            {"Nabil", "Riya"},
-            {"Zayan", "Sadia"},
-            {"Farhan", "Nusrat"},
-            {"Tanvir", "Mim"},
-            {"Sakib", "Priya"}
+    private void renderFriendsTop3Perks(LinearLayout container, float d) {
+        container.removeAllViews();
+
+        TextView note = new TextView(this);
+        note.setText("🚫 No Coin Reward for Friends Ranking. Top 1, Top 2 & Top 3 pairs with gifts get:");
+        note.setTextColor(Color.parseColor("#FFD700"));
+        note.setTextSize(12.5f);
+        note.setTypeface(null, Typeface.BOLD);
+        note.setPadding(0, 0, 0, (int) (10 * d));
+        container.addView(note);
+
+        String[][] perks = new String[][]{
+            {"👑 Top 1 Friend Pair", "VIP Badge + Golden Frame + Room Background + Chat Bubble"},
+            {"🥈 Top 2 Friend Pair", "VIP Badge + Silver Frame + Room Background + Chat Bubble"},
+            {"🥉 Top 3 Friend Pair", "VIP Badge + Rose Frame + Room Background + Chat Bubble"}
         };
+
+        for (String[] item : perks) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            lp.bottomMargin = (int) (8 * d);
+            card.setLayoutParams(lp);
+
+            GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#5C1149"), Color.parseColor("#310930")}
+            );
+            bg.setCornerRadius(14f * d);
+            bg.setStroke((int) (1.3f * d), Color.parseColor("#FF80AB"));
+            card.setBackground(bg);
+
+            TextView t1 = new TextView(this);
+            t1.setText(item[0]);
+            t1.setTextColor(Color.parseColor("#FFD700"));
+            t1.setTextSize(14f);
+            t1.setTypeface(null, Typeface.BOLD);
+            card.addView(t1);
+
+            TextView t2 = new TextView(this);
+            t2.setText("✨ " + item[1]);
+            t2.setTextColor(Color.WHITE);
+            t2.setTextSize(12.5f);
+            t2.setPadding(0, (int) (4 * d), 0, 0);
+            card.addView(t2);
+
+            container.addView(card);
+        }
+    }
+
+    private List<TopTenPair> buildTop10Pairs() {
+        String[][] names = isCoupleTab
+            ? new String[][]{
+                {"Prince", "Angel"}, {"Ayan", "Diya"}, {"Rafi", "Nila"},
+                {"Siam", "Tania"}, {"Arif", "Mahi"}, {"Nabil", "Riya"},
+                {"Zayan", "Sadia"}, {"Farhan", "Nusrat"}, {"Tanvir", "Mim"},
+                {"Sakib", "Priya"}
+            }
+            : new String[][]{
+                {"Sabbir", "Tanvir"}, {"Ayan", "Rafi"}, {"Nabil", "Siam"},
+                {"Farhan", "Zayan"}, {"Sakib", "Tamim"}, {"Rohan", "Adnan"},
+                {"Mehedi", "Imran"}, {"Shakil", "Tariq"}, {"Hasan", "Fahim"},
+                {"Nayeem", "Sajid"}
+            };
+
+        String joiner = isCoupleTab ? " ♥ " : " & ";
+        String prefix = isCoupleTab ? "Couple Lv." : "Friend Lv.";
 
         List<TopTenPair> out = new ArrayList<>(10);
         for (int i = 0; i < 10; i++) {
             int rank = i + 1;
-            long pts = 18_500_000L - (i * 1_650_000L);
+            long pts = (isCoupleTab ? 18_500_000L : 14_200_000L) - (i * 1_450_000L);
             int lv = Math.max(2, 10 - i);
-            out.add(new TopTenPair(rank, top10Names[i][0] + " ♥ " + top10Names[i][1], "Couple Lv." + lv, pts));
+            out.add(new TopTenPair(rank, names[i][0] + joiner + names[i][1], prefix + lv, pts));
         }
         return out;
     }
