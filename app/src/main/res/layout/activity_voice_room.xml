@@ -234,7 +234,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Kept hidden/gone so Basic Tools -> Room set / Room Edit handles editing -->
         <LinearLayout
             android:id="@+id/layoutOwnerTools"
             android:layout_width="match_parent"
