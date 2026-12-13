@@ -12,7 +12,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -32,6 +31,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -964,29 +964,83 @@ public class MeActivity extends AppCompatActivity {
             + "3. Virtual Items: Coins, levels, and privileges are governed by platform rules and may be updated as features evolve.";
     }
 
-    private void upgradeGeneralToolsIcons(LinearLayout toolsRow) {
-        if (toolsRow == null) return;
-        try {
-            LinearLayout bStore = toolsRow.findViewById(R.id.btnToolStore);
-            LinearLayout bDress = toolsRow.findViewById(R.id.btnToolDress);
-            LinearLayout bBirth = toolsRow.findViewById(R.id.btnToolBirthday);
-            LinearLayout bLevel = toolsRow.findViewById(R.id.layoutLevelBtn);
+    // ===== PERMANENT BOTTOM NAVIGATION BAR FOR ME SCREEN =====
+    private LinearLayout buildPermanentBottomBar() {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout bar = new LinearLayout(this);
+        bar.setId(View.generateViewId());
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding((int)(6 * d), 0, (int)(6 * d), 0);
+        bar.setElevation(12f * d);
 
-            replaceEmojiWithPremiumBadge(bStore, "🛍", Color.parseColor("#FF6B9D"), Color.parseColor("#FF8E53"), Color.parseColor("#FFD1DC"));
-            replaceEmojiWithPremiumBadge(bDress, "👗", Color.parseColor("#7C4DFF"), Color.parseColor("#B388FF"), Color.parseColor("#E1BEE7"));
-            replaceEmojiWithPremiumBadge(bBirth, "🎂", Color.parseColor("#FF4081"), Color.parseColor("#FFAB40"), Color.parseColor("#FFE082"));
-            replaceEmojiWithPremiumBadge(bLevel, "LV", Color.parseColor("#00B0FF"), Color.parseColor("#651FFF"), Color.parseColor("#80D8FF"));
-        } catch (Exception ignored) {}
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{Color.parseColor("#120926"), Color.parseColor("#1C0F3B"), Color.parseColor("#120926")}
+        );
+        bg.setStroke((int)(1f * d), Color.parseColor("#3B236B"));
+        bar.setBackground(bg);
+
+        Button btnHome = createBottomNavTab("🏠 Home", false);
+        Button btnMoment = createBottomNavTab("✨ Moment", false);
+        Button btnInbox = createBottomNavTab("📥 Inbox", false);
+        Button btnMe = createBottomNavTab("👤 Me", true);
+
+        btnHome.setOnClickListener(v -> {
+            try {
+                Intent i = new Intent(MeActivity.this, HomeActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(i);
+                finish();
+            } catch (Exception e) {
+                Toast.makeText(this, "Home", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        btnMoment.setOnClickListener(v ->
+            Toast.makeText(this, "SR Moments Coming Soon!", Toast.LENGTH_SHORT).show()
+        );
+
+        btnInbox.setOnClickListener(v -> {
+            try {
+                Intent i = new Intent(MeActivity.this, InboxActivity.class);
+                startActivity(i);
+            } catch (Exception e) {
+                Toast.makeText(this, "Inbox - Coming Soon", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        btnMe.setOnClickListener(v -> {
+            showFromPrefs();
+            loadMeData();
+            Toast.makeText(this, "Me", Toast.LENGTH_SHORT).show();
+        });
+
+        bar.addView(btnHome);
+        bar.addView(btnMoment);
+        bar.addView(btnInbox);
+        bar.addView(btnMe);
+        return bar;
     }
 
-    private void replaceEmojiWithPremiumBadge(LinearLayout container, String glyph, int c1, int c2, int stroke) {
-        if (container == null || container.getChildCount() < 2) return;
-        View firstChild = container.getChildAt(0);
-        if (firstChild instanceof TextView) {
-            container.removeViewAt(0);
-            FrameLayout badge = makePremiumIconBadge(glyph, c1, c2, stroke, 46, "LV".equals(glyph) ? 13f : 20f);
-            container.addView(badge, 0);
+    private Button createBottomNavTab(String label, boolean active) {
+        Button b = new Button(this);
+        b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        b.setText(label);
+        b.setTextSize(11f);
+        b.setAllCaps(false);
+        b.setMaxLines(1);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(2, 0, 2, 0);
+        b.setBackgroundColor(Color.TRANSPARENT);
+        if (active) {
+            b.setTextColor(Color.parseColor("#FFD700"));
+            b.setTypeface(null, Typeface.BOLD);
+        } else {
+            b.setTextColor(Color.parseColor("#C5CAE9"));
+            b.setTypeface(null, Typeface.NORMAL);
         }
+        return b;
     }
 
     @Override
@@ -1003,15 +1057,32 @@ public class MeActivity extends AppCompatActivity {
         if (!myAnyId.isEmpty()) { userRef = FirebaseDatabase.getInstance().getReference("users").child(myAnyId); }
         else if (!firebaseUid.isEmpty()) { userRef = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid); }
 
+        float d = getResources().getDisplayMetrics().density;
+        int navHeightPx = (int)(62 * d);
+
+        RelativeLayout screenContainer = new RelativeLayout(this);
+        screenContainer.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        screenContainer.setBackgroundColor(Color.parseColor("#090416"));
+
+        LinearLayout bottomBar = buildPermanentBottomBar();
+        RelativeLayout.LayoutParams navLp = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, navHeightPx);
+        navLp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        bottomBar.setLayoutParams(navLp);
+        screenContainer.addView(bottomBar);
+
         ScrollView scroll = new ScrollView(this);
+        RelativeLayout.LayoutParams scrollLp = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        scrollLp.addRule(RelativeLayout.ABOVE, bottomBar.getId());
+        scroll.setLayoutParams(scrollLp);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Color.parseColor("#090416"));
         scroll.setVerticalScrollBarEnabled(false);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 24, 24, 56);
+        root.setPadding(24, 24, 24, 32);
         scroll.addView(root);
+        screenContainer.addView(scroll);
 
         // 1. Top Profile Header Box
         LinearLayout header = new LinearLayout(this);
@@ -1400,7 +1471,7 @@ public class MeActivity extends AppCompatActivity {
         addMenuRow(listBox, "📅", "Daily Tasks", Color.parseColor("#40C4FF"), Color.parseColor("#2979FF"), null);
         addMenuRow(listBox, "⚙", "Setting", Color.parseColor("#B388FF"), Color.parseColor("#651FFF"), v -> openSettingsDialog());
 
-        setContentView(scroll);
+        setContentView(screenContainer);
 
         try {
             IntentFilter filter = new IntentFilter("com.sr.voicechat.PROFILE_UPDATED");
