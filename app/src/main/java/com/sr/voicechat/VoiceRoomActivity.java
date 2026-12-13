@@ -83,7 +83,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private Query chatQuery, giftEffectQuery;
     private TextView currentGiftBalanceView;
 
-    // New Premium Room Features State
     private boolean isRoomLocked = false;
     private String roomPassword = "";
     private boolean noiseReductionOn = true;
@@ -1522,7 +1521,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     sn.child("targetName").getValue(String.class) == null ? "User" : sn.child("targetName").getValue(String.class),
                     sn.child("targetId").getValue(String.class) == null ? "" : sn.child("targetId").getValue(String.class),
                     sn.child("giftName").getValue(String.class) == null ? "Rose" : sn.child("giftName").getValue(String.class),
-                    sn.child("giftCount").getValue(Long.class) == null ? 1 : sn.child("giftCount").getValue(Long.class).intValue()
+                    sn.child("giftCount").getValue(Long.class) == null ? 1 : sn.child("giftCount").getValue(String.class).intValue()
                 );
             }
 
@@ -2111,7 +2110,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    // ===== BASIC TOOLS & OTHER TOOLS SHEET =====
     private void showBasicToolsBottomSheet() {
         BottomSheetDialog sheet = new BottomSheetDialog(this);
         LinearLayout root = new LinearLayout(this);
