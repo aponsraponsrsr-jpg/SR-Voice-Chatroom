@@ -46,7 +46,7 @@
             android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
-            android:contentDescription="CP Ranking"
+            android:contentDescription="Ranking"
             android:focusable="true"
             android:padding="6dp" />
     </LinearLayout>
@@ -162,7 +162,7 @@
                     android:textStyle="bold"
                     android:visibility="gone" />
 
-                <!-- Dual Avatar & Center Heart -->
+                <!-- Dual Avatar & Center Heart/Bond -->
                 <LinearLayout
                     android:id="@+id/avatarsBondRow"
                     android:layout_width="match_parent"
@@ -254,7 +254,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Love House Level Preview -->
+            <!-- Love House / Friends Perks Preview -->
             <LinearLayout
                 android:id="@+id/loveHousePill"
                 android:layout_width="match_parent"
@@ -278,12 +278,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:gravity="center"
                     android:text="🔒 1 Coin = 1 Point • Gift to unlock Love House &amp; Castle"
                     android:textColor="#6A1B4D"
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- CP Ranking Entry Banner -->
+            <!-- Ranking Entry Banner -->
             <LinearLayout
                 android:id="@+id/btnOpenCpRankingCard"
                 android:layout_width="match_parent"
@@ -321,7 +322,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Global Timer: Loading... • Weekly Coin Rewards"
+                        android:text="Global Timer: Loading..."
                         android:textColor="#FCE4EC"
                         android:textSize="11sp" />
                 </LinearLayout>
