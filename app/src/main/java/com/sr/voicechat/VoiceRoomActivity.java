@@ -91,6 +91,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private String activeChatFilter = "All";
     private TextView filterAll, filterChat, filterGift, filterNotice;
     private ScrollView chatScrollView;
+    private final List<String> kickOutRecords = new ArrayList<>();
 
     private static class StoredChatItem {
         final String category;
@@ -622,7 +623,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         View gb = findViewById(R.id.btnGiftBox);
         if (gb != null) gb.setOnClickListener(v -> openGiftDialog(myId, myName));
         View mt = findViewById(R.id.btnMicToggle);
-        if (mt != null) mt.setOnClickListener(v -> Toast.makeText(this, "Mic - Premium", Toast.LENGTH_SHORT).show());
+        if (mt != null) mt.setOnClickListener(v -> toggleMyMicState());
 
         TextView sendInline = findViewById(R.id.btnChatOption);
         EditText inputInline = findViewById(R.id.inputChatMessage);
@@ -640,6 +641,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
         listenChat();
         listenGiftEffects();
         listenOnlineCount();
+    }
+
+    private void toggleMyMicState() {
+        int s = mySeat();
+        if (s != -1) {
+            toggleMute(s);
+        } else {
+            Toast.makeText(this, "Tap any seat (+) to get on mic", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void setupChatFilterTabs() {
@@ -1112,6 +1122,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void kickSeat(int i) {
+        String kickedName = seatUserName.get("seat_" + i);
+        String kickedId = seatUserId.get("seat_" + i);
+        if (kickedName != null && !kickedName.isEmpty()) {
+            kickOutRecords.add("Seat " + (i + 1) + ": " + kickedName + " (" + (kickedId == null ? "" : kickedId) + ")");
+        }
         activeRoomRef.child("seats").child("seat_" + i).removeValue();
         Toast.makeText(this, "Kicked from Seat", Toast.LENGTH_SHORT).show();
     }
@@ -2120,7 +2135,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setPadding(24, 24, 24, 34);
         GradientDrawable bg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF28183B, 0xFF160B24}
+            new int[]{0xFF23252A, 0xFF151619}
         );
         bg.setCornerRadii(new float[]{36f, 36f, 36f, 36f, 0, 0, 0, 0});
         root.setBackground(bg);
@@ -2135,12 +2150,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         String[][] basicItems = {
             {isRoomLocked ? "Lock off" : "Lock on", "🔒"},
-            {"Room set", "📝"},
+            {"Room set", "⚙️"},
             {"Room Edit", "✏️"},
             {"Clear charm", "🧹"},
             {"Clear chat", "🧽"},
             {"Change mic", "🎙️"},
-            {"Room Theme", "🖼️"},
+            {"Mic Theme", "🛋️"},
             {"Dress", "👗"},
             {"Voice User", "👥"},
             {"Kick out record", "📋"},
@@ -2154,7 +2169,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         TextView tOther = new TextView(this);
         tOther.setText("Other Tools");
-        tOther.setTextColor(0xFFFFD700);
+        tOther.setTextColor(0xFFFFFFFF);
         tOther.setTextSize(15f);
         tOther.setTypeface(null, Typeface.BOLD);
         tOther.setPadding(6, 18, 6, 14);
@@ -2188,7 +2203,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
-            rLp.bottomMargin = 14;
+            rLp.bottomMargin = 16;
             row.setLayoutParams(rLp);
 
             for (int c = 0; c < cols; c++) {
@@ -2210,11 +2225,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
                     TextView tv = new TextView(this);
                     tv.setText(lbl);
-                    tv.setTextColor(0xFFEAE0F5);
+                    tv.setTextColor(0xFFD0D3D8);
                     tv.setTextSize(10.5f);
                     tv.setGravity(Gravity.CENTER);
                     tv.setMaxLines(2);
-                    tv.setPadding(2, 4, 2, 0);
+                    tv.setPadding(2, 5, 2, 0);
                     cell.addView(tv);
 
                     cell.setOnClickListener(v -> cb.onSelect(lbl));
@@ -2233,29 +2248,95 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } else if ("Room set".equals(label) || "Room Edit".equals(label)) {
             openRoomSet();
         } else if ("Clear charm".equals(label)) {
-            Toast.makeText(this, "Charm cleared", Toast.LENGTH_SHORT).show();
+            clearRoomCharm();
         } else if ("Clear chat".equals(label)) {
             clearChat();
         } else if ("Change mic".equals(label)) {
             openSeatCount();
-        } else if ("Room Theme".equals(label)) {
+        } else if ("Mic Theme".equals(label) || "Room Theme".equals(label)) {
             openThemePicker();
+        } else if ("Dress".equals(label)) {
+            openDressDialog();
+        } else if ("Voice User".equals(label)) {
+            openOnlineList();
+        } else if ("Kick out record".equals(label)) {
+            openKickRecordDialog();
         } else if (label.startsWith("AI Noise")) {
             noiseReductionOn = !noiseReductionOn;
+            if (activeRoomRef != null) activeRoomRef.child("aiNoise").setValue(noiseReductionOn);
             Toast.makeText(this, noiseReductionOn ? "AI Noise Reduction ON" : "AI Noise Reduction OFF", Toast.LENGTH_SHORT).show();
         } else if (label.startsWith("Effect")) {
             effectSwitchOn = !effectSwitchOn;
+            if (activeRoomRef != null) activeRoomRef.child("effectSwitch").setValue(effectSwitchOn);
             Toast.makeText(this, effectSwitchOn ? "Effect Switch ON" : "Effect Switch OFF", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(this, label + " - Premium", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, label + " active", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void clearRoomCharm() {
+        if (!amIOwner && !amIAdmin) {
+            Toast.makeText(this, "Only Owner / Admin", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        for (int i = 0; i < MAX_SEATS; i++) {
+            activeRoomRef.child("seats").child("seat_" + i).child("liveShowCoins").setValue(0);
+        }
+        activeRoomRef.child("ranking").child("daily").removeValue();
+        roomTotalCoins = 0;
+        if (textRankingTotalCoins != null) textRankingTotalCoins.setText("0 >");
+        Toast.makeText(this, "Charm cleared", Toast.LENGTH_SHORT).show();
+    }
+
+    private void openDressDialog() {
+        BottomSheetDialog d = new BottomSheetDialog(this);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(30, 30, 30, 30);
+        TextView t = new TextView(this);
+        t.setText("👗 Dress & Frame");
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextSize(17f);
+        t.setTypeface(null, Typeface.BOLD);
+        lay.addView(t);
+        String[] styles = {"Royal Gold", "Pink Velvet", "Cyber Neon", "Classic Clean"};
+        for (String st : styles) {
+            Button b = new Button(this);
+            b.setText(st);
+            b.setOnClickListener(v -> {
+                prefs.edit().putString("USER_DRESS_STYLE", st).apply();
+                Toast.makeText(this, "Dress applied: " + st, Toast.LENGTH_SHORT).show();
+                d.dismiss();
+            });
+            lay.addView(b);
+        }
+        d.setContentView(lay);
+        d.show();
+    }
+
+    private void openKickRecordDialog() {
+        StringBuilder sb = new StringBuilder();
+        if (kickOutRecords.isEmpty()) {
+            sb.append("No kick out records yet.");
+        } else {
+            for (int i = 0; i < kickOutRecords.size(); i++) {
+                sb.append(i + 1).append(". ").append(kickOutRecords.get(i)).append("\n");
+            }
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Kick Out Record")
+            .setMessage(sb.toString())
+            .setPositiveButton("OK", null)
+            .show();
     }
 
     private void handleOtherToolClick(String label) {
         if ("YouTube Co-watching".equals(label)) {
-            recordAndRenderChatItem("Notice", "System", "", "", "1", "📺 YouTube Co-watching started");
+            recordAndRenderChatItem("Notice", "System", "", "", "1", "▶️ YouTube Co-watching started");
+            Toast.makeText(this, "YouTube Co-watching active", Toast.LENGTH_SHORT).show();
         } else if ("Room PK".equals(label)) {
             recordAndRenderChatItem("Notice", "System", "", "", "1", "🏠 Room PK mode activated");
+            Toast.makeText(this, "Room PK active", Toast.LENGTH_SHORT).show();
         } else if ("Broadcast".equals(label)) {
             openChatInput();
         }
