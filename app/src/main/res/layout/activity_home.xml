@@ -49,9 +49,9 @@
             android:textStyle="bold" />
 
         <FrameLayout
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp">
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="6dp">
 
             <ImageView
                 android:id="@+id/btnSearchRoom"
@@ -62,14 +62,12 @@
                 android:contentDescription="Search Room"
                 android:focusable="true"
                 android:padding="7dp"
-                android:scaleType="centerInside"
-                android:src="@android:drawable/ic_menu_search"
-                app:tint="#FFFFFF" />
+                android:scaleType="centerInside" />
         </FrameLayout>
 
         <FrameLayout
-            android:layout_width="36dp"
-            android:layout_height="36dp">
+            android:layout_width="38dp"
+            android:layout_height="38dp">
 
             <ImageView
                 android:id="@+id/btnCreateRoomTop"
@@ -79,9 +77,8 @@
                 android:clickable="true"
                 android:contentDescription="Create Room"
                 android:focusable="true"
-                android:padding="5dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_plus_premium" />
+                android:padding="6dp"
+                android:scaleType="centerInside" />
         </FrameLayout>
     </LinearLayout>
 
@@ -102,7 +99,7 @@
             android:layout_marginHorizontal="12dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            app:cardBackgroundColor="#24134A"
+            app:cardBackgroundColor="#1D0F3D"
             app:cardCornerRadius="14dp"
             app:cardElevation="6dp">
 
@@ -165,17 +162,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="💞 CP"
-                    android:textColor="#FFD700"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:paddingHorizontal="6dp" />
 
             <LinearLayout
                 android:id="@+id/cardRankShortcut"
@@ -187,17 +174,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="🏆 Rank"
-                    android:textColor="#FFD700"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:paddingHorizontal="6dp" />
 
             <LinearLayout
                 android:id="@+id/cardFamilyShortcut"
@@ -209,17 +186,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="🏰 Family"
-                    android:textColor="#FFD700"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:paddingHorizontal="6dp" />
         </LinearLayout>
 
         <GridView
@@ -244,7 +211,7 @@
     <LinearLayout
         android:id="@+id/bottomNavLayout"
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="64dp"
         android:layout_alignParentBottom="true"
         android:background="#140B2A"
         android:elevation="12dp"
@@ -262,7 +229,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:paddingHorizontal="2dp"
-            android:text="🏠 Home"
+            android:text="Home"
             android:textAllCaps="false"
             android:textColor="#FFD700"
             android:textSize="11sp"
@@ -278,7 +245,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:paddingHorizontal="2dp"
-            android:text="✨ Moment"
+            android:text="Moment"
             android:textAllCaps="false"
             android:textColor="#C5CAE9"
             android:textSize="11sp" />
@@ -293,7 +260,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:paddingHorizontal="2dp"
-            android:text="📥 Inbox"
+            android:text="Inbox"
             android:textAllCaps="false"
             android:textColor="#C5CAE9"
             android:textSize="11sp" />
@@ -308,7 +275,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:paddingHorizontal="2dp"
-            android:text="👤 Me"
+            android:text="Me"
             android:textAllCaps="false"
             android:textColor="#C5CAE9"
             android:textSize="11sp" />
