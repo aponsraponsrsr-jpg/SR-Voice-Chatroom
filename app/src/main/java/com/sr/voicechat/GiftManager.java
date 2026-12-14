@@ -7,19 +7,12 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.MutableData;
 import com.google.firebase.database.Transaction;
+import com.google.firebase.database.ValueEventListener;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 
 // GIFT MANAGER - Company Controlled - No User Can Fake Dollar / Coins
-// RULE:
-// 1. Sender: 100% Real Coins deduct from Wallet - Real Time from Database
-// 2. Receiver: MONTHLY Target Counting += Full Gift Amount - Running Month Only
-//    users/{receiverId}/monthly/{2026-11}/receivedCoins += giftAmount
-// 3. Receiver: Wallet += 30% Exchange - Automatic
-// 4. Self Gift also works - Same rule for own ID - Sender = Receiver হলেও Count হবে
-// 5. Dollar Counting: Only from Monthly Total - Calculated from Database, never written by user
-// 6. Month Change হইলেই New Month ZERO - Before Month আলাদা History - কখনো মিলবে না
 public class GiftManager {
 
     public interface GiftCallback {
@@ -27,18 +20,20 @@ public class GiftManager {
         void onFailed(String msg);
     }
 
+    public interface KeyCallback {
+        void onResolved(String userKey);
+    }
+
     // NEW PREMIUM GIFT AMOUNTS ONLY - 4 GIFTS
     // Rose 1000, Angel 5000, Rocket 10000, Porsche Car 20000
     public static final long[] GIFT_AMOUNTS = {1000, 5000, 10000, 20000};
 
-    // MONTHLY KEY - Running Month: 2026-11 -> 2026-12 হইলেই Automatic ZERO
     public static String getMonthKey() {
         Calendar c = Calendar.getInstance();
         int m = c.get(Calendar.MONTH) + 1;
         return c.get(Calendar.YEAR) + "-" + (m < 10 ? "0" + m : "" + m);
     }
 
-    // BEFORE MONTH - History - Running শেষ হইলে Before এ চলে যাবে
     public static String getBeforeMonthKey() {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.MONTH, -1);
@@ -46,7 +41,6 @@ public class GiftManager {
         return c.get(Calendar.YEAR) + "-" + (m < 10 ? "0" + m : "" + m);
     }
 
-    // Gift Amount -> SVGA URL - Animation এর জন্য
     public static String getSvgaUrlForAmount(long amount) {
         if (amount == 1000) return "https://raw.githubusercontent.com/Arifur-Rahaman-Arif/SR-Voice-Chatroom/main/rose.svga";
         if (amount == 5000) return "https://raw.githubusercontent.com/Arifur-Rahaman-Arif/SR-Voice-Chatroom/main/angel-1.svga";
@@ -55,7 +49,6 @@ public class GiftManager {
         return "";
     }
 
-    // Gift Amount -> Gift Name
     public static String getGiftNameForAmount(long amount) {
         if (amount == 1000) return "Rose";
         if (amount == 5000) return "Angel";
@@ -64,7 +57,6 @@ public class GiftManager {
         return "Gift";
     }
 
-    // TARGET TABLE - Same as HostPolicy / AgencyPolicy - Company Fixed
     private static final long[] TARGETS = {
         288000, 588000, 1190000, 1780000, 3280000, 5780000, 7880000, 9980000,
         13850000, 18850000, 26500000, 34500000, 43500000, 56500000, 76500000,
@@ -73,8 +65,60 @@ public class GiftManager {
     private static final double[] HOST_SALARY = {1, 2, 4.5, 7, 14, 24, 32, 40, 56, 76, 104, 132, 168, 220, 292, 348, 440, 584, 752, 1024, 1240, 1600};
     private static final double[] AGENCY_SALARY = {0.5, 1, 1.5, 2, 3, 6, 8, 10, 14, 19, 26, 33, 42, 55, 73, 87, 110, 146, 188, 256, 310, 400};
 
+    public static void resolveUserKey(String uidOrProfileId, KeyCallback cb) {
+        if (uidOrProfileId == null || uidOrProfileId.trim().isEmpty()) {
+            if (cb != null) cb.onResolved("");
+            return;
+        }
+        String raw = uidOrProfileId.trim();
+        DatabaseReference usersRef = FirebaseDatabase.getInstance().getReference("users");
+        usersRef.child(raw).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (snapshot.exists()) {
+                    if (cb != null) cb.onResolved(raw);
+                    return;
+                }
+                queryUserField(usersRef, raw, "profileId", cb);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (cb != null) cb.onResolved(raw);
+            }
+        });
+    }
+
+    private static void queryUserField(DatabaseReference usersRef, String val, String field, KeyCallback cb) {
+        usersRef.orderByChild(field).equalTo(val).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (snapshot.exists()) {
+                    for (DataSnapshot child : snapshot.getChildren()) {
+                        if (child.getKey() != null) {
+                            if (cb != null) cb.onResolved(child.getKey());
+                            return;
+                        }
+                    }
+                }
+                if ("profileId".equals(field)) {
+                    queryUserField(usersRef, val, "displayId", cb);
+                } else if ("displayId".equals(field)) {
+                    queryUserField(usersRef, val, "my9DigitId", cb);
+                } else {
+                    if (cb != null) cb.onResolved(val);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (cb != null) cb.onResolved(val);
+            }
+        });
+    }
+
     public static void sendGift(String senderUid, String receiverUid, long giftAmount, GiftCallback cb) {
-        if (senderUid == null || senderUid.isEmpty() || receiverUid == null || receiverUid.isEmpty()) {
+        if (senderUid == null || senderUid.trim().isEmpty() || receiverUid == null || receiverUid.trim().isEmpty()) {
             if (cb != null) cb.onFailed("Invalid User");
             return;
         }
@@ -82,79 +126,85 @@ public class GiftManager {
             if (cb != null) cb.onFailed("Invalid Amount");
             return;
         }
-        // Only allow 4 Premium amounts - পুরানো দাম দিয়ে কেউ Gift পাঠাতে পারবে না
         boolean allowed = false;
-        for (long a : GIFT_AMOUNTS) { if (a == giftAmount) { allowed = true; break; } }
+        for (long a : GIFT_AMOUNTS) {
+            if (a == giftAmount) {
+                allowed = true;
+                break;
+            }
+        }
         if (!allowed) {
             if (cb != null) cb.onFailed("This gift is removed");
             return;
         }
-        DatabaseReference senderRef = FirebaseDatabase.getInstance().getReference("users").child(senderUid);
+
+        final String rawSender = senderUid.trim();
+        final String rawReceiver = receiverUid.trim();
+
+        resolveUserKey(rawSender, senderKey -> {
+            if (senderKey == null || senderKey.isEmpty()) {
+                if (cb != null) cb.onFailed("Sender wallet not found");
+                return;
+            }
+            resolveUserKey(rawReceiver, receiverKey -> {
+                if (receiverKey == null || receiverKey.isEmpty()) {
+                    if (cb != null) cb.onFailed("Receiver wallet not found");
+                    return;
+                }
+                deductSenderCoins(senderKey, receiverKey, giftAmount, cb);
+            });
+        });
+    }
+
+    private static void deductSenderCoins(String senderKey, String receiverKey, long giftAmount, GiftCallback cb) {
+        DatabaseReference senderRef = FirebaseDatabase.getInstance().getReference("users").child(senderKey);
         senderRef.child("coins").runTransaction(new Transaction.Handler() {
-            @NonNull @Override public Transaction.Result doTransaction(@NonNull MutableData current) {
-                Long coins = current.getValue(Long.class);
-                if (coins == null) coins = 0L;
-                if (coins < giftAmount) return Transaction.abort();
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(@NonNull MutableData current) {
+                long coins = toLong(current.getValue());
+                if (coins < giftAmount) {
+                    return Transaction.abort();
+                }
                 current.setValue(coins - giftAmount);
                 return Transaction.success(current);
             }
-            @Override public void onComplete(DatabaseError err, boolean committed, DataSnapshot snap) {
+
+            @Override
+            public void onComplete(DatabaseError err, boolean committed, DataSnapshot snap) {
                 if (err != null || !committed) {
                     if (cb != null) cb.onFailed("Not enough Coins in Wallet");
                     return;
                 }
-                applyToReceiver(senderUid, receiverUid, giftAmount, cb);
+                applyToReceiverAtomic(senderKey, receiverKey, giftAmount, cb);
             }
         });
     }
 
-    private static void applyToReceiver(String senderUid, String receiverUid, long giftAmount, GiftCallback cb) {
-        String monthKey = getMonthKey();
-        DatabaseReference receiverRef = FirebaseDatabase.getInstance().getReference("users").child(receiverUid);
-        long exchange = (long) (giftAmount * 0.30);
+    private static void applyToReceiverAtomic(String senderKey, String receiverKey, long giftAmount, GiftCallback cb) {
+        final String monthKey = getMonthKey();
+        final long exchange = (long) (giftAmount * 0.30);
+        final long[] finalMonthlyTotal = {0L};
 
-        // STEP 1: MONTHLY COUNTING - Running Month Only - সরাসরি Firebase থেকে
-        // users/{receiverId}/monthly/{2026-11}/receivedCoins += giftAmount
-        // মাস Change হইলেই New Key - ZERO থেকে শুরু - Before আলাদা
-        receiverRef.child("monthly").child(monthKey).child("receivedCoins").runTransaction(new Transaction.Handler() {
-            @NonNull @Override public Transaction.Result doTransaction(@NonNull MutableData current) {
-                Long cur = current.getValue(Long.class);
-                if (cur == null) cur = 0L;
-                current.setValue(cur + giftAmount);
-                return Transaction.success(current);
-            }
-            @Override public void onComplete(DatabaseError err, boolean committed, DataSnapshot monthlySnap) {
-                if (err != null || !committed) {
-                    if (cb != null) cb.onFailed("Monthly counting failed");
-                    return;
-                }
-                long monthlyTotal = 0;
-                if (monthlySnap != null && monthlySnap.getValue() != null) {
-                    monthlyTotal = toLong(monthlySnap.getValue());
-                }
-                // STEP 2: Wallet + Level + Salary - Monthly Total দিয়ে হিসাব - Lifetime দিয়ে না
-                updateWalletAndSalary(receiverUid, giftAmount, exchange, monthlyTotal, monthKey, senderUid, cb);
-            }
-        });
-    }
-
-    private static void updateWalletAndSalary(String receiverUid, long giftAmount, long exchange, long monthlyTotal, String monthKey, String senderUid, GiftCallback cb) {
-        DatabaseReference receiverRef = FirebaseDatabase.getInstance().getReference("users").child(receiverUid);
+        DatabaseReference receiverRef = FirebaseDatabase.getInstance().getReference("users").child(receiverKey);
         receiverRef.runTransaction(new Transaction.Handler() {
-            @NonNull @Override public Transaction.Result doTransaction(@NonNull MutableData current) {
-                Object coinsObj = current.child("coins").getValue();
-                long wallet = coinsObj == null ? 0L : toLong(coinsObj);
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(@NonNull MutableData current) {
+                long wallet = toLong(current.child("coins").getValue());
                 current.child("coins").setValue(wallet + exchange);
 
-                // Monthly Total - Running Month এর Total - এইটা দিয়েই Level / Salary
+                long prevMonthCoins = toLong(current.child("monthly").child(monthKey).child("receivedCoins").getValue());
+                long monthlyTotal = prevMonthCoins + giftAmount;
                 current.child("monthly").child(monthKey).child("receivedCoins").setValue(monthlyTotal);
-                // Old totalReceivedCoins - Backwards Compatibility এর জন্য রাখা - কিন্তু Salary Monthly দিয়ে
-                Object oldTotalObj = current.child("totalReceivedCoins").getValue();
-                long oldTotal = oldTotalObj == null ? 0L : toLong(oldTotalObj);
+                finalMonthlyTotal[0] = monthlyTotal;
+
+                long oldTotal = toLong(current.child("totalReceivedCoins").getValue());
                 current.child("totalReceivedCoins").setValue(oldTotal + giftAmount);
 
                 int level = 0;
-                double hostSalary = 0, agencySalary = 0;
+                double hostSalary = 0.0;
+                double agencySalary = 0.0;
                 for (int i = 0; i < TARGETS.length; i++) {
                     if (monthlyTotal >= TARGETS[i]) {
                         level = i + 1;
@@ -162,23 +212,32 @@ public class GiftManager {
                         agencySalary = AGENCY_SALARY[i];
                     }
                 }
+
                 current.child("currentLevel").setValue(level);
                 current.child("hostSalaryUSD").setValue(hostSalary);
                 current.child("agencyCommissionUSD").setValue(agencySalary);
                 current.child("totalSalaryUSD").setValue(hostSalary + agencySalary);
-                // Monthly Salary আলাদা করে রাখা - HostWorkData / Agency এইটা দেখবে
+
                 current.child("monthly").child(monthKey).child("hostSalaryUSD").setValue(hostSalary);
                 current.child("monthly").child(monthKey).child("agencyCommissionUSD").setValue(agencySalary);
                 current.child("monthly").child(monthKey).child("level").setValue(level);
+
                 return Transaction.success(current);
             }
-            @Override public void onComplete(DatabaseError err, boolean committed, DataSnapshot snap) {
+
+            @Override
+            public void onComplete(DatabaseError err, boolean committed, DataSnapshot snap) {
                 if (err != null || !committed) {
                     if (cb != null) cb.onFailed("Receiver update failed");
                     return;
                 }
-                saveGiftHistory(senderUid, receiverUid, giftAmount, exchange, monthKey, monthlyTotal);
-                if (cb != null) cb.onSuccess(giftAmount, exchange, monthlyTotal);
+                long totalAfter = finalMonthlyTotal[0];
+                if (snap != null && snap.exists()) {
+                    long fromSnap = toLong(snap.child("monthly").child(monthKey).child("receivedCoins").getValue());
+                    if (fromSnap > 0) totalAfter = fromSnap;
+                }
+                saveGiftHistory(senderKey, receiverKey, giftAmount, exchange, monthKey, totalAfter);
+                if (cb != null) cb.onSuccess(giftAmount, exchange, totalAfter);
             }
         });
     }
@@ -201,11 +260,17 @@ public class GiftManager {
     }
 
     private static long toLong(Object o) {
+        if (o == null) return 0L;
         try {
             if (o instanceof Long) return (Long) o;
             if (o instanceof Integer) return ((Integer) o).longValue();
             if (o instanceof Double) return ((Double) o).longValue();
-            return Long.parseLong(String.valueOf(o));
-        } catch (Exception e) { return 0L; }
+            if (o instanceof Float) return ((Float) o).longValue();
+            String cleaned = String.valueOf(o).replace(",", "").trim();
+            if (cleaned.isEmpty()) return 0L;
+            return Long.parseLong(cleaned);
+        } catch (Exception e) {
+            return 0L;
+        }
     }
 }
