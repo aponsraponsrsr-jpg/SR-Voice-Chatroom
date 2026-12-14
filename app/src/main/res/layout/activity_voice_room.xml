@@ -416,7 +416,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -500,7 +500,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -584,7 +584,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -668,7 +668,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -761,7 +761,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -845,7 +845,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -929,7 +929,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -1013,7 +1013,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -1097,7 +1097,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -1192,7 +1192,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -1276,7 +1276,7 @@
                         android:layout_height="20dp"
                         android:layout_gravity="bottom|end"
                         android:gravity="center"
-                        android:text="🔇"
+                        android:text="🎤"
                         android:textSize="11sp"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -1653,13 +1653,17 @@
             android:id="@+id/chatScrollView"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:fillViewport="false"
+            android:overScrollMode="ifContentScrolls"
+            android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/chatListContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@android:color/transparent"
+                android:minHeight="120dp"
                 android:orientation="vertical"
                 android:padding="8dp" />
         </ScrollView>
