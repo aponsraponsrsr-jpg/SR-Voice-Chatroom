@@ -4,52 +4,127 @@
       ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
       ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
       "$uid": {
-        ".read": "auth != null && auth.uid == $uid",
+        ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
         "profileId": {
           ".read": true,
           ".write": "auth != null && auth.uid == $uid && (!data.exists() || data.val() == newData.val())"
         },
-        "displayId": { ".read": true, ".write": "auth != null && auth.uid == $uid" },
-        "coins": { ".read": "auth != null && auth.uid == $uid", ".write": false },
-        "$other": { ".write": "auth != null && auth.uid == $uid" }
+        "displayId": {
+          ".read": true,
+          ".write": "auth != null && auth.uid == $uid && (!data.exists() || data.val() == newData.val())"
+        },
+        "coins": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "coinBalance": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "walletCoins": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "sendingCoins": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "points": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "vipLevel": {
+          ".read": true,
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        },
+        "$other": {
+          ".write": "auth != null && auth.uid == $uid"
+        }
       }
     },
     "profileIds": {
       ".read": true,
       "$profileId": {
         ".read": true,
-        ".write": "auth != null && (!data.exists() || data.val() == auth.uid)"
+        ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || (data.exists() && data.val() == auth.uid) || root.child('admins').child(auth.uid).child('role').val() == 'admin')"
       }
     },
     "displayIds": {
       ".read": true,
       "$displayId": {
         ".read": true,
-        ".write": "auth != null && (!data.exists() || data.val() == newData.val())"
+        ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || (data.exists() && data.val() == auth.uid) || root.child('admins').child(auth.uid).child('role').val() == 'admin')"
       }
     },
     "profileIdToUid": {
-      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
-      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".read": "auth != null",
       "$id": {
-        ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || (data.exists() && data.val() == auth.uid) || root.child('admins').child(auth.uid).child('role').val() == 'admin')"
+      }
+    },
+    "uidToProfileId": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+        ".write": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')"
       }
     },
     "rooms": {
       ".read": true,
       "$profileId": {
         ".read": true,
-        ".write": "auth != null && root.child('profileIds').child($profileId).val() == auth.uid",
+        ".write": "auth != null && (root.child('profileIds').child($profileId).val() == auth.uid || root.child('profileIdToUid').child($profileId).val() == auth.uid || root.child('users').child(auth.uid).child('profileId').val() == $profileId || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
         ".validate": "newData.hasChildren(['ownerProfileId']) && newData.child('ownerProfileId').val() == $profileId"
+      }
+    },
+    "active_rooms": {
+      ".read": true,
+      "$roomOwnerId": {
+        ".read": true,
+        ".write": "auth != null",
+        "chats": {
+          ".read": true,
+          "$chatId": {
+            ".read": true,
+            ".write": "auth != null && newData.exists()",
+            ".validate": "newData.hasChildren(['msg'])"
+          }
+        },
+        "seats": {
+          ".read": true,
+          "$seatKey": {
+            ".read": true,
+            ".write": "auth != null"
+          }
+        },
+        "online_users": {
+          ".read": true,
+          "$userKey": {
+            ".read": true,
+            ".write": "auth != null"
+          }
+        },
+        "gift_effects": {
+          ".read": true,
+          "$effectId": {
+            ".read": true,
+            ".write": "auth != null"
+          }
+        },
+        "ranking": {
+          ".read": true,
+          ".write": "auth != null"
+        }
       }
     },
     "game_state": {
       ".read": true,
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "game_rounds": {
       ".read": true,
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "game_bets": {
       ".read": true,
@@ -57,38 +132,38 @@
         ".read": true,
         "$betId": {
           ".read": true,
-          ".write": "auth != null && !data.exists() && (newData.child('profileId').val() == root.child('users').child(auth.uid).child('profileId').val() || newData.child('permanentId').val() == root.child('users').child(auth.uid).child('profileId').val()) && (newData.child('betAmount').val() == 1000 || newData.child('betAmount').val() == 5000 || newData.child('betAmount').val() == 10000 || newData.child('betAmount').val() == 100000)",
+          ".write": "auth != null && !data.exists() && (newData.child('profileId').val() == root.child('users').child(auth.uid).child('profileId').val() || newData.child('permanentId').val() == root.child('users').child(auth.uid).child('profileId').val()) && (newData.child('betAmount').val() == 1000 || newData.child('betAmount').val() == 5000 || newData.child('betAmount').val() == 10000 || newData.child('betAmount').val() == 100000) && newData.validate()",
           ".validate": "newData.hasChildren(['betAmount', 'slot', 'userName']) && newData.child('slot').val() >= 0 && newData.child('slot').val() <= 7"
         }
       }
     },
     "game_top3": {
       ".read": true,
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "game_history": {
       "$uid": {
-        ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid"
+        ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+        ".write": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')"
       }
     },
     "game_results": {
       ".read": true,
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "game_settlement": {
       ".read": "auth != null",
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "game_settlements": {
       ".read": "auth != null",
-      ".write": false,
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
       "$roundId": {
         ".read": "auth != null",
-        ".write": false,
+        ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
         "$profileId": {
           ".read": "auth != null",
-          ".write": false
+          ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
         }
       }
     },
@@ -102,7 +177,7 @@
     },
     "game_rtp": {
       ".read": "auth != null",
-      ".write": false
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
     },
     "companyWallet": {
       ".read": false,
@@ -112,7 +187,6 @@
       ".read": false,
       ".write": false
     },
-    "active_rooms": { ".read": true, ".write": false },
     "admins": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
