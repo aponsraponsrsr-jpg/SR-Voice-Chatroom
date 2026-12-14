@@ -132,7 +132,7 @@
         ".read": true,
         "$betId": {
           ".read": true,
-          ".write": "auth != null && !data.exists() && (newData.child('profileId').val() == root.child('users').child(auth.uid).child('profileId').val() || newData.child('permanentId').val() == root.child('users').child(auth.uid).child('profileId').val()) && (newData.child('betAmount').val() == 1000 || newData.child('betAmount').val() == 5000 || newData.child('betAmount').val() == 10000 || newData.child('betAmount').val() == 100000) && newData.validate()",
+          ".write": "auth != null && !data.exists() && (newData.child('profileId').val() == root.child('users').child(auth.uid).child('profileId').val() || newData.child('permanentId').val() == root.child('users').child(auth.uid).child('profileId').val()) && (newData.child('betAmount').val() == 1000 || newData.child('betAmount').val() == 5000 || newData.child('betAmount').val() == 10000 || newData.child('betAmount').val() == 100000)",
           ".validate": "newData.hasChildren(['betAmount', 'slot', 'userName']) && newData.child('slot').val() >= 0 && newData.child('slot').val() <= 7"
         }
       }
