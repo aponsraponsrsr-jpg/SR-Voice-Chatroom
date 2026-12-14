@@ -737,8 +737,26 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (s != -1) {
             toggleMute(s);
         } else {
-            Toast.makeText(this, "Tap any seat (+) to get on mic", Toast.LENGTH_SHORT).show();
+            int emptySeat = findFirstEmptySeat();
+            if (emptySeat != -1) {
+                takeSeat(emptySeat);
+            } else {
+                Toast.makeText(this, "All seats are full", Toast.LENGTH_SHORT).show();
+            }
         }
+    }
+
+    private int findFirstEmptySeat() {
+        boolean admin = amIOwner || amIAdmin;
+        for (int i = 0; i < seatCount; i++) {
+            String key = "seat_" + i;
+            String uid = seatUserId.get(key);
+            boolean locked = Boolean.TRUE.equals(seatLocked.get(key));
+            if ((uid == null || uid.isEmpty()) && (!locked || admin)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void syncMicButtonVisual() {
@@ -814,12 +832,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void recordAndRenderChatItem(String key, String category, String name, String photo, String co, String lv, String msg) {
-        if (key != null && !key.isEmpty()) {
-            if (renderedChatKeys.contains(key)) return;
-            renderedChatKeys.add(key);
-        }
-        storedChatItems.add(new StoredChatItem(key == null ? "" : key, category, name, photo, co, lv, msg));
-        if (storedChatItems.size() > 100) {
+        if (msg == null || msg.trim().isEmpty()) return;
+        String safeKey = (key == null || key.trim().isEmpty()) ? ("msg_" + System.currentTimeMillis() + "_" + storedChatItems.size()) : key.trim();
+        if (renderedChatKeys.contains(safeKey)) return;
+        renderedChatKeys.add(safeKey);
+
+        storedChatItems.add(new StoredChatItem(safeKey, category, name, photo, co, lv, msg));
+        if (storedChatItems.size() > 120) {
             StoredChatItem removed = storedChatItems.remove(0);
             if (!removed.key.isEmpty()) renderedChatKeys.remove(removed.key);
         }
@@ -924,6 +943,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         DatabaseReference newRef = activeRoomRef.child("chats").push();
         String pushKey = newRef.getKey() != null ? newRef.getKey() : ("local_" + now);
 
+        // Show immediately in current user's chat list and keep it across listener sync
         recordAndRenderChatItem(pushKey, "Chat", myName, curPhoto, myCountry, myLevel, cleanMsg);
 
         Map<String, Object> m = new HashMap<>();
@@ -937,9 +957,75 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("category", "Chat");
         m.put("msg", cleanMsg);
         m.put("time", now);
-        newRef.setValue(m).addOnFailureListener(e ->
-            Toast.makeText(VoiceRoomActivity.this, "Message send failed", Toast.LENGTH_SHORT).show()
-        );
+        newRef.setValue(m).addOnFailureListener(e -> {
+            Toast.makeText(VoiceRoomActivity.this, "Sync error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void listenChat() {
+        if (chatListener != null && chatQuery != null) {
+            try {
+                chatQuery.removeEventListener(chatListener);
+            } catch (Exception ignored) {}
+        }
+        // Listen to recent & live room chats reliably across devices regardless of clock skew
+        chatQuery = activeRoomRef.child("chats").limitToLast(50);
+        chatListener = new ChildEventListener() {
+            public void onChildAdded(@NonNull DataSnapshot sn, String p) {
+                if (!sn.exists()) return;
+                String key = sn.getKey();
+                if (key != null && renderedChatKeys.contains(key)) return;
+
+                Object rawTime = sn.child("time").getValue();
+                long t = 0L;
+                if (rawTime instanceof Number) t = ((Number) rawTime).longValue();
+                else if (rawTime != null) {
+                    try {
+                        t = Long.parseLong(String.valueOf(rawTime));
+                    } catch (Exception ignored) {}
+                }
+                // Skip stale historical messages older than 10 minutes before joining
+                if (t > 0 && t < (joinTime - 600_000L)) return;
+
+                String n = sn.child("senderName").getValue(String.class);
+                String ph = sn.child("senderPhoto").getValue(String.class);
+                String co = sn.child("senderCountry").getValue(String.class);
+                Object rawLv = sn.child("senderLevel").getValue();
+                String lv = rawLv == null ? "1" : String.valueOf(rawLv);
+                String msg = sn.child("msg").getValue(String.class);
+                String cat = sn.child("category").getValue(String.class);
+                if (n == null || n.trim().isEmpty()) n = "User";
+                if (msg == null) msg = "";
+                if (co == null) co = "";
+                if (lv.trim().isEmpty()) lv = "1";
+                if (TextUtils.isEmpty(cat)) {
+                    cat = (msg.startsWith("🎁") || sn.child("giftName").getValue() != null) ? "Gift" : "Chat";
+                }
+                if (msg.trim().isEmpty()) return;
+
+                recordAndRenderChatItem(key, cat, n, ph, co, lv, msg);
+            }
+
+            public void onChildChanged(@NonNull DataSnapshot s, String p) {}
+
+            public void onChildRemoved(@NonNull DataSnapshot s) {
+                String key = s.getKey();
+                if (key != null && renderedChatKeys.contains(key)) {
+                    renderedChatKeys.remove(key);
+                    for (int i = storedChatItems.size() - 1; i >= 0; i--) {
+                        if (key.equals(storedChatItems.get(i).key)) {
+                            storedChatItems.remove(i);
+                            break;
+                        }
+                    }
+                    rebuildFilteredChatList();
+                }
+            }
+
+            public void onChildMoved(@NonNull DataSnapshot s, String p) {}
+            public void onCancelled(@NonNull DatabaseError e) {}
+        };
+        chatQuery.addChildEventListener(chatListener);
     }
 
     private void setupRankingBanner() {
@@ -1193,57 +1279,66 @@ public class VoiceRoomActivity extends AppCompatActivity {
         boolean locked = Boolean.TRUE.equals(seatLocked.get(key));
         boolean mine = myId.equals(occ);
         boolean admin = amIOwner || amIAdmin;
-        List<String> opts = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
+        int currentMySeat = mySeat();
+
         if (empty) {
             if (locked && !admin) {
                 Toast.makeText(this, "This seat is Locked", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (mySeat() == -1) {
-                opts.add("On Mic");
-                acts.add(() -> takeSeat(idx));
-            } else {
-                opts.add("Change Seat");
-                acts.add(() -> changeSeat(mySeat(), idx));
+            // Instant seat join or instant seat switch when touching any empty seat
+            if (currentMySeat == -1) {
+                takeSeat(idx);
+            } else if (currentMySeat != idx) {
+                changeSeat(currentMySeat, idx);
             }
-            if (admin) {
-                opts.add("Invite");
-                acts.add(() -> inviteToSeat(idx));
-                opts.add(locked ? "Unlock Seat" : "Lock Seat");
-                acts.add(() -> toggleLock(idx));
-            }
-        } else if (mine) {
+            return;
+        }
+
+        if (mine) {
             boolean mu = Boolean.TRUE.equals(seatMuted.get(key));
-            opts.add("Leave the Mic");
+            List<String> opts = new ArrayList<>();
+            List<Runnable> acts = new ArrayList<>();
+            opts.add("Leave Seat (Down)");
             acts.add(() -> leaveSeat(idx));
-            opts.add(mu ? "Unmute" : "Mute");
+            opts.add(mu ? "Unmute Mic" : "Mute Mic");
             acts.add(() -> toggleMute(idx));
             opts.add("Profile");
             acts.add(() -> openMiniProfile(myId, seatUserName.get(key) == null ? "User" : seatUserName.get(key), seatUserPhoto.get(key) == null ? "" : seatUserPhoto.get(key)));
-        } else {
-            final String fo = occ;
-            final String fn = seatUserName.get(key) == null ? "User" : seatUserName.get(key);
-            final String fp = seatUserPhoto.get(key) == null ? "" : seatUserPhoto.get(key);
-            boolean mu = Boolean.TRUE.equals(seatMuted.get(key));
-            if (admin) {
-                opts.add("Profile");
-                acts.add(() -> openMiniProfile(fo, fn, fp));
-                opts.add(mu ? "Unmute" : "Mute");
-                acts.add(() -> toggleMute(idx));
-                opts.add("Kick");
-                acts.add(() -> kickSeat(idx));
-                opts.add(locked ? "Unlock Seat" : "Lock Seat");
-                acts.add(() -> toggleLock(idx));
-            } else {
-                opts.add("Profile");
-                acts.add(() -> openMiniProfile(fo, fn, fp));
-            }
-            opts.add("🎁 Send Gift");
-            acts.add(() -> openGiftDialog(fo, fn));
+            new AlertDialog.Builder(this)
+                .setTitle("Seat " + (idx + 1) + " - You")
+                .setItems(opts.toArray(new String[0]), (d, w) -> acts.get(w).run())
+                .setNegativeButton("Cancel", null)
+                .show();
+            return;
         }
-        if (opts.isEmpty()) return;
-        new AlertDialog.Builder(this).setTitle("Seat " + (idx + 1) + (empty ? " - Empty" : " - " + seatUserName.get(key))).setItems(opts.toArray(new String[0]), (d, w) -> acts.get(w).run()).setNegativeButton("Cancel", null).show();
+
+        final String fo = occ;
+        final String fn = seatUserName.get(key) == null ? "User" : seatUserName.get(key);
+        final String fp = seatUserPhoto.get(key) == null ? "" : seatUserPhoto.get(key);
+        boolean mu = Boolean.TRUE.equals(seatMuted.get(key));
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        if (admin) {
+            opts.add("Profile");
+            acts.add(() -> openMiniProfile(fo, fn, fp));
+            opts.add(mu ? "Unmute" : "Mute");
+            acts.add(() -> toggleMute(idx));
+            opts.add("Kick");
+            acts.add(() -> kickSeat(idx));
+            opts.add(locked ? "Unlock Seat" : "Lock Seat");
+            acts.add(() -> toggleLock(idx));
+        } else {
+            opts.add("Profile");
+            acts.add(() -> openMiniProfile(fo, fn, fp));
+        }
+        opts.add("🎁 Send Gift");
+        acts.add(() -> openGiftDialog(fo, fn));
+        new AlertDialog.Builder(this)
+            .setTitle("Seat " + (idx + 1) + " - " + fn)
+            .setItems(opts.toArray(new String[0]), (d, w) -> acts.get(w).run())
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void takeSeat(int idx) {
@@ -1252,8 +1347,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
             Toast.makeText(this, "This seat is Locked", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (mySeat() != -1 && mySeat() != idx) {
-            changeSeat(mySeat(), idx);
+        int existingSeat = mySeat();
+        if (existingSeat != -1 && existingSeat != idx) {
+            changeSeat(existingSeat, idx);
             return;
         }
         String ph = getMyPhoto();
@@ -1279,15 +1375,17 @@ public class VoiceRoomActivity extends AppCompatActivity {
         sRef.setValue(m).addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 sRef.onDisconnect().removeValue();
-                Toast.makeText(VoiceRoomActivity.this, "You are on Seat " + (idx + 1) + " - Mic Active", Toast.LENGTH_SHORT).show();
+                Toast.makeText(VoiceRoomActivity.this, "Seat " + (idx + 1) + " - Mic ON", Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(VoiceRoomActivity.this, "Could not take seat", Toast.LENGTH_SHORT).show();
+                Toast.makeText(VoiceRoomActivity.this, "Seat update failed", Toast.LENGTH_SHORT).show();
             }
         });
     }
 
-    private void changeSeat(int o, int n) {
-        String ok = "seat_" + o, nk = "seat_" + n;
+    private void changeSeat(int oldIdx, int newIdx) {
+        if (oldIdx == newIdx) return;
+        String ok = "seat_" + oldIdx;
+        String nk = "seat_" + newIdx;
         if (Boolean.TRUE.equals(seatLocked.get(nk)) && !amIOwner && !amIAdmin) {
             Toast.makeText(this, "This seat is Locked", Toast.LENGTH_SHORT).show();
             return;
@@ -1295,10 +1393,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         String ph = getMyPhoto();
         String activeName = (myName == null || myName.trim().isEmpty()) ? "User" : myName.trim();
 
+        // Immediately clear old seat and move user to new seat in local state
         seatUserId.remove(ok);
         seatUserName.remove(ok);
         seatUserPhoto.remove(ok);
         seatMuted.remove(ok);
+
         seatUserId.put(nk, myId);
         seatUserName.put(nk, activeName);
         seatUserPhoto.put(nk, ph);
@@ -1306,8 +1406,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         updateSeatsUI();
         syncMicButtonVisual();
 
+        // Atomically clear old seat and write new seat in Realtime Database
         Map<String, Object> up = new HashMap<>();
-        up.put("seats/" + ok, null);
+        up.put(ok, null);
+
         Map<String, Object> m = new HashMap<>();
         m.put("userId", myId);
         m.put("name", activeName);
@@ -1316,13 +1418,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("locked", Boolean.TRUE.equals(seatLocked.get(nk)));
         m.put("liveShowCoins", 0);
         m.put("joinedAt", System.currentTimeMillis());
-        up.put("seats/" + nk, m);
+        up.put(nk, m);
 
         activeRoomRef.child("seats").child(ok).onDisconnect().cancel();
-        activeRoomRef.updateChildren(up).addOnCompleteListener(task -> {
+        activeRoomRef.child("seats").updateChildren(up).addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 activeRoomRef.child("seats").child(nk).onDisconnect().removeValue();
-                Toast.makeText(VoiceRoomActivity.this, "Moved to Seat " + (n + 1), Toast.LENGTH_SHORT).show();
+                Toast.makeText(VoiceRoomActivity.this, "Moved Seat " + (oldIdx + 1) + " → " + (newIdx + 1), Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(VoiceRoomActivity.this, "Seat change failed", Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -1338,7 +1442,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         DatabaseReference sRef = activeRoomRef.child("seats").child(key);
         sRef.onDisconnect().cancel();
         sRef.removeValue();
-        Toast.makeText(this, "Left the Mic", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Left Seat " + (i + 1), Toast.LENGTH_SHORT).show();
     }
 
     private void kickSeat(int i) {
@@ -2008,71 +2112,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         lay.addView(row);
         d.setContentView(lay);
         d.show();
-    }
-
-    private void listenChat() {
-        if (chatListener != null && chatQuery != null) {
-            try {
-                chatQuery.removeEventListener(chatListener);
-            } catch (Exception ignored) {}
-        }
-        long queryStart = Math.max(0L, joinTime - 3000L);
-        chatQuery = activeRoomRef.child("chats").orderByChild("time").startAt(queryStart);
-        chatListener = new ChildEventListener() {
-            public void onChildAdded(@NonNull DataSnapshot sn, String p) {
-                if (!sn.exists()) return;
-                String key = sn.getKey();
-                if (key != null && renderedChatKeys.contains(key)) return;
-
-                Object rawTime = sn.child("time").getValue();
-                long t = 0L;
-                if (rawTime instanceof Number) t = ((Number) rawTime).longValue();
-                else if (rawTime != null) {
-                    try {
-                        t = Long.parseLong(String.valueOf(rawTime));
-                    } catch (Exception ignored) {}
-                }
-                if (t > 0 && t < queryStart) return;
-
-                String n = sn.child("senderName").getValue(String.class);
-                String ph = sn.child("senderPhoto").getValue(String.class);
-                String co = sn.child("senderCountry").getValue(String.class);
-                Object rawLv = sn.child("senderLevel").getValue();
-                String lv = rawLv == null ? "1" : String.valueOf(rawLv);
-                String msg = sn.child("msg").getValue(String.class);
-                String cat = sn.child("category").getValue(String.class);
-                if (n == null || n.trim().isEmpty()) n = "User";
-                if (msg == null) msg = "";
-                if (co == null) co = "";
-                if (lv.trim().isEmpty()) lv = "1";
-                if (TextUtils.isEmpty(cat)) {
-                    cat = (msg.startsWith("🎁") || sn.child("giftName").getValue() != null) ? "Gift" : "Chat";
-                }
-                if (msg.trim().isEmpty()) return;
-
-                recordAndRenderChatItem(key, cat, n, ph, co, lv, msg);
-            }
-
-            public void onChildChanged(@NonNull DataSnapshot s, String p) {}
-
-            public void onChildRemoved(@NonNull DataSnapshot s) {
-                String key = s.getKey();
-                if (key != null && renderedChatKeys.contains(key)) {
-                    renderedChatKeys.remove(key);
-                    for (int i = storedChatItems.size() - 1; i >= 0; i--) {
-                        if (key.equals(storedChatItems.get(i).key)) {
-                            storedChatItems.remove(i);
-                            break;
-                        }
-                    }
-                    rebuildFilteredChatList();
-                }
-            }
-
-            public void onChildMoved(@NonNull DataSnapshot s, String p) {}
-            public void onCancelled(@NonNull DatabaseError e) {}
-        };
-        chatQuery.addChildEventListener(chatListener);
     }
 
     private void openOnlineList() {
