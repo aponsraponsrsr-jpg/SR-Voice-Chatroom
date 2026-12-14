@@ -1,134 +1,224 @@
 package com.sr.voicechat;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class ChatRoomActivity extends AppCompatActivity {
 
-    Button btnMic, btnGame, btnGift;
-    TextView txtSeatShow;
-    boolean isMicOn = false;
+    private Button btnMic, btnGame, btnGift;
+    private TextView txtSeatShow;
+    private boolean isMicOn = false;
 
-    // Tomar ager Login System thekei asbe - Ekhane karo ID / Name likha nai
-    String roomId = "";
-    int mySeatNo = -1;
-    String myUid = "";
-    String myName = "Guest";
+    private String roomId = "";
+    private int mySeatNo = -1;
+    private String myUid = "";
+    private String myName = "Guest";
 
-    // Receiver - pore Seat e click kore change hobe
-    // Ekhon test er jonno nijer Seat e Gift jabe, Wallet kata + Show dekha jabe
-    String selectedReceiverUid = "";
-    int selectedReceiverSeatNo = -1;
-    String selectedReceiverName = "";
+    private String selectedReceiverUid = "";
+    private int selectedReceiverSeatNo = -1;
+    private String selectedReceiverName = "";
+
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat_room);
 
+        prefs = getSharedPreferences("SR_USER", MODE_PRIVATE);
+
         btnMic = findViewById(R.id.btnMic);
         btnGame = findViewById(R.id.btnGame);
         btnGift = findViewById(R.id.btnGift);
         txtSeatShow = findViewById(R.id.txtSeatShow);
 
-        // Room + Seat - Room List theke asbe
         if (getIntent() != null) {
-            if (getIntent().getStringExtra("roomId") != null)
-                roomId = getIntent().getStringExtra("roomId");
+            String extraRoomId = getIntent().getStringExtra("roomId");
+            if (TextUtils.isEmpty(extraRoomId)) {
+                extraRoomId = getIntent().getStringExtra("ROOM_ID");
+            }
+            if (!TextUtils.isEmpty(extraRoomId)) {
+                roomId = extraRoomId.trim();
+            }
+
             mySeatNo = getIntent().getIntExtra("seatNo", -1);
-            // Jodi onno Activity theke Receiver pathano hoy
-            if (getIntent().getStringExtra("receiverUid") != null)
-                selectedReceiverUid = getIntent().getStringExtra("receiverUid");
+
+            String extraReceiverUid = getIntent().getStringExtra("receiverUid");
+            if (!TextUtils.isEmpty(extraReceiverUid)) {
+                selectedReceiverUid = extraReceiverUid.trim();
+            }
             selectedReceiverSeatNo = getIntent().getIntExtra("receiverSeatNo", -1);
-            if (getIntent().getStringExtra("receiverName") != null)
-                selectedReceiverName = getIntent().getStringExtra("receiverName");
+
+            String extraReceiverName = getIntent().getStringExtra("receiverName");
+            if (!TextUtils.isEmpty(extraReceiverName)) {
+                selectedReceiverName = extraReceiverName.trim();
+            }
         }
 
-        // User - Tomar ager Gmail Login theke asbe
-        if (FirebaseAuth.getInstance().getCurrentUser() != null) {
-            myUid = FirebaseAuth.getInstance().getCurrentUser().getUid();
-            if (FirebaseAuth.getInstance().getCurrentUser().getDisplayName() != null)
-                myName = FirebaseAuth.getInstance().getCurrentUser().getDisplayName();
-        }
+        resolveCurrentUser();
 
-        // Default Receiver = Nijer Seat - pore Seat click e change korba
-        if (selectedReceiverUid.isEmpty()) {
+        if (TextUtils.isEmpty(selectedReceiverUid)) {
             selectedReceiverUid = myUid;
             selectedReceiverSeatNo = mySeatNo;
             selectedReceiverName = myName;
+        } else if (TextUtils.isEmpty(selectedReceiverName)) {
+            selectedReceiverName = "User";
         }
 
-        // Seat e bosle Show suru
-        if (!roomId.isEmpty() && mySeatNo != -1 && !myUid.isEmpty()) {
+        if (!TextUtils.isEmpty(roomId) && mySeatNo >= 0 && !TextUtils.isEmpty(myUid)) {
             SeatGiftManager.onUserSitOnSeat(roomId, mySeatNo, myUid, myName);
             SeatGiftManager.listenSeatShow(roomId, mySeatNo, (showCoins, isOccupied, banner) -> {
                 if (txtSeatShow != null) {
-                    if (!isOccupied) txtSeatShow.setText("");
-                    else if (showCoins > 0) txtSeatShow.setText(String.valueOf(showCoins));
-                    else txtSeatShow.setText("");
+                    if (!isOccupied || showCoins <= 0) {
+                        txtSeatShow.setText("");
+                    } else {
+                        txtSeatShow.setText(String.valueOf(showCoins));
+                    }
                 }
             });
         }
 
-        btnMic.setOnClickListener(v -> {
-            isMicOn = !isMicOn;
+        if (btnMic != null) {
             btnMic.setText(isMicOn ? "🎤 Mic ON" : "🎤 Mic OFF");
-        });
-
-        btnGame.setOnClickListener(v -> {
-            startActivity(new Intent(ChatRoomActivity.this, FruitPartyActivity.class));
-        });
-
-        // GIFT - FIXED - Age sudhu Toast chilo, ekhon GiftBox + Wallet khulbe
-        if (btnGift != null) btnGift.setOnClickListener(v -> {
-            if (myUid.isEmpty()) {
-                Toast.makeText(this, "Login koro age", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            // GiftBoxDialog - Upor e Wallet e Real Coin dekhabe
-            GiftBoxDialog.show(this, (giftName, giftAmount, giftEmoji) -> {
-                // Gift pick korle Receiver er kache pathabe
-                sendGiftToUser(selectedReceiverUid, selectedReceiverSeatNo, selectedReceiverName, giftAmount, giftName);
+            btnMic.setOnClickListener(v -> {
+                if (mySeatNo < 0) {
+                    Toast.makeText(this, "Age seat e bosun", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                isMicOn = !isMicOn;
+                btnMic.setText(isMicOn ? "🎤 Mic ON" : "🎤 Mic OFF");
+                Toast.makeText(this, isMicOn ? "Mic ON" : "Mic OFF", Toast.LENGTH_SHORT).show();
             });
-        });
+        }
+
+        if (btnGame != null) {
+            btnGame.setOnClickListener(v -> {
+                Intent gameIntent = new Intent(ChatRoomActivity.this, FruitPartyActivity.class);
+                gameIntent.putExtra("roomId", roomId);
+                gameIntent.putExtra("myUid", myUid);
+                gameIntent.putExtra("myName", myName);
+                startActivity(gameIntent);
+            });
+        }
+
+        if (btnGift != null) {
+            btnGift.setOnClickListener(v -> {
+                resolveCurrentUser();
+                if (TextUtils.isEmpty(myUid)) {
+                    Toast.makeText(this, "Login koro age", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String targetUid = TextUtils.isEmpty(selectedReceiverUid) ? myUid : selectedReceiverUid;
+                int targetSeat = selectedReceiverSeatNo >= 0 ? selectedReceiverSeatNo : mySeatNo;
+                String targetName = TextUtils.isEmpty(selectedReceiverName) ? myName : selectedReceiverName;
+
+                GiftBoxDialog.show(this, (giftName, giftAmount, giftEmoji) ->
+                    sendGiftToUser(targetUid, targetSeat, targetName, giftAmount, giftName)
+                );
+            });
+        }
+    }
+
+    private void resolveCurrentUser() {
+        try {
+            FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+            if (fu != null && !TextUtils.isEmpty(fu.getUid())) {
+                myUid = fu.getUid().trim();
+                if (!TextUtils.isEmpty(fu.getDisplayName())) {
+                    myName = fu.getDisplayName().trim();
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (prefs != null) {
+            String prefProfileId = prefs.getString("PROFILE_ID", "");
+            if (TextUtils.isEmpty(myUid) && !TextUtils.isEmpty(prefProfileId)) {
+                myUid = prefProfileId.trim();
+            }
+            String prefName = prefs.getString("USER_NAME", "");
+            if (!TextUtils.isEmpty(prefName) && ("Guest".equals(myName) || TextUtils.isEmpty(myName))) {
+                myName = prefName.trim();
+            }
+        }
+
+        if (TextUtils.isEmpty(myName)) {
+            myName = "Guest";
+        }
+    }
+
+    public void updateSelectedReceiver(String receiverUid, int receiverSeatNo, String receiverName) {
+        if (!TextUtils.isEmpty(receiverUid)) {
+            selectedReceiverUid = receiverUid.trim();
+        }
+        selectedReceiverSeatNo = receiverSeatNo;
+        selectedReceiverName = TextUtils.isEmpty(receiverName) ? "User" : receiverName.trim();
     }
 
     public void sendGiftToUser(String receiverUid, int receiverSeatNo, String receiverName, long giftAmount, String giftName) {
-        if (myUid.isEmpty()) {
+        resolveCurrentUser();
+        if (TextUtils.isEmpty(myUid)) {
             Toast.makeText(this, "Login koro age", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (receiverUid == null || receiverUid.isEmpty()) {
+        if (TextUtils.isEmpty(receiverUid)) {
             Toast.makeText(this, "Receiver select koro age", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (roomId.isEmpty()) {
+        if (TextUtils.isEmpty(roomId)) {
             Toast.makeText(this, "Room e dhuko age", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (giftAmount <= 0) {
+            Toast.makeText(this, "Valid gift amount select koro", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final String safeReceiverName = TextUtils.isEmpty(receiverName) ? "User" : receiverName.trim();
+        final String safeGiftName = TextUtils.isEmpty(giftName) ? "Gift" : giftName.trim();
 
         GiftManager.sendGift(myUid, receiverUid, giftAmount, new GiftManager.GiftCallback() {
-            @Override public void onSuccess(long sentAmount, long exchangeAdded, long newTargetTotal) {
-                SeatGiftManager.onGiftReceivedShowOnly(roomId, receiverSeatNo, myName, receiverName, sentAmount, giftName);
-                Toast.makeText(ChatRoomActivity.this, "Gift Sent: " + sentAmount + " Coins", Toast.LENGTH_SHORT).show();
+            @Override
+            public void onSuccess(long sentAmount, long exchangeAdded, long newTargetTotal) {
+                if (receiverSeatNo >= 0) {
+                    SeatGiftManager.onGiftReceivedShowOnly(
+                        roomId, receiverSeatNo, myName, safeReceiverName, sentAmount, safeGiftName
+                    );
+                }
+                Toast.makeText(
+                    ChatRoomActivity.this,
+                    "Gift Sent: " + sentAmount + " Coins (" + safeGiftName + ")",
+                    Toast.LENGTH_SHORT
+                ).show();
             }
-            @Override public void onFailed(String msg) {
-                Toast.makeText(ChatRoomActivity.this, msg, Toast.LENGTH_SHORT).show();
+
+            @Override
+            public void onFailed(String msg) {
+                Toast.makeText(
+                    ChatRoomActivity.this,
+                    TextUtils.isEmpty(msg) ? "Gift send failed" : msg,
+                    Toast.LENGTH_SHORT
+                ).show();
             }
         });
     }
 
-    @Override protected void onDestroy() {
+    @Override
+    protected void onDestroy() {
         super.onDestroy();
         try {
-            if (!roomId.isEmpty() && mySeatNo != -1) SeatGiftManager.onUserLeaveSeat(roomId, mySeatNo);
-        } catch (Exception e) {
-            // Ignore - Activity bondho hocche
+            if (!TextUtils.isEmpty(roomId) && mySeatNo >= 0) {
+                SeatGiftManager.onUserLeaveSeat(roomId, mySeatNo);
+            }
+        } catch (Exception ignored) {
+            // Activity closing
         }
     }
 }
