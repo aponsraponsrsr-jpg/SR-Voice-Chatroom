@@ -81,8 +81,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private int selectedGiftPrice = 10, selectedGiftCount = 1, seatCount = 10;
     private long myWalletBalance, myWalletUidNode, myWalletProfileNode, roomTotalCoins, joinTime;
     private String myFirebaseUid = "";
-    private ValueEventListener rankingTotalListener, myWalletListenerUid, myWalletListenerProfile, roomMetaListener, activeRoomMetaListener;
-    private ChildEventListener chatListener, giftEffectListener;
+    private ValueEventListener rankingTotalListener, myWalletListenerUid, myWalletListenerProfile, roomMetaListener, activeRoomMetaListener, seatsListener, onlineCountListener;
+    private ChildEventListener chatListener, giftEffectListener, entryListener;
     private Query chatQuery, giftEffectQuery;
     private TextView currentGiftBalanceView;
 
@@ -550,6 +550,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (onlinePill != null) onlinePill.setBackground(pillDrawable(0x88000000, 14f));
     }
 
+    @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
         setContentView(R.layout.activity_voice_room);
@@ -579,10 +580,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         String ir = getIntent().getStringExtra("ROOM_ID");
         String io = getIntent().getStringExtra("ROOM_OWNER_ID");
-        roomId = (ir != null && !ir.isEmpty()) ? ir : myId;
-        roomOwnerId = (io != null && !io.isEmpty()) ? io : roomId;
-        activeRoomRef = FirebaseDatabase.getInstance().getReference("active_rooms").child(roomOwnerId);
-        roomMetaRef = FirebaseDatabase.getInstance().getReference("rooms").child("room_" + roomOwnerId).child("meta");
+        roomId = (ir != null && !ir.trim().isEmpty()) ? ir.trim() : myId.trim();
+        roomOwnerId = (io != null && !io.trim().isEmpty()) ? io.trim() : roomId;
+
+        FirebaseDatabase db = FirebaseDatabase.getInstance();
+        activeRoomRef = db.getReference("active_rooms").child(roomOwnerId);
+        roomMetaRef = db.getReference("rooms").child("room_" + roomOwnerId).child("meta");
 
         tvRoomName = findViewById(R.id.tvRoomName);
         btnRoomSet = findViewById(R.id.btnRoomSet);
@@ -785,10 +788,29 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private void seedInitialWelcomeItem() {
         storedChatItems.clear();
         renderedChatKeys.clear();
-        String welcomeKey = "welcome_" + joinTime;
-        renderedChatKeys.add(welcomeKey);
-        storedChatItems.add(new StoredChatItem(welcomeKey, "Notice", "System", "", "", "1", "✨ Welcome to the voice room!"));
+        if (!TextUtils.isEmpty(currentAnnouncement)) {
+            String annKey = "room_ann_" + roomOwnerId + "_" + currentAnnouncement.hashCode();
+            renderedChatKeys.add(annKey);
+            storedChatItems.add(new StoredChatItem(annKey, "Notice", "Room Notice", "", "", "1", currentAnnouncement));
+        }
         rebuildFilteredChatList();
+    }
+
+    private void syncAnnouncementNotice(String announcement) {
+        String clean = announcement == null ? "" : announcement.trim();
+        currentAnnouncement = clean;
+        TextView notice = findViewById(R.id.roomNoticeBarText);
+        if (notice != null) {
+            if (!clean.isEmpty()) {
+                notice.setVisibility(View.VISIBLE);
+                notice.setText(clean);
+                notice.setBackgroundColor(0x00000000);
+                notice.setShadowLayer(8, 0, 2, 0xFF000000);
+            } else {
+                notice.setVisibility(View.GONE);
+                notice.setText("");
+            }
+        }
     }
 
     private void recordAndRenderChatItem(String key, String category, String name, String photo, String co, String lv, String msg) {
@@ -895,16 +917,18 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void sendRoomChatMessage(String msg) {
-        if (msg == null || msg.trim().isEmpty()) return;
+        if (msg == null || msg.trim().isEmpty() || activeRoomRef == null) return;
         String cleanMsg = msg.trim();
         String curPhoto = getMyPhoto();
+        long now = System.currentTimeMillis();
         DatabaseReference newRef = activeRoomRef.child("chats").push();
-        String pushKey = newRef.getKey() != null ? newRef.getKey() : ("local_" + System.currentTimeMillis());
+        String pushKey = newRef.getKey() != null ? newRef.getKey() : ("local_" + now);
 
-        // Render immediately for instant feedback and prevent duplicate when ChildEventListener echoes it back
         recordAndRenderChatItem(pushKey, "Chat", myName, curPhoto, myCountry, myLevel, cleanMsg);
 
         Map<String, Object> m = new HashMap<>();
+        m.put("roomId", roomId);
+        m.put("roomOwnerId", roomOwnerId);
         m.put("senderId", myId);
         m.put("senderName", myName);
         m.put("senderPhoto", curPhoto);
@@ -912,8 +936,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("senderLevel", myLevel);
         m.put("category", "Chat");
         m.put("msg", cleanMsg);
-        m.put("time", System.currentTimeMillis());
-        newRef.setValue(m);
+        m.put("time", now);
+        newRef.setValue(m).addOnFailureListener(e ->
+            Toast.makeText(VoiceRoomActivity.this, "Message send failed", Toast.LENGTH_SHORT).show()
+        );
     }
 
     private void setupRankingBanner() {
@@ -926,7 +952,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void listenRankingTotal() {
-        if (rankingTotalListener != null) {
+        if (rankingTotalListener != null && activeRoomRef != null) {
             try {
                 activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);
             } catch (Exception ignored) {}
@@ -1051,7 +1077,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void listenSeats() {
-        activeRoomRef.child("seats").addValueEventListener(new ValueEventListener() {
+        if (seatsListener != null && activeRoomRef != null) {
+            try {
+                activeRoomRef.child("seats").removeEventListener(seatsListener);
+            } catch (Exception ignored) {}
+        }
+        seatsListener = new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot snap) {
                 seatUserId.clear();
                 seatUserName.clear();
@@ -1089,7 +1120,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
             }
 
             public void onCancelled(@NonNull DatabaseError e) {}
-        });
+        };
+        activeRoomRef.child("seats").addValueEventListener(seatsListener);
     }
 
     private void updateSeatsUI() {
@@ -1242,10 +1274,16 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("locked", Boolean.TRUE.equals(seatLocked.get(key)));
         m.put("liveShowCoins", 0);
         m.put("joinedAt", System.currentTimeMillis());
+
         DatabaseReference sRef = activeRoomRef.child("seats").child(key);
-        sRef.setValue(m);
-        sRef.onDisconnect().removeValue();
-        Toast.makeText(this, "You are on Seat " + (idx + 1) + " - Mic Active", Toast.LENGTH_SHORT).show();
+        sRef.setValue(m).addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                sRef.onDisconnect().removeValue();
+                Toast.makeText(VoiceRoomActivity.this, "You are on Seat " + (idx + 1) + " - Mic Active", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(VoiceRoomActivity.this, "Could not take seat", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void changeSeat(int o, int n) {
@@ -1279,9 +1317,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("liveShowCoins", 0);
         m.put("joinedAt", System.currentTimeMillis());
         up.put("seats/" + nk, m);
-        activeRoomRef.updateChildren(up);
-        activeRoomRef.child("seats").child(nk).onDisconnect().removeValue();
-        Toast.makeText(this, "Moved to Seat " + (n + 1), Toast.LENGTH_SHORT).show();
+
+        activeRoomRef.child("seats").child(ok).onDisconnect().cancel();
+        activeRoomRef.updateChildren(up).addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                activeRoomRef.child("seats").child(nk).onDisconnect().removeValue();
+                Toast.makeText(VoiceRoomActivity.this, "Moved to Seat " + (n + 1), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void leaveSeat(int i) {
@@ -1292,7 +1335,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
         seatMuted.remove(key);
         updateSeatsUI();
         syncMicButtonVisual();
-        activeRoomRef.child("seats").child(key).removeValue();
+        DatabaseReference sRef = activeRoomRef.child("seats").child(key);
+        sRef.onDisconnect().cancel();
+        sRef.removeValue();
         Toast.makeText(this, "Left the Mic", Toast.LENGTH_SHORT).show();
     }
 
@@ -1572,6 +1617,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
         String tphoto = t.photo == null ? "" : t.photo;
         if (tphoto.isEmpty() && myId.equals(tid)) tphoto = getMyPhoto();
         Map<String, Object> gm = new HashMap<>();
+        gm.put("roomId", roomId);
+        gm.put("roomOwnerId", roomOwnerId);
         gm.put("senderId", myId);
         gm.put("senderName", myName);
         gm.put("senderPhoto", getMyPhoto());
@@ -1805,11 +1852,16 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void listenEntry() {
-        activeRoomRef.child("online_users").addChildEventListener(new ChildEventListener() {
+        if (entryListener != null && activeRoomRef != null) {
+            try {
+                activeRoomRef.child("online_users").removeEventListener(entryListener);
+            } catch (Exception ignored) {}
+        }
+        entryListener = new ChildEventListener() {
             public void onChildAdded(@NonNull DataSnapshot sn, String p) {
                 if (sn.getKey() == null || sn.getKey().equals(myId)) return;
                 String n = sn.child("name").getValue(String.class);
-                if (n == null) n = "User";
+                if (n == null || n.trim().isEmpty()) n = "User";
                 showVipEntry(sn.getKey(), n);
                 String entryKey = "entry_" + sn.getKey() + "_" + System.currentTimeMillis();
                 recordAndRenderChatItem(entryKey, "Notice", "System", "", "", "1", n + " entered the room");
@@ -1819,7 +1871,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
             public void onChildRemoved(@NonNull DataSnapshot s) {}
             public void onChildMoved(@NonNull DataSnapshot s, String p) {}
             public void onCancelled(@NonNull DatabaseError e) {}
-        });
+        };
+        activeRoomRef.child("online_users").addChildEventListener(entryListener);
     }
 
     private void showVipEntry(String uid, String name) {
@@ -1870,10 +1923,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("gender", myGender == null ? "" : myGender);
         m.put("level", myLevel);
         m.put("id", myId);
-        activeRoomRef.child("online_users").child(myId).setValue(m);
-        activeRoomRef.child("online_users").child(myId).onDisconnect().removeValue();
+        m.put("roomId", roomId);
+        m.put("roomOwnerId", roomOwnerId);
+        DatabaseReference userOnlineRef = activeRoomRef.child("online_users").child(myId);
+        userOnlineRef.setValue(m);
+        userOnlineRef.onDisconnect().removeValue();
     }
 
+    @Override
     protected void onResume() {
         super.onResume();
         try {
@@ -1883,14 +1940,22 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 u.put("photo", getMyPhoto());
                 u.put("level", myLevel);
                 u.put("id", myId);
-                activeRoomRef.child("online_users").child(myId).updateChildren(u);
-                activeRoomRef.child("online_users").child(myId).onDisconnect().removeValue();
+                u.put("roomId", roomId);
+                u.put("roomOwnerId", roomOwnerId);
+                DatabaseReference userOnlineRef = activeRoomRef.child("online_users").child(myId);
+                userOnlineRef.updateChildren(u);
+                userOnlineRef.onDisconnect().removeValue();
             }
         } catch (Exception ignored) {}
     }
 
     private void listenOnlineCount() {
-        activeRoomRef.child("online_users").addValueEventListener(new ValueEventListener() {
+        if (onlineCountListener != null && activeRoomRef != null) {
+            try {
+                activeRoomRef.child("online_users").removeEventListener(onlineCountListener);
+            } catch (Exception ignored) {}
+        }
+        onlineCountListener = new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
                 TextView tv = findViewById(R.id.textOnlineCount);
                 long cnt = Math.max(1L, sn.getChildrenCount());
@@ -1898,7 +1963,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
             }
 
             public void onCancelled(@NonNull DatabaseError e) {}
-        });
+        };
+        activeRoomRef.child("online_users").addValueEventListener(onlineCountListener);
     }
 
     private void openChatInput() {
@@ -1950,8 +2016,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 chatQuery.removeEventListener(chatListener);
             } catch (Exception ignored) {}
         }
-        // Start slightly before joinTime so messages sent right around entry are not dropped due to clock skew,
-        // while keeping older room history out when re-entering after exit.
         long queryStart = Math.max(0L, joinTime - 3000L);
         chatQuery = activeRoomRef.child("chats").orderByChild("time").startAt(queryStart);
         chatListener = new ChildEventListener() {
@@ -2266,10 +2330,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
         lay.addView(id);
         TextView ann = new TextView(this);
-        ann.setText(currentAnnouncement.isEmpty() ? "Welcome to Premium Voice Room" : currentAnnouncement);
+        ann.setText(currentAnnouncement.isEmpty() ? "" : currentAnnouncement);
         ann.setTextColor(0xFFAAAAAA);
         ann.setGravity(Gravity.CENTER);
-        lay.addView(ann);
+        if (!currentAnnouncement.isEmpty()) lay.addView(ann);
         Button rw = new Button(this);
         rw.setText("🏆 Reward Event");
         rw.setOnClickListener(x -> openReward());
@@ -2357,18 +2421,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
             }
             if (an != null) {
-                currentAnnouncement = an;
-                TextView notice = findViewById(R.id.roomNoticeBarText);
-                if (notice != null) {
-                    if (!an.isEmpty()) {
-                        notice.setVisibility(View.VISIBLE);
-                        notice.setText(an);
-                        notice.setBackgroundColor(0x00000000);
-                        notice.setShadowLayer(8, 0, 2, 0xFF000000);
-                    } else {
-                        notice.setVisibility(View.GONE);
-                    }
-                }
+                syncAnnouncementNotice(an);
             }
             if (th != null && !th.isEmpty()) applyTheme(th);
             if (lb != null && !lb.isEmpty()) selectedLabel = lb;
@@ -2455,17 +2508,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 if (roomTitleText != null) roomTitleText.setText(n);
             }
             if (ph != null && !ph.isEmpty() && !ph.equals("null") && !ph.startsWith("content://")) currentRoomPhotoUrl = ph;
-            if (an != null) currentAnnouncement = an;
             if (lb != null && !lb.isEmpty()) selectedLabel = lb;
             if (th != null && !th.isEmpty()) selectedTheme = th;
             if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
             if (!selectedTheme.isEmpty()) applyTheme(selectedTheme);
-            if (!currentAnnouncement.isEmpty()) {
-                TextView notice = findViewById(R.id.roomNoticeBarText);
-                if (notice != null) {
-                    notice.setVisibility(View.VISIBLE);
-                    notice.setText(currentAnnouncement);
-                }
+            if (an != null && !an.trim().isEmpty()) {
+                syncAnnouncementNotice(an.trim());
             }
         } catch (Exception ignored) {}
     }
@@ -2904,20 +2952,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
             if (fp == null) fp = "";
 
             currentRoomPhotoUrl = fp;
-            currentAnnouncement = na;
             if (tvRoomName != null) tvRoomName.setText(nn);
             if (roomTitleText != null) roomTitleText.setText(nn);
             if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
-
-            TextView notice = findViewById(R.id.roomNoticeBarText);
-            if (notice != null) {
-                if (!na.isEmpty()) {
-                    notice.setVisibility(View.VISIBLE);
-                    notice.setText(na);
-                } else {
-                    notice.setVisibility(View.GONE);
-                }
-            }
+            syncAnnouncementNotice(na);
             saveCache(nn, fp, na, selectedTheme, selectedLabel);
 
             Map<String, Object> map = new HashMap<>();
@@ -3018,10 +3056,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    private void openBottomGift() {
-        openGiftDialog(myId, myName);
-    }
-
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         try {
@@ -3029,6 +3064,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
         try {
             if (giftEffectListener != null && giftEffectQuery != null) giftEffectQuery.removeEventListener(giftEffectListener);
+        } catch (Exception ignored) {}
+        try {
+            if (entryListener != null && activeRoomRef != null) activeRoomRef.child("online_users").removeEventListener(entryListener);
+        } catch (Exception ignored) {}
+        try {
+            if (seatsListener != null && activeRoomRef != null) activeRoomRef.child("seats").removeEventListener(seatsListener);
+        } catch (Exception ignored) {}
+        try {
+            if (onlineCountListener != null && activeRoomRef != null) activeRoomRef.child("online_users").removeEventListener(onlineCountListener);
         } catch (Exception ignored) {}
         try {
             if (rankingTotalListener != null && activeRoomRef != null) activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);
@@ -3051,10 +3095,16 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (isExiting) {
             try {
                 int ms = mySeat();
-                if (ms != -1) activeRoomRef.child("seats").child("seat_" + ms).removeValue();
+                if (ms != -1) {
+                    DatabaseReference sRef = activeRoomRef.child("seats").child("seat_" + ms);
+                    sRef.onDisconnect().cancel();
+                    sRef.removeValue();
+                }
             } catch (Exception ignored) {}
             try {
-                activeRoomRef.child("online_users").child(myId).removeValue();
+                DatabaseReference uRef = activeRoomRef.child("online_users").child(myId);
+                uRef.onDisconnect().cancel();
+                uRef.removeValue();
             } catch (Exception ignored) {}
         }
     }
