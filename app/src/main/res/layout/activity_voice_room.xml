@@ -276,7 +276,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:paddingStart="8dp"
-            android:paddingTop="14dp"
+            android:paddingTop="12dp"
             android:paddingEnd="8dp"
             android:paddingBottom="2dp"
             android:weightSum="5">
@@ -292,29 +292,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_0"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_0"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_0"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -348,10 +348,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="1"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_0"
@@ -360,7 +360,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -376,29 +376,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_1"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_1"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_1"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -432,10 +432,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="2"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_1"
@@ -444,7 +444,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -460,29 +460,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_2"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_2"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_2"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -516,10 +516,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="3"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_2"
@@ -528,7 +528,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -544,29 +544,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_3"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_3"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_3"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -600,10 +600,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="4"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_3"
@@ -612,7 +612,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -628,29 +628,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_4"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_4"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_4"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -684,10 +684,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="5"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_4"
@@ -696,7 +696,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -707,7 +707,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp"
             android:weightSum="5">
 
             <LinearLayout
@@ -721,29 +724,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_5"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_5"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_5"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -777,10 +780,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="6"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_5"
@@ -789,7 +792,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -805,29 +808,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_6"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_6"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_6"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -861,10 +864,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="7"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_6"
@@ -873,7 +876,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -889,29 +892,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_7"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_7"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_7"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -945,10 +948,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="8"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_7"
@@ -957,7 +960,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -973,29 +976,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_8"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_8"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_8"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1029,10 +1032,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="9"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_8"
@@ -1041,7 +1044,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1057,29 +1060,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_9"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_9"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_9"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1113,10 +1116,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="10"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_9"
@@ -1125,7 +1128,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1137,7 +1140,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp"
             android:visibility="gone"
             android:weightSum="5">
 
@@ -1152,29 +1158,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_10"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_10"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_10"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1208,10 +1214,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="11"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_10"
@@ -1220,7 +1226,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1236,29 +1242,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_11"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_11"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_11"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1292,10 +1298,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="12"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_11"
@@ -1304,7 +1310,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1320,29 +1326,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_12"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_12"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_12"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1376,10 +1382,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="13"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_12"
@@ -1388,7 +1394,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1404,29 +1410,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_13"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_13"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_13"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1460,10 +1466,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="14"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_13"
@@ -1472,7 +1478,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1488,29 +1494,29 @@
 
                 <FrameLayout
                     android:id="@+id/seatFrame_14"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp">
+                    android:layout_width="58dp"
+                    android:layout_height="58dp">
 
                     <androidx.cardview.widget.CardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
                         android:layout_gravity="center"
                         app:cardBackgroundColor="#26FFFFFF"
-                        app:cardCornerRadius="28dp"
+                        app:cardCornerRadius="27dp"
                         app:cardElevation="4dp">
 
                         <ImageView
                             android:id="@+id/seatImg_14"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/seatLetter_14"
-                            android:layout_width="50dp"
-                            android:layout_height="50dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="@android:color/transparent"
                             android:gravity="center"
@@ -1544,10 +1550,10 @@
                     android:background="@android:color/transparent"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:paddingTop="4dp"
+                    android:paddingTop="3dp"
                     android:text="15"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/seatCoin_14"
@@ -1556,7 +1562,7 @@
                     android:gravity="center"
                     android:text="🪙 0"
                     android:textColor="#FFD700"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -1573,9 +1579,9 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:paddingStart="12dp"
-            android:paddingTop="8dp"
+            android:paddingTop="6dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="8dp"
+            android:paddingBottom="6dp"
             android:textColor="#FFD700"
             android:textSize="13sp"
             android:textStyle="bold"
@@ -1738,37 +1744,39 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
-        <!-- Compact Premium Inline Input Bar (Single-tap & Round Send Icon) -->
+        <!-- Compact Premium Inline Input Bar -->
         <LinearLayout
             android:id="@+id/chatPopupBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#CC121318"
+            android:background="#E6121318"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="6dp"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="10dp"
             android:visibility="gone">
 
             <EditText
                 android:id="@+id/inputChatMessage"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
-                android:background="#26FFFFFF"
+                android:background="#33FFFFFF"
                 android:hint="Type your words here..."
                 android:imeOptions="actionSend"
                 android:inputType="textCapSentences"
                 android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:textColor="#FFFFFF"
-                android:textColorHint="#B8B8C2"
-                android:textSize="13.5sp" />
+                android:textColorHint="#D0D0D8"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/btnChatOption"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="8dp"
                 android:background="#FFD700"
                 android:clickable="true"
