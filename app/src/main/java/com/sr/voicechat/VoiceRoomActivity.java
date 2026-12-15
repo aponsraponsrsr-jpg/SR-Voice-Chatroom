@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -19,6 +20,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -37,6 +39,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
@@ -68,7 +72,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private String roomId, roomOwnerId, myId, myName, myGender, myCountry, myPhoto, myLevel = "1";
     private boolean amIOwner, amIAdmin, isExiting, entryShowing;
-    private TextView tvRoomName, roomTitleText, roomInfoText, textRankingTotalCoins, textRoomRankNumber, txtEntryName, txtEntryVipName;
+    private TextView tvRoomName, roomTitleText, roomInfoText, textRankingTotalCoins, textRoomRankNumber, txtEntryName, txtEntryVipName, roomNoticeBarText;
     private ImageView roomHeaderProfileImg, roomHeaderHeadwearImg, imgRoomBackground, imgEntryVip;
     private Button btnRoomSet, btnRoomEdit;
     private View layoutOwnerTools, layoutEntryEffect, layoutRankingBanner, layoutRankPositionPill, chatPopupBar, bottomBarContainer;
@@ -108,16 +112,18 @@ public class VoiceRoomActivity extends AppCompatActivity {
         final String name;
         final String photo;
         final String country;
+        final String gender;
         final String level;
         final String msg;
 
-        StoredChatItem(String key, String category, String senderId, String name, String photo, String country, String level, String msg) {
+        StoredChatItem(String key, String category, String senderId, String name, String photo, String country, String gender, String level, String msg) {
             this.key = key;
             this.category = category;
             this.senderId = senderId;
             this.name = name;
             this.photo = photo;
             this.country = country;
+            this.gender = gender;
             this.level = level;
             this.msg = msg;
         }
@@ -175,6 +181,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);
         gd.setStroke((int) dp(strokeWidthDp), strokeColor);
+        gd.setCornerRadius(dp(radiusDp));
+        return gd;
+    }
+
+    private GradientDrawable gradientPillDrawable(int startColor, int endColor, float radiusDp) {
+        GradientDrawable gd = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{startColor, endColor}
+        );
         gd.setCornerRadius(dp(radiusDp));
         return gd;
     }
@@ -428,11 +443,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
             return;
         }
         try {
-            if (url.trim().startsWith("http")) Glide.with(this).load(url).circleCrop().into(iv);
-            else if (url.trim().startsWith("content://") || url.trim().startsWith("file://")) Glide.with(this).load(Uri.parse(url.trim())).circleCrop().into(iv);
+            if (url.trim().startsWith("http")) Glide.with(this).load(url.trim()).dontAnimate().circleCrop().into(iv);
+            else if (url.trim().startsWith("content://") || url.trim().startsWith("file://")) Glide.with(this).load(Uri.parse(url.trim())).dontAnimate().circleCrop().into(iv);
             else {
                 byte[] b = Base64.decode(url.trim(), Base64.DEFAULT);
-                Glide.with(this).load(b).circleCrop().into(iv);
+                Glide.with(this).load(b).dontAnimate().circleCrop().into(iv);
             }
         } catch (Exception ignored) {}
     }
@@ -445,7 +460,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         iv.setVisibility(View.VISIBLE);
         try {
-            if (url.trim().startsWith("http") || url.trim().startsWith("content://") || url.trim().startsWith("file://")) Glide.with(this).load(url.trim()).into(iv);
+            if (url.trim().startsWith("http") || url.trim().startsWith("content://") || url.trim().startsWith("file://")) Glide.with(this).load(url.trim()).dontAnimate().into(iv);
             else {
                 byte[] b = Base64.decode(url.trim(), Base64.DEFAULT);
                 Bitmap bmp = BitmapFactory.decodeByteArray(b, 0, b.length);
@@ -463,11 +478,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
             lt.setVisibility(View.GONE);
             iv.setVisibility(View.VISIBLE);
             try {
-                if (photo.trim().startsWith("http")) Glide.with(this).load(photo.trim()).circleCrop().into(iv);
-                else if (photo.trim().startsWith("content://") || photo.trim().startsWith("file://")) Glide.with(this).load(Uri.parse(photo.trim())).circleCrop().into(iv);
+                if (photo.trim().startsWith("http")) Glide.with(this).load(photo.trim()).dontAnimate().circleCrop().into(iv);
+                else if (photo.trim().startsWith("content://") || photo.trim().startsWith("file://")) Glide.with(this).load(Uri.parse(photo.trim())).dontAnimate().circleCrop().into(iv);
                 else {
                     byte[] b = Base64.decode(photo.trim(), Base64.DEFAULT);
-                    Glide.with(this).load(b).circleCrop().into(iv);
+                    Glide.with(this).load(b).dontAnimate().circleCrop().into(iv);
                 }
             } catch (Exception e) {
                 iv.setVisibility(View.GONE);
@@ -519,7 +534,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             } catch (Exception e) {
                 pickedRoomPhotoBase64 = null;
             }
-            if (dialogRoomPhoto != null) Glide.with(this).load(uri).circleCrop().into(dialogRoomPhoto);
+            if (dialogRoomPhoto != null) Glide.with(this).load(uri).dontAnimate().circleCrop().into(dialogRoomPhoto);
         }
     });
 
@@ -535,17 +550,34 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void applyTheme(String th) {
-        selectedTheme = th;
+        selectedTheme = (th == null || th.trim().isEmpty()) ? "Desert Sunset" : th.trim();
         if (imgRoomBackground == null) return;
-        String url = themeUrl(th);
+        final String url = themeUrl(selectedTheme);
+        imgRoomBackground.setVisibility(View.VISIBLE);
+        imgRoomBackground.setAlpha(1f);
+
         if (url.isEmpty()) {
+            try {
+                Glide.with(this).clear(imgRoomBackground);
+            } catch (Exception ignored) {}
             imgRoomBackground.setImageDrawable(null);
             imgRoomBackground.setBackgroundColor(0xFF140F1E);
+            imgRoomBackground.invalidate();
             return;
         }
-        try {
-            Glide.with(this).load(url).centerCrop().into(imgRoomBackground);
-        } catch (Exception ignored) {}
+
+        imgRoomBackground.post(() -> {
+            if (isFinishing() || isDestroyed() || imgRoomBackground == null) return;
+            try {
+                Glide.with(VoiceRoomActivity.this)
+                    .load(url)
+                    .dontAnimate()
+                    .centerCrop()
+                    .into(imgRoomBackground);
+                imgRoomBackground.requestLayout();
+                imgRoomBackground.invalidate();
+            } catch (Exception ignored) {}
+        });
     }
 
     private void stylePremiumChrome() {
@@ -597,12 +629,46 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         TextView sendInline = findViewById(R.id.btnChatOption);
         if (sendInline != null) sendInline.setBackground(pillDrawable(0xFFF5C344, 20f));
+
+        if (roomNoticeBarText != null) {
+            roomNoticeBarText.setBackground(strokePillDrawable(0x88241A12, 0x77F5C344, 1f, 12f));
+            roomNoticeBarText.setPadding((int) dp(12), (int) dp(7), (int) dp(12), (int) dp(7));
+            roomNoticeBarText.setTextColor(0xFFFFE082);
+            roomNoticeBarText.setTextSize(12.5f);
+            roomNoticeBarText.setTypeface(null, Typeface.BOLD);
+        }
+    }
+
+    private void setupKeyboardLift() {
+        try {
+            if (getWindow() != null) {
+                getWindow().setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                );
+            }
+        } catch (Exception ignored) {}
+
+        View root = findViewById(android.R.id.content);
+        if (root != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+                int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                int sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+                int padBottom = Math.max(imeBottom, sysBottom);
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), padBottom);
+                if (imeBottom > 0 && chatScrollView != null) {
+                    chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
+                }
+                return insets;
+            });
+        }
     }
 
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
         setContentView(R.layout.activity_voice_room);
+        setupKeyboardLift();
+
         joinTime = System.currentTimeMillis();
         chatSessionStartTime = joinTime;
         prefs = getSharedPreferences("SR_USER", MODE_PRIVATE);
@@ -650,6 +716,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatListContainer = findViewById(R.id.chatListContainer);
         chatScrollView = findViewById(R.id.chatScrollView);
         imgRoomBackground = findViewById(R.id.imgRoomBackground);
+        roomNoticeBarText = findViewById(R.id.roomNoticeBarText);
         layoutEntryEffect = findViewById(R.id.layoutEntryEffect);
         imgEntryVip = findViewById(R.id.imgEntryVip);
         txtEntryName = findViewById(R.id.txtEntryName);
@@ -778,26 +845,27 @@ public class VoiceRoomActivity extends AppCompatActivity {
         listenGiftEffects();
         listenOnlineCount();
     }
-
     private void showChatPopupInstant() {
         if (chatPopupBar == null) {
             openChatInput();
             return;
         }
-        chatPopupBar.setVisibility(View.VISIBLE);
         if (bottomBarContainer != null) bottomBarContainer.setVisibility(View.GONE);
+        chatPopupBar.setVisibility(View.VISIBLE);
+        chatPopupBar.bringToFront();
         if (chatScrollView != null) {
             chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
         }
         EditText inputInline = findViewById(R.id.inputChatMessage);
         if (inputInline != null) {
             inputInline.requestFocus();
-            inputInline.post(() -> {
+            inputInline.postDelayed(() -> {
                 try {
                     InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                    if (imm != null) imm.showSoftInput(inputInline, InputMethodManager.SHOW_IMPLICIT);
+                    if (imm != null) imm.showSoftInput(inputInline, InputMethodManager.SHOW_FORCED);
                 } catch (Exception ignored) {}
-            });
+                if (chatScrollView != null) chatScrollView.fullScroll(View.FOCUS_DOWN);
+            }, 120);
         }
     }
 
@@ -890,32 +958,32 @@ public class VoiceRoomActivity extends AppCompatActivity {
         renderedChatKeys.clear();
         String joinKey = "self_join_" + myId + "_" + chatSessionStartTime;
         renderedChatKeys.add(joinKey);
-        storedChatItems.add(new StoredChatItem(joinKey, "Chat", myId, myName, getMyPhoto(), myCountry, myLevel, "joined the room"));
-        if (!TextUtils.isEmpty(currentAnnouncement)) {
-            String annKey = "room_ann_" + roomOwnerId + "_" + currentAnnouncement.hashCode();
-            renderedChatKeys.add(annKey);
-            storedChatItems.add(new StoredChatItem(annKey, "Chat", roomOwnerId, "Announcement", currentRoomPhotoUrl, "", "1", currentAnnouncement));
-        }
+        storedChatItems.add(new StoredChatItem(joinKey, "Chat", myId, myName, getMyPhoto(), myCountry, myGender, myLevel, "joined the room"));
         rebuildFilteredChatList();
     }
 
     private void syncAnnouncementNotice(String announcement) {
         String clean = announcement == null ? "" : announcement.trim();
-        boolean changed = !clean.equals(currentAnnouncement);
         currentAnnouncement = clean;
-        TextView legacyNotice = findViewById(R.id.roomNoticeBarText);
-        if (legacyNotice != null) legacyNotice.setVisibility(View.GONE);
 
-        if (changed) {
-            if (!clean.isEmpty()) {
-                String annKey = "room_ann_" + roomOwnerId + "_" + clean.hashCode();
-                if (!renderedChatKeys.contains(annKey)) {
-                    renderedChatKeys.add(annKey);
-                    storedChatItems.add(new StoredChatItem(annKey, "Chat", roomOwnerId, "Announcement", currentRoomPhotoUrl, "", "1", clean));
-                }
+        if (roomNoticeBarText != null) {
+            if (clean.isEmpty()) {
+                roomNoticeBarText.setText("");
+                roomNoticeBarText.setVisibility(View.GONE);
+            } else {
+                roomNoticeBarText.setText("📢 " + clean);
+                roomNoticeBarText.setVisibility(View.VISIBLE);
+                roomNoticeBarText.setOnClickListener(v -> openHeaderPopup());
             }
-            rebuildFilteredChatList();
         }
+
+        for (int i = storedChatItems.size() - 1; i >= 0; i--) {
+            if ("Announcement".equals(storedChatItems.get(i).name)) {
+                StoredChatItem old = storedChatItems.remove(i);
+                renderedChatKeys.remove(old.key);
+            }
+        }
+        rebuildFilteredChatList();
     }
 
     private boolean matchesFilter(String category) {
@@ -926,19 +994,20 @@ public class VoiceRoomActivity extends AppCompatActivity {
         return true;
     }
 
-    private void recordAndRenderChatItem(String key, String category, String senderId, String name, String photo, String co, String lv, String msg) {
+    private void recordAndRenderChatItem(String key, String category, String senderId, String name, String photo, String co, String gender, String lv, String msg) {
         if (msg == null || msg.trim().isEmpty()) return;
+        if ("Announcement".equals(name)) return;
         String safeKey = (key == null || key.trim().isEmpty()) ? ("msg_" + System.currentTimeMillis() + "_" + storedChatItems.size()) : key.trim();
         if (renderedChatKeys.contains(safeKey)) return;
         renderedChatKeys.add(safeKey);
 
-        storedChatItems.add(new StoredChatItem(safeKey, category, senderId, name, photo, co, lv, msg));
+        storedChatItems.add(new StoredChatItem(safeKey, category, senderId, name, photo, co, gender, lv, msg));
         if (storedChatItems.size() > 120) {
             StoredChatItem removed = storedChatItems.remove(0);
             if (!removed.key.isEmpty()) renderedChatKeys.remove(removed.key);
         }
         if (matchesFilter(category)) {
-            addChatRowToContainer(category, senderId, name, photo, co, lv, msg);
+            addChatRowToContainer(category, senderId, name, photo, co, gender, lv, msg);
         }
     }
 
@@ -947,7 +1016,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatListContainer.removeAllViews();
         for (StoredChatItem item : storedChatItems) {
             if (matchesFilter(item.category)) {
-                addChatRowToContainer(item.category, item.senderId, item.name, item.photo, item.country, item.level, item.msg);
+                addChatRowToContainer(item.category, item.senderId, item.name, item.photo, item.country, item.gender, item.level, item.msg);
             }
         }
         if (chatScrollView != null) {
@@ -955,12 +1024,35 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 
-    private void addChatRowToContainer(String category, String senderId, String n, String ph, String co, String lv, String msg) {
+    private String genderBadgeText(String gender, String lv) {
+        String sym = "♂";
+        if (gender != null) {
+            String g = gender.trim().toLowerCase(Locale.ROOT);
+            if (g.startsWith("f") || g.contains("girl") || g.contains("female") || g.contains("মহিলা") || g.contains("নারী")) {
+                sym = "♀";
+            }
+        }
+        String safeLv = (lv == null || lv.trim().isEmpty()) ? "1" : lv.trim();
+        return sym + " " + safeLv;
+    }
+
+    private int genderBadgeColor(String gender) {
+        if (gender != null) {
+            String g = gender.trim().toLowerCase(Locale.ROOT);
+            if (g.startsWith("f") || g.contains("girl") || g.contains("female") || g.contains("মহিলা") || g.contains("নারী")) {
+                return 0xFFEC407A;
+            }
+        }
+        return 0xFF2998FF;
+    }
+
+    private void addChatRowToContainer(String category, String senderId, String n, String ph, String co, String gender, String lv, String msg) {
         if (chatListContainer == null) return;
         chatListContainer.setVisibility(View.VISIBLE);
         if (chatScrollView != null) chatScrollView.setVisibility(View.VISIBLE);
 
-        // Compact join line matching demo: "<Name> : joined the room"
+        String safeName = (n == null || n.trim().isEmpty()) ? "User" : n.trim();
+
         if ("joined the room".equals(msg)) {
             LinearLayout joinPill = new LinearLayout(this);
             joinPill.setOrientation(LinearLayout.HORIZONTAL);
@@ -974,7 +1066,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             joinPill.setLayoutParams(jLp);
 
             TextView tvJoin = new TextView(this);
-            tvJoin.setText((n == null || n.isEmpty() ? "User" : n) + " : joined the room");
+            tvJoin.setText(safeName + " : joined the room");
             tvJoin.setTextColor(0xFF9EE6FF);
             tvJoin.setTextSize(12.5f);
             tvJoin.setTypeface(null, Typeface.BOLD);
@@ -985,38 +1077,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
             return;
         }
 
-        // Announcement card inside chat area
-        if ("Announcement".equals(n) && isRoomOwnerUser(senderId)) {
-            LinearLayout annCard = new LinearLayout(this);
-            annCard.setOrientation(LinearLayout.VERTICAL);
-            annCard.setPadding((int) dp(12), (int) dp(8), (int) dp(12), (int) dp(8));
-            annCard.setBackground(strokePillDrawable(0x882A1F14, 0x88F5C344, 1f, 14f));
-            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            aLp.bottomMargin = (int) dp(7);
-            annCard.setLayoutParams(aLp);
-
-            TextView annHdr = new TextView(this);
-            annHdr.setText("📢 Announcement");
-            annHdr.setTextColor(0xFFF5C344);
-            annHdr.setTextSize(11f);
-            annHdr.setTypeface(null, Typeface.BOLD);
-            annCard.addView(annHdr);
-
-            TextView annTxt = new TextView(this);
-            annTxt.setText(msg);
-            annTxt.setTextColor(0xFFFFFFFF);
-            annTxt.setTextSize(13f);
-            annTxt.setPadding(0, (int) dp(2), 0, 0);
-            annCard.addView(annTxt);
-
-            chatListContainer.addView(annCard);
-            scrollChatToBottom();
-            return;
-        }
-
-        // Standard Chat Row (Avatar + Name + Lv + Owner/Knight Badges + Bubble)
         LinearLayout outerRow = new LinearLayout(this);
         outerRow.setOrientation(LinearLayout.HORIZONTAL);
         outerRow.setGravity(Gravity.TOP);
@@ -1030,14 +1090,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams((int) dp(34), (int) dp(34));
         aLp.rightMargin = (int) dp(8);
         avatarWrap.setLayoutParams(aLp);
-        avatarWrap.setBackground(pillDrawable(0xFF4A4852, 17f));
+        avatarWrap.setBackground(pillDrawable(0xFF5A5256, 17f));
 
         TextView avatarLetter = new TextView(this);
         avatarLetter.setLayoutParams(new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
         avatarLetter.setGravity(Gravity.CENTER);
-        String safeName = (n == null || n.isEmpty()) ? "User" : n;
         avatarLetter.setText(safeName.substring(0, 1).toUpperCase(Locale.ROOT));
         avatarLetter.setTextColor(0xFFFFFFFF);
         avatarLetter.setTextSize(14f);
@@ -1064,37 +1123,37 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         TextView nameTv = new TextView(this);
         nameTv.setText(safeName);
-        nameTv.setTextColor(0xFFEAECEF);
-        nameTv.setTextSize(12.5f);
+        nameTv.setTextColor(0xFFFFFFFF);
+        nameTv.setTextSize(13f);
         nameTv.setTypeface(null, Typeface.BOLD);
         metaRow.addView(nameTv);
 
-        TextView lvBadge = new TextView(this);
-        lvBadge.setText("Lv." + (lv == null || lv.isEmpty() ? "1" : lv));
-        lvBadge.setTextColor(0xFFFFFFFF);
-        lvBadge.setTextSize(9.5f);
-        lvBadge.setTypeface(null, Typeface.BOLD);
-        lvBadge.setPadding((int) dp(6), (int) dp(1), (int) dp(6), (int) dp(1));
-        lvBadge.setBackground(pillDrawable(0xFF2196F3, 8f));
-        LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
+        TextView glBadge = new TextView(this);
+        glBadge.setText(genderBadgeText(gender, lv));
+        glBadge.setTextColor(0xFFFFFFFF);
+        glBadge.setTextSize(10f);
+        glBadge.setTypeface(null, Typeface.BOLD);
+        glBadge.setPadding((int) dp(7), (int) dp(1.5f), (int) dp(7), (int) dp(1.5f));
+        glBadge.setBackground(pillDrawable(genderBadgeColor(gender), 10f));
+        LinearLayout.LayoutParams glLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        lvLp.leftMargin = (int) dp(5);
-        lvBadge.setLayoutParams(lvLp);
-        metaRow.addView(lvBadge);
+        glLp.leftMargin = (int) dp(6);
+        glBadge.setLayoutParams(glLp);
+        metaRow.addView(glBadge);
 
         if (isRoomOwnerUser(senderId)) {
             TextView ownerBadge = new TextView(this);
             ownerBadge.setText("🏠 Owner");
-            ownerBadge.setTextColor(0xFF1A1200);
-            ownerBadge.setTextSize(9.5f);
+            ownerBadge.setTextColor(0xFFFFFFFF);
+            ownerBadge.setTextSize(10f);
             ownerBadge.setTypeface(null, Typeface.BOLD);
-            ownerBadge.setPadding((int) dp(6), (int) dp(1), (int) dp(6), (int) dp(1));
-            ownerBadge.setBackground(pillDrawable(0xFFF5C344, 8f));
+            ownerBadge.setPadding((int) dp(8), (int) dp(1.5f), (int) dp(8), (int) dp(1.5f));
+            ownerBadge.setBackground(gradientPillDrawable(0xFF42A5F5, 0xFF1E88E5, 10f));
             LinearLayout.LayoutParams owLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
-            owLp.leftMargin = (int) dp(4);
+            owLp.leftMargin = (int) dp(5);
             ownerBadge.setLayoutParams(owLp);
             metaRow.addView(ownerBadge);
         }
@@ -1102,14 +1161,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
         TextView knightBadge = new TextView(this);
         knightBadge.setText("🛡️ Knight");
         knightBadge.setTextColor(0xFFFFFFFF);
-        knightBadge.setTextSize(9.5f);
+        knightBadge.setTextSize(10f);
         knightBadge.setTypeface(null, Typeface.BOLD);
-        knightBadge.setPadding((int) dp(6), (int) dp(1), (int) dp(6), (int) dp(1));
-        knightBadge.setBackground(pillDrawable(0xFF455A64, 8f));
+        knightBadge.setPadding((int) dp(7), (int) dp(1.5f), (int) dp(7), (int) dp(1.5f));
+        knightBadge.setBackground(strokePillDrawable(0xAA263238, 0xFFD0D7DE, 1f, 10f));
         LinearLayout.LayoutParams knLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        knLp.leftMargin = (int) dp(4);
+        knLp.leftMargin = (int) dp(5);
         knightBadge.setLayoutParams(knLp);
         metaRow.addView(knightBadge);
 
@@ -1118,10 +1177,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         TextView msgBubble = new TextView(this);
         msgBubble.setText(msg);
         msgBubble.setTextColor("Gift".equals(category) ? 0xFFFFD56B : 0xFFFFFFFF);
-        msgBubble.setTextSize(13f);
+        msgBubble.setTextSize(13.5f);
         msgBubble.setPadding((int) dp(12), (int) dp(6), (int) dp(12), (int) dp(6));
-        int bubbleColor = "Gift".equals(category) ? 0x996A1B9A : 0x8824222B;
-        msgBubble.setBackground(pillDrawable(bubbleColor, 14f));
+        int bubbleColor = "Gift".equals(category) ? 0x996A1B9A : 0x771D1A21;
+        msgBubble.setBackground(pillDrawable(bubbleColor, 12f));
         LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1157,7 +1216,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         DatabaseReference newRef = activeRoomRef.child("chats").push();
         String pushKey = newRef.getKey() != null ? newRef.getKey() : ("local_" + now);
 
-        recordAndRenderChatItem(pushKey, "Chat", myId, myName, curPhoto, myCountry, myLevel, cleanMsg);
+        recordAndRenderChatItem(pushKey, "Chat", myId, myName, curPhoto, myCountry, myGender, myLevel, cleanMsg);
 
         Map<String, Object> m = new HashMap<>();
         m.put("roomId", roomId);
@@ -1166,6 +1225,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         m.put("senderName", myName);
         m.put("senderPhoto", curPhoto);
         m.put("senderCountry", myCountry);
+        m.put("senderGender", myGender == null ? "" : myGender);
         m.put("senderLevel", myLevel);
         m.put("category", "Chat");
         m.put("msg", cleanMsg);
@@ -1202,6 +1262,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 String n = sn.child("senderName").getValue(String.class);
                 String ph = sn.child("senderPhoto").getValue(String.class);
                 String co = sn.child("senderCountry").getValue(String.class);
+                String gd = sn.child("senderGender").getValue(String.class);
                 Object rawLv = sn.child("senderLevel").getValue();
                 String lv = rawLv == null ? "1" : String.valueOf(rawLv);
                 String msg = sn.child("msg").getValue(String.class);
@@ -1209,13 +1270,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 if (n == null || n.trim().isEmpty()) n = "User";
                 if (msg == null) msg = "";
                 if (co == null) co = "";
+                if (gd == null) gd = "";
                 if (lv.trim().isEmpty()) lv = "1";
                 if (TextUtils.isEmpty(cat)) {
                     cat = (msg.startsWith("🎁") || sn.child("giftName").getValue() != null) ? "Gift" : "Chat";
                 }
                 if (msg.trim().isEmpty()) return;
 
-                recordAndRenderChatItem(key, cat, sid == null ? "" : sid, n, ph, co, lv, msg);
+                recordAndRenderChatItem(key, cat, sid == null ? "" : sid, n, ph, co, gd, lv, msg);
             }
 
             public void onChildChanged(@NonNull DataSnapshot s, String p) {}
@@ -1564,7 +1626,16 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         FrameLayout frame = new FrameLayout(this);
         frame.setLayoutParams(new LinearLayout.LayoutParams(circleSize, circleSize));
-        frame.setBackground(strokePillDrawable(0x4D2A2422, 0x33FFD56B, 1f, circleSize / 2f / getResources().getDisplayMetrics().density));
+        GradientDrawable discBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x7A5A5258, 0x552E2832}
+        );
+        discBg.setCornerRadius(circleSize / 2f);
+        discBg.setStroke((int) dp(1.2f), 0x44FFE0A3);
+        frame.setBackground(discBg);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            frame.setElevation(dp(2f));
+        }
 
         ImageView img = new ImageView(this);
         img.setLayoutParams(new FrameLayout.LayoutParams(
@@ -1579,12 +1650,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
         letter.setGravity(Gravity.CENTER);
-        letter.setText("🎤");
-        letter.setTextColor(0xFFFFD56B);
-        letter.setTextSize(compact ? 17f : 20f);
+        letter.setText("🎙");
+        letter.setTextColor(0xFFFFF3D6);
+        letter.setTextSize(compact ? 16f : 19f);
         frame.addView(letter);
 
-        // Kept hidden on occupied seats so no mic icon floats over user avatar
         TextView micBadge = new TextView(this);
         FrameLayout.LayoutParams mLp = new FrameLayout.LayoutParams((int) dp(16), (int) dp(16));
         mLp.gravity = Gravity.BOTTOM | Gravity.END;
@@ -1700,9 +1770,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     img.setImageDrawable(null);
                 }
                 lt.setVisibility(View.VISIBLE);
-                lt.setText(locked ? "🔒" : "🎤");
-                lt.setTextColor(locked ? 0xFFFF8A80 : 0xFFFFD56B);
-                lt.setTextSize(seatCount >= 20 ? 17f : 20f);
+                lt.setText(locked ? "🔒" : "🎙");
+                lt.setTextColor(locked ? 0xFFFF8A80 : 0xFFFFF3D6);
+                lt.setTextSize(seatCount >= 20 ? 16f : 19f);
                 if (nm != null) {
                     nm.setText(String.valueOf(i + 1));
                     nm.setTextColor(0xFFEAECEF);
@@ -1725,7 +1795,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
                         co.setVisibility(View.GONE);
                     }
                 }
-                // Only show a small mute indicator when muted; never float a mic icon over active user photo
                 if (mic != null) {
                     if (muted) {
                         mic.setVisibility(View.VISIBLE);
@@ -2320,6 +2389,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         gm.put("senderName", myName);
         gm.put("senderPhoto", getMyPhoto());
         gm.put("senderCountry", myCountry);
+        gm.put("senderGender", myGender == null ? "" : myGender);
         gm.put("senderLevel", myLevel);
         gm.put("category", "Gift");
         gm.put("msg", "🎁 " + myName + " sent " + selectedGiftCount + "x " + selectedGiftName + " to " + tname);
@@ -2560,9 +2630,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 if (sn.getKey() == null || isSameUser(sn.getKey(), myId)) return;
                 String n = sn.child("name").getValue(String.class);
                 if (n == null || n.trim().isEmpty()) n = "User";
+                String gd = sn.child("gender").getValue(String.class);
+                String lv = sn.child("level").getValue() == null ? "1" : String.valueOf(sn.child("level").getValue());
+                String ph = sn.child("photo").getValue(String.class);
                 showVipEntry(sn.getKey(), n);
                 String entryKey = "entry_" + sn.getKey() + "_" + System.currentTimeMillis();
-                recordAndRenderChatItem(entryKey, "Chat", sn.getKey(), n, "", "", "1", "joined the room");
+                recordAndRenderChatItem(entryKey, "Chat", sn.getKey(), n, ph == null ? "" : ph, "", gd == null ? "" : gd, lv, "joined the room");
             }
 
             public void onChildChanged(@NonNull DataSnapshot s, String p) {}
@@ -2636,6 +2709,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 Map<String, Object> u = new HashMap<>();
                 u.put("name", myName);
                 u.put("photo", getMyPhoto());
+                u.put("gender", myGender == null ? "" : myGender);
                 u.put("level", myLevel);
                 u.put("id", myId);
                 u.put("roomId", roomId);
@@ -2952,12 +3026,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         nameLine.addView(nmTv);
 
         TextView lvBadge = new TextView(this);
-        lvBadge.setText("Lv." + level);
+        lvBadge.setText("♂ " + level);
         lvBadge.setTextColor(0xFFFFFFFF);
         lvBadge.setTextSize(10f);
         lvBadge.setTypeface(null, Typeface.BOLD);
-        lvBadge.setPadding((int) dp(6), (int) dp(1), (int) dp(6), (int) dp(1));
-        lvBadge.setBackground(pillDrawable(0xFF2196F3, 8f));
+        lvBadge.setPadding((int) dp(7), (int) dp(1.5f), (int) dp(7), (int) dp(1.5f));
+        lvBadge.setBackground(pillDrawable(0xFF2998FF, 10f));
         LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -2974,11 +3048,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (isRoomOwnerUser(uid)) {
             TextView own = new TextView(this);
             own.setText("🏠 Owner");
-            own.setTextColor(0xFF1A1200);
+            own.setTextColor(0xFFFFFFFF);
             own.setTextSize(10f);
             own.setTypeface(null, Typeface.BOLD);
-            own.setPadding((int) dp(7), (int) dp(2), (int) dp(7), (int) dp(2));
-            own.setBackground(pillDrawable(0xFFF5C344, 8f));
+            own.setPadding((int) dp(8), (int) dp(2), (int) dp(8), (int) dp(2));
+            own.setBackground(gradientPillDrawable(0xFF42A5F5, 0xFF1E88E5, 10f));
             badgesLine.addView(own);
         }
 
@@ -2988,7 +3062,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         knt.setTextSize(10f);
         knt.setTypeface(null, Typeface.BOLD);
         knt.setPadding((int) dp(7), (int) dp(2), (int) dp(7), (int) dp(2));
-        knt.setBackground(pillDrawable(0xFF455A64, 8f));
+        knt.setBackground(strokePillDrawable(0xAA263238, 0xFFD0D7DE, 1f, 10f));
         LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -3139,124 +3213,571 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setPadding((int) dp(18), (int) dp(18), (int) dp(18), (int) dp(28));
         GradientDrawable bg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF282119, 0xFF171412}
+            new int[]{0xFF282019, 0xFF161311}
         );
         bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
         root.setBackground(bg);
+
+        String displayTitle = (roomTitleText != null && !TextUtils.isEmpty(roomTitleText.getText()))
+            ? roomTitleText.getText().toString() : "Sr Official's Room";
 
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        androidx.cardview.widget.CardView card = new androidx.cardview.widget.CardView(this);
-        card.setLayoutParams(new LinearLayout.LayoutParams((int) dp(64), (int) dp(64)));
-        card.setRadius(dp(16));
-        card.setCardBackgroundColor(0xFF3E3226);
+        FrameLayout avBox = new FrameLayout(this);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams((int) dp(58), (int) dp(58));
+        aLp.rightMargin = (int) dp(12);
+        avBox.setLayoutParams(aLp);
+        avBox.setBackground(strokePillDrawable(0xFF4A3828, 0xFFFFD56B, 2f, 29f));
 
-        ImageView iv = new ImageView(this);
-        iv.setLayoutParams(new ViewGroup.LayoutParams(
+        TextView letter = new TextView(this);
+        letter.setLayoutParams(new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        loadRoomPhoto(iv);
-        card.addView(iv);
-        topRow.addView(card);
+        letter.setGravity(Gravity.CENTER);
+        letter.setText(displayTitle.substring(0, 1).toUpperCase(Locale.ROOT));
+        letter.setTextColor(0xFFFFFFFF);
+        letter.setTextSize(22f);
+        letter.setTypeface(null, Typeface.BOLD);
+        avBox.addView(letter);
+
+        ImageView iv = new ImageView(this);
+        iv.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        if (currentRoomPhotoUrl != null && !currentRoomPhotoUrl.trim().isEmpty() && !currentRoomPhotoUrl.equals("null")) {
+            letter.setVisibility(View.GONE);
+            loadRoomPhoto(iv);
+        }
+        avBox.addView(iv);
+        topRow.addView(avBox);
 
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
-        infoCol.setPadding((int) dp(14), 0, 0, 0);
+        infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView titleTv = new TextView(this);
-        titleTv.setText(roomTitleText != null ? roomTitleText.getText().toString() : "Room");
+        titleTv.setText(displayTitle);
         titleTv.setTextColor(0xFFFFFFFF);
         titleTv.setTextSize(17f);
         titleTv.setTypeface(null, Typeface.BOLD);
         infoCol.addView(titleTv);
 
         TextView idTv = new TextView(this);
-        idTv.setText("Owner ID: " + roomOwnerId + "  📋");
-        idTv.setTextColor(0xFFD0C7B8);
-        idTv.setTextSize(13f);
-        idTv.setPadding(0, (int) dp(6), 0, 0);
-        idTv.setOnClickListener(x -> {
+        idTv.setText("ID: " + roomOwnerId + "  📋");
+        idTv.setTextColor(0xFFFFD56B);
+        idTv.setTextSize(12.5f);
+        idTv.setPadding(0, (int) dp(3), 0, (int) dp(4));
+        idTv.setOnClickListener(v -> {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Room ID", roomOwnerId));
-            Toast.makeText(this, "ID Copied", Toast.LENGTH_SHORT).show();
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("RoomID", roomOwnerId));
+            Toast.makeText(this, "Room ID Copied", Toast.LENGTH_SHORT).show();
         });
         infoCol.addView(idTv);
 
+        LinearLayout badgeRow = new LinearLayout(this);
+        badgeRow.setOrientation(LinearLayout.HORIZONTAL);
+        badgeRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tagBadge = new TextView(this);
+        tagBadge.setText("🔥 " + selectedLabel);
+        tagBadge.setTextColor(0xFFFFFFFF);
+        tagBadge.setTextSize(10.5f);
+        tagBadge.setTypeface(null, Typeface.BOLD);
+        tagBadge.setPadding((int) dp(8), (int) dp(2), (int) dp(8), (int) dp(2));
+        tagBadge.setBackground(pillDrawable(0x998D4E2A, 10f));
+        badgeRow.addView(tagBadge);
+
+        TextView modeBadge = new TextView(this);
+        modeBadge.setText(selectedRoomMode);
+        modeBadge.setTextColor(0xFFFFE082);
+        modeBadge.setTextSize(10.5f);
+        modeBadge.setTypeface(null, Typeface.BOLD);
+        modeBadge.setPadding((int) dp(8), (int) dp(2), (int) dp(8), (int) dp(2));
+        modeBadge.setBackground(strokePillDrawable(0x662B2216, 0x88FFD56B, 1f, 10f));
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        mLp.leftMargin = (int) dp(6);
+        modeBadge.setLayoutParams(mLp);
+        badgeRow.addView(modeBadge);
+
+        infoCol.addView(badgeRow);
         topRow.addView(infoCol);
+
+        TextView followBtn = new TextView(this);
+        followBtn.setText("+ Follow");
+        followBtn.setTextColor(0xFF1A1200);
+        followBtn.setTextSize(12.5f);
+        followBtn.setTypeface(null, Typeface.BOLD);
+        followBtn.setPadding((int) dp(14), (int) dp(7), (int) dp(14), (int) dp(7));
+        followBtn.setBackground(pillDrawable(0xFFF5C344, 16f));
+        followBtn.setOnClickListener(v -> {
+            if (isSameUser(roomOwnerId, myId)) {
+                Toast.makeText(this, "This is your room", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            resolveKey(roomOwnerId, tk -> resolveKey(myId, mk -> {
+                if (tk.isEmpty() || mk.isEmpty()) return;
+                FirebaseDatabase.getInstance().getReference("users").child(mk).child("following").child(tk).setValue(true);
+                FirebaseDatabase.getInstance().getReference("users").child(tk).child("followers").child(mk).setValue(true);
+                Toast.makeText(this, "Followed Room Owner ❤️", Toast.LENGTH_SHORT).show();
+            }));
+        });
+        topRow.addView(followBtn);
+
         root.addView(topRow);
 
-        LinearLayout introCard = new LinearLayout(this);
-        introCard.setOrientation(LinearLayout.VERTICAL);
-        introCard.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
-        introCard.setBackground(pillDrawable(0x18FFFFFF, 14f));
-        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        icLp.topMargin = (int) dp(16);
-        introCard.setLayoutParams(icLp);
+        TextView noticeLabel = new TextView(this);
+        noticeLabel.setText("Room Announcement");
+        noticeLabel.setTextColor(0xFFD6C7B2);
+        noticeLabel.setTextSize(12.5f);
+        noticeLabel.setTypeface(null, Typeface.BOLD);
+        noticeLabel.setPadding(0, (int) dp(16), 0, (int) dp(6));
+        root.addView(noticeLabel);
 
-        LinearLayout introHeader = new LinearLayout(this);
-        introHeader.setOrientation(LinearLayout.HORIZONTAL);
-        introHeader.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView introTitle = new TextView(this);
-        introTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        introTitle.setText("Room introduction");
-        introTitle.setTextColor(0xFFFFFFFF);
-        introTitle.setTextSize(14.5f);
-        introTitle.setTypeface(null, Typeface.BOLD);
-        introHeader.addView(introTitle);
+        TextView noticeBody = new TextView(this);
+        noticeBody.setText(currentAnnouncement.isEmpty()
+            ? "Welcome to our voice chat room! Please keep chat respectful and enjoy."
+            : currentAnnouncement);
+        noticeBody.setTextColor(0xFFFFFFFF);
+        noticeBody.setTextSize(13.5f);
+        noticeBody.setPadding((int) dp(14), (int) dp(12), (int) dp(14), (int) dp(12));
+        noticeBody.setBackground(pillDrawable(0x22FFFFFF, 14f));
+        root.addView(noticeBody);
 
         if (amIOwner) {
-            TextView arrow = new TextView(this);
-            arrow.setText(">");
-            arrow.setTextColor(0xFFAAAAAA);
-            arrow.setTextSize(16f);
-            introHeader.addView(arrow);
-        }
-        introCard.addView(introHeader);
-
-        TextView introBody = new TextView(this);
-        introBody.setText(currentAnnouncement.isEmpty() ? "--" : currentAnnouncement);
-        introBody.setTextColor(0xFFB8B2A8);
-        introBody.setTextSize(13f);
-        introBody.setPadding(0, (int) dp(8), 0, 0);
-        introCard.addView(introBody);
-
-        if (amIOwner) {
-            introCard.setOnClickListener(v -> {
+            TextView editNoticeBtn = new TextView(this);
+            editNoticeBtn.setText("✏️ Edit Room & Announcement");
+            editNoticeBtn.setTextColor(0xFF1A1200);
+            editNoticeBtn.setTextSize(13.5f);
+            editNoticeBtn.setTypeface(null, Typeface.BOLD);
+            editNoticeBtn.setGravity(Gravity.CENTER);
+            editNoticeBtn.setPadding(0, (int) dp(11), 0, (int) dp(11));
+            editNoticeBtn.setBackground(pillDrawable(0xFFF5C344, 14f));
+            LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            eLp.topMargin = (int) dp(12);
+            editNoticeBtn.setLayoutParams(eLp);
+            editNoticeBtn.setOnClickListener(v -> {
                 d.dismiss();
                 openRoomSet();
             });
+            root.addView(editNoticeBtn);
         }
-        root.addView(introCard);
 
         d.setContentView(root);
         d.show();
     }
 
-    private void openReward() {
-        new AlertDialog.Builder(this).setTitle("Reward Event").setMessage("🏆 Room Reward Event\n\nWeekly Contribution\nEvery Monday 00:00 (GMT+3)\nClaim directly to Wallet\n\n3.0M Sending = 150K Reward\n6.0M Sending = 300K Reward\n10.0M Sending = 500K Reward\n14.0M Sending = 700K Reward\n20.0M Sending = 1.0M Reward\n30.0M Sending = 2.0M Reward\n50.0M Sending = 4.0M Reward\n100.0M Sending = 9.0M Reward\n200.0M Sending = 19.0M Reward\n500.0M Sending = 49.0M Reward\n\nRule: 3M - 20M = 5%, After 20M = 10%").setPositiveButton("OK", null).show();
+    private void showBasicToolsBottomSheet() {
+        BottomSheetDialog d = new BottomSheetDialog(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding((int) dp(16), (int) dp(14), (int) dp(16), (int) dp(26));
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xFF28262E, 0xFF17161B}
+        );
+        bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
+        root.setBackground(bg);
+
+        View handle = new View(this);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) dp(38), (int) dp(4));
+        hLp.gravity = Gravity.CENTER_HORIZONTAL;
+        hLp.bottomMargin = (int) dp(14);
+        handle.setLayoutParams(hLp);
+        handle.setBackground(pillDrawable(0x66FFFFFF, 2f));
+        root.addView(handle);
+
+        TextView titleTv = new TextView(this);
+        titleTv.setText("Basic functions");
+        titleTv.setTextColor(0xFFFFFFFF);
+        titleTv.setTextSize(16f);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        titleTv.setPadding((int) dp(4), 0, 0, (int) dp(14));
+        root.addView(titleTv);
+
+        String[] names = {
+            "Room setting",
+            "Theme",
+            "Message",
+            "Mic order",
+            "Effect",
+            "Hide other room wins",
+            "Ranking",
+            "Exit"
+        };
+        String[] icons = {
+            "⚙️",
+            "🖼️",
+            "💬",
+            "🎤",
+            "✨",
+            "🚫",
+            "🏆",
+            "🚪"
+        };
+        int[] iconBgs = {
+            0xFF3E3B46,
+            0xFF2F3E5C,
+            0xFF2B4C5E,
+            0xFF2E4F3E,
+            0xFF4C335E,
+            0xFF5A2E3A,
+            0xFF5C4624,
+            0xFF4F2B2B
+        };
+
+        for (int row = 0; row < 2; row++) {
+            LinearLayout rowLay = new LinearLayout(this);
+            rowLay.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (row > 0) rLp.topMargin = (int) dp(14);
+            rowLay.setLayoutParams(rLp);
+
+            for (int col = 0; col < 4; col++) {
+                final int idx = row * 4 + col;
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                cell.setPadding((int) dp(4), (int) dp(4), (int) dp(4), (int) dp(4));
+
+                FrameLayout iconCircle = new FrameLayout(this);
+                LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams((int) dp(52), (int) dp(52));
+                iconCircle.setLayoutParams(icLp);
+                iconCircle.setBackground(pillDrawable(iconBgs[idx], 26f));
+
+                TextView icTv = new TextView(this);
+                icTv.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+                icTv.setGravity(Gravity.CENTER);
+                icTv.setText(icons[idx]);
+                icTv.setTextSize(22f);
+                iconCircle.addView(icTv);
+                cell.addView(iconCircle);
+
+                String subLabel = names[idx];
+                if (idx == 4) subLabel = effectSwitchOn ? "Effect (On)" : "Effect (Off)";
+                if (idx == 5) subLabel = hideOtherRoomWins ? "Hidden Wins" : "Hide other room wins";
+
+                TextView lblTv = new TextView(this);
+                lblTv.setText(subLabel);
+                lblTv.setTextColor(0xFFE6E6EC);
+                lblTv.setTextSize(11.5f);
+                lblTv.setGravity(Gravity.CENTER);
+                lblTv.setMaxLines(2);
+                lblTv.setPadding(0, (int) dp(6), 0, 0);
+                cell.addView(lblTv);
+
+                cell.setOnClickListener(v -> {
+                    d.dismiss();
+                    handleBasicToolAction(idx);
+                });
+                rowLay.addView(cell);
+            }
+            root.addView(rowLay);
+        }
+
+        d.setContentView(root);
+        d.show();
     }
 
-    private void showPowerMenu() {
-        new AlertDialog.Builder(this).setTitle("Room Options").setItems(new String[]{"Minimize", "Exit Room"}, (dialog, w) -> {
-            if (w == 0) {
-                isExiting = false;
-                finish();
-            } else {
-                isExiting = true;
-                resetLocalSessionChatOnExit();
-                finish();
+    private void handleBasicToolAction(int idx) {
+        switch (idx) {
+            case 0:
+                if (amIOwner) openRoomSet();
+                else Toast.makeText(this, "Only Room Owner can open Room Setting", Toast.LENGTH_SHORT).show();
+                break;
+            case 1:
+                if (amIOwner) openThemePickerOnly();
+                else Toast.makeText(this, "Only Room Owner can change Theme", Toast.LENGTH_SHORT).show();
+                break;
+            case 2:
+                openChatInput();
+                break;
+            case 3:
+                showMicOrderDialog();
+                break;
+            case 4:
+                effectSwitchOn = !effectSwitchOn;
+                Toast.makeText(this, effectSwitchOn ? "Gift & Entry Effects ON" : "Gift & Entry Effects OFF", Toast.LENGTH_SHORT).show();
+                break;
+            case 5:
+                hideOtherRoomWins = !hideOtherRoomWins;
+                Toast.makeText(this, hideOtherRoomWins ? "Other room win alerts hidden" : "Other room win alerts visible", Toast.LENGTH_SHORT).show();
+                break;
+            case 6:
+                openWealthLeaderboard();
+                break;
+            case 7:
+                showPowerMenu();
+                break;
+        }
+    }
+
+    private void showMicOrderDialog() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Room Mode: ").append(selectedRoomMode).append("\n\n");
+        boolean anyMic = false;
+        for (int i = 0; i < seatCount; i++) {
+            String uid = seatUserId.get("seat_" + i);
+            if (uid != null && !uid.isEmpty()) {
+                anyMic = true;
+                String nm = seatUserName.get("seat_" + i);
+                boolean mu = Boolean.TRUE.equals(seatMuted.get("seat_" + i));
+                sb.append("Seat ").append(i + 1).append(": ").append(nm == null ? "User" : nm)
+                    .append(mu ? " (Muted)" : " (Active)").append("\n");
             }
-        }).setNegativeButton("Cancel", null).show();
+        }
+        if (!anyMic) sb.append("No users currently on mic.\n");
+        if (!micRequests.isEmpty()) {
+            sb.append("\nMic Requests:\n");
+            for (String req : micRequests) sb.append("• ").append(req).append("\n");
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Mic Order & Requests")
+            .setMessage(sb.toString().trim())
+            .setPositiveButton("OK", null)
+            .show();
+    }
+
+    private void openThemePickerOnly() {
+        String[] th = {"Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Golden Hearts", "Crystal Hall", "Desert Pyramid"};
+        new AlertDialog.Builder(this).setTitle("Select Room Theme").setItems(th, (dlg, w) -> {
+            selectedTheme = th[w];
+            applyTheme(selectedTheme);
+            Map<String, Object> u = new HashMap<>();
+            u.put("theme", selectedTheme);
+            activeRoomRef.updateChildren(u);
+            roomMetaRef.updateChildren(u);
+            Toast.makeText(this, "Theme updated: " + selectedTheme, Toast.LENGTH_SHORT).show();
+        }).show();
+    }
+
+    private void openRoomSet() {
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can edit room settings", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BottomSheetDialog d = new BottomSheetDialog(this);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(36, 36, 36, 36);
+        lay.setBackgroundColor(0xFF1A1526);
+
+        TextView t = new TextView(this);
+        t.setText("Room Settings");
+        t.setTextColor(0xFFFFD700);
+        t.setTextSize(18);
+        t.setTypeface(null, Typeface.BOLD);
+        lay.addView(t);
+
+        dialogRoomPhoto = new ImageView(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(160, 160);
+        lp.gravity = Gravity.CENTER;
+        dialogRoomPhoto.setLayoutParams(lp);
+        loadRoomPhoto(dialogRoomPhoto);
+        dialogRoomPhoto.setOnClickListener(v -> pickRoomPhoto.launch("image/*"));
+        lay.addView(dialogRoomPhoto);
+
+        EditText etN = new EditText(this);
+        etN.setHint("Room Name");
+        etN.setTextColor(0xFFFFFFFF);
+        etN.setHintTextColor(0xFFAAAAAA);
+        if (roomTitleText != null) etN.setText(roomTitleText.getText().toString());
+        lay.addView(etN);
+
+        EditText etA = new EditText(this);
+        etA.setHint("Room Announcement / Notice");
+        etA.setTextColor(0xFFFFFFFF);
+        etA.setHintTextColor(0xFFAAAAAA);
+        etA.setText(currentAnnouncement);
+        lay.addView(etA);
+
+        EditText etPass = new EditText(this);
+        etPass.setHint("Room Password (leave empty for open)");
+        etPass.setTextColor(0xFFFFFFFF);
+        etPass.setHintTextColor(0xFFAAAAAA);
+        etPass.setText(roomPassword);
+        lay.addView(etPass);
+
+        Button bSc = new Button(this);
+        bSc.setText("Mic Seats : " + seatCount + " Seats");
+        bSc.setOnClickListener(v -> {
+            String[] scOpts = {"9 Seats", "10 Seats", "15 Seats", "20 Seats"};
+            int[] scVals = {9, 10, 15, 20};
+            new AlertDialog.Builder(this).setTitle("Select Seat Count").setItems(scOpts, (dd, w) -> {
+                seatCount = scVals[w];
+                bSc.setText("Mic Seats : " + seatCount + " Seats");
+                applySeatCount();
+            }).show();
+        });
+        lay.addView(bSc);
+
+        Button bMode = new Button(this);
+        bMode.setText("Room Mode : " + selectedRoomMode);
+        bMode.setOnClickListener(v -> {
+            String[] mdOpts = {"Open mode", "Assigned mode"};
+            new AlertDialog.Builder(this).setTitle("Select Room Mode").setItems(mdOpts, (dd, w) -> {
+                selectedRoomMode = mdOpts[w];
+                bMode.setText("Room Mode : " + selectedRoomMode);
+            }).show();
+        });
+        lay.addView(bMode);
+
+        String[] th = {"Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Golden Hearts", "Crystal Hall", "Desert Pyramid"};
+        Button bTh = new Button(this);
+        bTh.setText("Theme : " + selectedTheme);
+        bTh.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Theme").setItems(th, (dd, w) -> {
+            selectedTheme = th[w];
+            bTh.setText("Theme : " + selectedTheme);
+            applyTheme(selectedTheme);
+        }).show());
+        lay.addView(bTh);
+
+        String[] lb = {"Party", "Chat", "Music", "Gaming", "VIP"};
+        Button bLb = new Button(this);
+        bLb.setText("Label : " + selectedLabel);
+        bLb.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Label").setItems(lb, (dd, w) -> {
+            selectedLabel = lb[w];
+            selectedRoomType = lb[w];
+            bLb.setText("Label : " + selectedLabel);
+        }).show();
+        lay.addView(bLb);
+
+        Button bLock = new Button(this);
+        bLock.setText(isRoomLocked ? "Room Lock : LOCKED (Tap to Unlock)" : "Room Lock : UNLOCKED (Tap to Lock)");
+        bLock.setOnClickListener(v -> {
+            isRoomLocked = !isRoomLocked;
+            bLock.setText(isRoomLocked ? "Room Lock : LOCKED (Tap to Unlock)" : "Room Lock : UNLOCKED (Tap to Lock)");
+        });
+        lay.addView(bLock);
+
+        Button bMuteAll = new Button(this);
+        bMuteAll.setText(roomMuteAll ? "Mute All Mics : ON" : "Mute All Mics : OFF");
+        bMuteAll.setOnClickListener(v -> {
+            roomMuteAll = !roomMuteAll;
+            bMuteAll.setText(roomMuteAll ? "Mute All Mics : ON" : "Mute All Mics : OFF");
+        });
+        lay.addView(bMuteAll);
+
+        Button bAdmin = new Button(this);
+        bAdmin.setText("Manage Room Admins");
+        bAdmin.setOnClickListener(v -> {
+            d.dismiss();
+            openOnlineSheetWithTabs("Room admin");
+        });
+        lay.addView(bAdmin);
+
+        Button sv = new Button(this);
+        sv.setText("Save Settings");
+        sv.setOnClickListener(v -> {
+            String rn = etN.getText().toString().trim();
+            String an = etA.getText().toString().trim();
+            String pw = etPass.getText().toString().trim();
+            if (rn.isEmpty()) rn = myName + "'s Room";
+            roomPassword = pw;
+            currentAnnouncement = an;
+            syncAnnouncementNotice(an);
+
+            String ph = currentRoomPhotoUrl;
+            if (pickedRoomPhotoBase64 != null && !pickedRoomPhotoBase64.isEmpty()) ph = pickedRoomPhotoBase64;
+            else if (pickedRoomPhotoUri != null) ph = pickedRoomPhotoUri.toString();
+            currentRoomPhotoUrl = ph;
+            if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
+
+            Map<String, Object> m = new HashMap<>();
+            m.put("roomId", roomId);
+            m.put("roomOwnerId", roomOwnerId);
+            m.put("ownerId", roomOwnerId);
+            m.put("ownerName", myName);
+            m.put("roomName", rn);
+            m.put("title", rn);
+            m.put("announcement", an);
+            m.put("password", pw);
+            m.put("locked", isRoomLocked);
+            m.put("muteAll", roomMuteAll);
+            m.put("seatCount", seatCount);
+            m.put("roomMode", selectedRoomMode);
+            m.put("theme", selectedTheme);
+            m.put("label", selectedLabel);
+            m.put("roomType", selectedRoomType);
+            m.put("photo", ph);
+            m.put("photoUrl", ph);
+            m.put("isActive", true);
+
+            activeRoomRef.setValue(m);
+            roomMetaRef.setValue(m);
+            applyTheme(selectedTheme);
+            applySeatCount();
+            updateSeatsUI();
+            if (roomTitleText != null) roomTitleText.setText(rn);
+            if (tvRoomName != null) tvRoomName.setText(rn);
+            saveCache(rn, ph);
+            Toast.makeText(this, "Room settings updated!", Toast.LENGTH_SHORT).show();
+            d.dismiss();
+        });
+        lay.addView(sv);
+        d.setContentView(lay);
+        d.show();
+    }
+
+    private void saveCache(String rn, String ph) {
+        try {
+            getSharedPreferences("SR_ROOM_CACHE_" + roomOwnerId, MODE_PRIVATE).edit()
+                .putString("roomName", rn)
+                .putString("photo", ph)
+                .putString("announcement", currentAnnouncement)
+                .putString("theme", selectedTheme)
+                .putString("label", selectedLabel)
+                .putString("roomMode", selectedRoomMode)
+                .putInt("seatCount", seatCount)
+                .apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void restoreCache() {
+        try {
+            SharedPreferences c = getSharedPreferences("SR_ROOM_CACHE_" + roomOwnerId, MODE_PRIVATE);
+            String rn = c.getString("roomName", "");
+            String ph = c.getString("photo", "");
+            String th = c.getString("theme", "Desert Sunset");
+            String lb = c.getString("label", "Party");
+            String md = c.getString("roomMode", "Open mode");
+            String an = c.getString("announcement", "");
+            int sc = c.getInt("seatCount", 9);
+            if (sc == 9 || sc == 10 || sc == 15 || sc == 20) seatCount = sc;
+            if (!rn.isEmpty()) {
+                if (roomTitleText != null) roomTitleText.setText(rn);
+                if (tvRoomName != null) tvRoomName.setText(rn);
+            }
+            if (!ph.isEmpty()) {
+                currentRoomPhotoUrl = ph;
+                if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
+            }
+            if (!lb.isEmpty()) {
+                selectedLabel = lb;
+                selectedRoomType = lb;
+            }
+            if (!md.isEmpty()) selectedRoomMode = md;
+            currentAnnouncement = an;
+            syncAnnouncementNotice(an);
+            selectedTheme = th;
+            applyTheme(th);
+        } catch (Exception ignored) {}
     }
 
     private void checkRole() {
-        amIOwner = isRoomOwnerUser(myId) || isRoomOwnerUser(myFirebaseUid);
+        amIOwner = isSameUser(myId, roomOwnerId);
+        if (layoutOwnerTools != null) layoutOwnerTools.setVisibility(View.GONE);
+
         if (adminsListener != null && activeRoomRef != null) {
             try {
                 activeRoomRef.child("admins").removeEventListener(adminsListener);
@@ -3264,165 +3785,226 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         adminsListener = new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
-                adminNamesMap.clear();
                 boolean foundAdmin = false;
+                adminNamesMap.clear();
                 for (DataSnapshot c : sn.getChildren()) {
-                    String k = c.getKey();
-                    if (k == null) continue;
+                    String aid = c.getKey();
+                    if (aid == null) continue;
                     boolean active = Boolean.TRUE.equals(c.getValue(Boolean.class))
                         || Boolean.TRUE.equals(c.child("active").getValue(Boolean.class));
-                    if (!active) continue;
-                    String nm = c.child("name").getValue(String.class);
-                    if (!TextUtils.isEmpty(nm)) adminNamesMap.put(k, nm);
-                    if (isSameUser(k, myId) || isSameUser(k, myFirebaseUid)) {
-                        foundAdmin = true;
+                    if (active) {
+                        String aname = c.child("name").getValue(String.class);
+                        if (!TextUtils.isEmpty(aname)) adminNamesMap.put(aid, aname);
+                        if (isSameUser(myId, aid)) foundAdmin = true;
                     }
                 }
-                amIAdmin = !amIOwner && foundAdmin;
-                updateOwnerUI();
+                amIAdmin = foundAdmin;
+                updateSeatsUI();
             }
 
-            public void onCancelled(@NonNull DatabaseError e) {
-                updateOwnerUI();
-            }
+            public void onCancelled(@NonNull DatabaseError e) {}
         };
         activeRoomRef.child("admins").addValueEventListener(adminsListener);
-        updateOwnerUI();
     }
 
-    private void updateOwnerUI() {
-        if (layoutOwnerTools != null) layoutOwnerTools.setVisibility(View.GONE);
-        if (btnRoomSet != null) btnRoomSet.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
-        if (btnRoomEdit != null) {
-            btnRoomEdit.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
-            btnRoomEdit.setOnClickListener(v -> openRoomSet());
-        }
-    }
-
-    private void applyHeader(DataSnapshot sn) {
+    private void applyRoomSnapshot(@NonNull DataSnapshot sn) {
         if (!sn.exists()) return;
-        try {
-            String dbOwner = null;
-            if (sn.child("roomOwnerId").getValue() != null) dbOwner = String.valueOf(sn.child("roomOwnerId").getValue()).trim();
-            if (TextUtils.isEmpty(dbOwner) && sn.child("ownerId").getValue() != null) dbOwner = String.valueOf(sn.child("ownerId").getValue()).trim();
-            if (TextUtils.isEmpty(dbOwner) && sn.child("creatorId").getValue() != null) dbOwner = String.valueOf(sn.child("creatorId").getValue()).trim();
-            if (!TextUtils.isEmpty(dbOwner) && !dbOwner.equals(roomOwnerId)) {
-                roomOwnerId = dbOwner;
-                if (roomInfoText != null) roomInfoText.setText("ID: " + roomOwnerId);
-                amIOwner = isRoomOwnerUser(myId) || isRoomOwnerUser(myFirebaseUid);
-                amIAdmin = !amIOwner && amIAdmin;
-                updateOwnerUI();
-            }
+        String rn = sn.child("roomName").getValue(String.class);
+        if (rn == null || rn.isEmpty()) rn = sn.child("title").getValue(String.class);
+        if (rn == null || rn.isEmpty()) rn = sn.child("name").getValue(String.class);
+        if (rn != null && !rn.isEmpty()) {
+            if (roomTitleText != null) roomTitleText.setText(rn);
+            if (tvRoomName != null) tvRoomName.setText(rn);
+        }
+        String ph = sn.child("photo").getValue(String.class);
+        if (ph == null || ph.isEmpty()) ph = sn.child("photoUrl").getValue(String.class);
+        if (ph != null && !ph.isEmpty()) {
+            currentRoomPhotoUrl = ph;
+            if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
+        }
+        String th = sn.child("theme").getValue(String.class);
+        if (th != null && !th.isEmpty()) {
+            selectedTheme = th;
+            applyTheme(selectedTheme);
+        }
+        String lb = sn.child("label").getValue(String.class);
+        if (lb == null || lb.isEmpty()) lb = sn.child("roomType").getValue(String.class);
+        if (lb != null && !lb.isEmpty()) {
+            selectedLabel = lb;
+            selectedRoomType = lb;
+        }
+        String md = sn.child("roomMode").getValue(String.class);
+        if (md != null && !md.isEmpty()) selectedRoomMode = md;
 
-            String n = null;
-            if (sn.child("roomName").getValue() != null) n = String.valueOf(sn.child("roomName").getValue()).trim();
-            if (n == null || n.isEmpty()) {
-                if (sn.child("name").getValue() != null) n = String.valueOf(sn.child("name").getValue()).trim();
-            }
-            String ph = null;
-            if (sn.child("roomPhoto").getValue() != null) ph = String.valueOf(sn.child("roomPhoto").getValue()).trim();
-            if ((ph == null || ph.isEmpty()) && sn.child("roomOwnerImage").getValue() != null) ph = String.valueOf(sn.child("roomOwnerImage").getValue()).trim();
-            String an = null;
-            if (sn.child("announcement").getValue() != null) an = String.valueOf(sn.child("announcement").getValue()).trim();
-            if ((an == null || an.isEmpty()) && sn.child("roomBio").getValue() != null) an = String.valueOf(sn.child("roomBio").getValue()).trim();
-            String th = null;
-            if (sn.child("theme").getValue() != null) th = String.valueOf(sn.child("theme").getValue()).trim();
-            String lb = null;
-            if (sn.child("roomLabel").getValue() != null) lb = String.valueOf(sn.child("roomLabel").getValue()).trim();
-            String rType = sn.child("roomType").getValue(String.class);
-            String rMode = sn.child("roomMode").getValue(String.class);
-            Boolean lk = sn.child("locked").getValue(Boolean.class);
-            String pw = sn.child("password").getValue(String.class);
-            Object scObj = sn.child("seatCount").getValue();
-            if (scObj != null) {
-                try {
-                    int newSc = Integer.parseInt(String.valueOf(scObj));
-                    if ((newSc == 9 || newSc == 10 || newSc == 15 || newSc == 20) && newSc != seatCount) {
-                        seatCount = newSc;
-                        applySeatCount();
-                    }
-                } catch (Exception ignored) {}
-            }
+        Object scObj = sn.child("seatCount").getValue();
+        if (scObj != null) {
+            try {
+                int parsedSc = Integer.parseInt(String.valueOf(scObj));
+                if ((parsedSc == 9 || parsedSc == 10 || parsedSc == 15 || parsedSc == 20) && parsedSc != seatCount) {
+                    seatCount = parsedSc;
+                    applySeatCount();
+                }
+            } catch (Exception ignored) {}
+        }
 
-            if (lk != null) isRoomLocked = lk;
-            if (pw != null) roomPassword = pw;
-            if (rType != null && !rType.isEmpty()) selectedRoomType = rType;
-            if (rMode != null && !rMode.isEmpty()) selectedRoomMode = rMode;
-            if (n != null && !n.isEmpty()) {
-                if (tvRoomName != null) tvRoomName.setText(n);
-                if (roomTitleText != null) roomTitleText.setText(n);
-            }
-            if (ph != null && !ph.isEmpty() && !ph.equals("null") && !ph.startsWith("content://")) {
-                currentRoomPhotoUrl = ph;
-                if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
-            }
-            if (an != null) {
-                syncAnnouncementNotice(an);
-            }
-            if (th != null && !th.isEmpty()) applyTheme(th);
-            if (lb != null && !lb.isEmpty()) selectedLabel = lb;
-            String finalName = (roomTitleText != null && roomTitleText.getText() != null)
-                ? roomTitleText.getText().toString()
-                : (n == null ? "" : n);
-            saveCache(finalName, currentRoomPhotoUrl, currentAnnouncement, selectedTheme, selectedLabel);
-        } catch (Exception ignored) {}
+        Boolean lk = sn.child("locked").getValue(Boolean.class);
+        if (lk != null) isRoomLocked = lk;
+        Boolean ma = sn.child("muteAll").getValue(Boolean.class);
+        if (ma != null) roomMuteAll = ma;
+        String pw = sn.child("password").getValue(String.class);
+        if (pw != null) roomPassword = pw;
+
+        String an = sn.child("announcement").getValue(String.class);
+        if (an != null) syncAnnouncementNotice(an);
+
+        if (rn != null && !rn.isEmpty()) saveCache(rn, currentRoomPhotoUrl);
     }
 
     private void loadRoomInfo() {
-        if (roomMetaListener != null && roomMetaRef != null) {
-            try {
-                roomMetaRef.removeEventListener(roomMetaListener);
-            } catch (Exception ignored) {}
-        }
         if (activeRoomMetaListener != null && activeRoomRef != null) {
             try {
                 activeRoomRef.removeEventListener(activeRoomMetaListener);
             } catch (Exception ignored) {}
         }
-
-        roomMetaListener = new ValueEventListener() {
-            public void onDataChange(@NonNull DataSnapshot sn) {
-                if (sn.exists()) applyHeader(sn);
-            }
-
-            public void onCancelled(@NonNull DatabaseError e) {}
-        };
-        roomMetaRef.addValueEventListener(roomMetaListener);
-
         activeRoomMetaListener = new ValueEventListener() {
-            public void onDataChange(@NonNull DataSnapshot a) {
-                if (a.exists()) applyHeader(a);
+            public void onDataChange(@NonNull DataSnapshot sn) {
+                if (sn.exists()) {
+                    applyRoomSnapshot(sn);
+                } else {
+                    roomMetaRef.addListenerForSingleValueEvent(new ValueEventListener() {
+                        public void onDataChange(@NonNull DataSnapshot ms) {
+                            if (ms.exists()) applyRoomSnapshot(ms);
+                        }
+
+                        public void onCancelled(@NonNull DatabaseError e) {}
+                    });
+                }
             }
 
             public void onCancelled(@NonNull DatabaseError e) {}
         };
         activeRoomRef.addValueEventListener(activeRoomMetaListener);
+
+        if (roomMetaListener != null && roomMetaRef != null) {
+            try {
+                roomMetaRef.removeEventListener(roomMetaListener);
+            } catch (Exception ignored) {}
+        }
+        roomMetaListener = new ValueEventListener() {
+            public void onDataChange(@NonNull DataSnapshot ms) {
+                if (ms.exists()) applyRoomSnapshot(ms);
+            }
+
+            public void onCancelled(@NonNull DatabaseError e) {}
+        };
+        roomMetaRef.addValueEventListener(roomMetaListener);
     }
 
     private void syncPhoto() {
-        resolveKey(myId, key -> {
-            if (key == null || key.isEmpty()) return;
-            FirebaseDatabase.getInstance().getReference("users").child(key).addListenerForSingleValueEvent(new ValueEventListener() {
-                public void onDataChange(@NonNull DataSnapshot ds) {
-                    String p = null;
-                    if (ds.child("photoUrl").getValue() != null) p = String.valueOf(ds.child("photoUrl").getValue());
-                    if ((p == null || p.isEmpty()) && ds.child("photo").getValue() != null) p = String.valueOf(ds.child("photo").getValue());
-                    if ((p == null || p.isEmpty()) && ds.child("photoBase64").getValue() != null) p = String.valueOf(ds.child("photoBase64").getValue());
-                    if (p != null && !p.isEmpty() && !p.equals("null")) {
-                        myPhoto = p;
-                        prefs.edit().putString("USER_PHOTO", p).putString("PROFILE_PHOTO", p).apply();
-                        Map<String, Object> u = new HashMap<>();
-                        u.put("photo", p);
-                        u.put("photoUrl", p);
-                        activeRoomRef.child("online_users").child(myId).updateChildren(u);
+        resolveKey(myId, rk -> {
+            if (rk == null || rk.isEmpty()) return;
+            FirebaseDatabase.getInstance().getReference("users").child(rk).get().addOnSuccessListener(s -> {
+                if (!s.exists()) return;
+                String[] ks = {"photo", "photoUrl", "profilePhoto", "avatar", "imageUrl", "userPhoto"};
+                for (String k : ks) {
+                    String v = s.child(k).getValue(String.class);
+                    if (v != null && !v.trim().isEmpty() && !v.equals("null")) {
+                        myPhoto = v.trim();
+                        if (prefs != null) prefs.edit().putString("USER_PHOTO", myPhoto).apply();
+                        break;
                     }
-                    String hw = null;
-                    if (ds.child("headwearImage").getValue() != null) hw = String.valueOf(ds.child("headwearImage").getValue());
-                    if ((hw == null || hw.isEmpty()) && ds.child("headwearUrl").getValue() != null) hw = String.valueOf(ds.child("headwearUrl").getValue());
-                    if (hw != null && !hw.isEmpty()) {
-                        prefs.edit().putString("HEADWEAR_IMAGE", hw).apply();
-                        if (roomHeaderHeadwearImg != null) loadHeadwear(roomHeaderHeadwearImg, hw);
+                }
+                String un = s.child("name").getValue(String.class);
+                if (un != null && !un.trim().isEmpty()) {
+                    myName = un.trim();
+                    if (prefs != null) prefs.edit().putString("USER_NAME", myName).apply();
+                }
+                String gd = s.child("gender").getValue(String.class);
+                if (gd != null && !gd.trim().isEmpty()) {
+                    myGender = gd.trim();
+                    if (prefs != null) prefs.edit().putString("USER_GENDER", myGender).apply();
+                }
+                Object lvObj = s.child("level").getValue();
+                if (lvObj != null && !String.valueOf(lvObj).trim().isEmpty()) {
+                    myLevel = String.valueOf(lvObj).trim();
+                    if (prefs != null) prefs.edit().putString("USER_LEVEL", myLevel).apply();
+                }
+                if (activeRoomRef != null && myId != null && !myId.isEmpty()) {
+                    Map<String, Object> u = new HashMap<>();
+                    u.put("name", myName);
+                    u.put("photo", myPhoto);
+                    u.put("photoUrl", myPhoto);
+                    u.put("gender", myGender == null ? "" : myGender);
+                    u.put("level", myLevel);
+                    DatabaseReference userOnlineRef = activeRoomRef.child("online_users").child(myId);
+                    userOnlineRef.updateChildren(u);
+                    userOnlineRef.onDisconnect().removeValue();
+                }
+            });
+        });
+    }
+
+    private void openGameList() {
+        BottomSheetDialog d = new BottomSheetDialog(this);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(30, 30, 30, 30);
+        String[] g = {"🎰 Lucky Wheel", "🎲 Dice Roll", "🪙 Coin Flip", "🎯 Spin & Win"};
+        for (String s : g) {
+            Button b = new Button(this);
+            b.setText(s);
+            b.setOnClickListener(v -> {
+                d.dismiss();
+                playGame(s);
+            });
+            lay.addView(b);
+        }
+        d.setContentView(lay);
+        d.show();
+    }
+
+    private void playGame(String g) {
+        int bet = 50;
+        resolveKey(myId, senderKey -> {
+            if (senderKey == null || senderKey.isEmpty()) {
+                Toast.makeText(this, "Wallet not found", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            DatabaseReference sr = FirebaseDatabase.getInstance().getReference("users").child(senderKey);
+            sr.addListenerForSingleValueEvent(new ValueEventListener() {
+                public void onDataChange(@NonNull DataSnapshot ss) {
+                    long real = readWallet(ss);
+                    if (real < bet) {
+                        Toast.makeText(VoiceRoomActivity.this, "Need " + bet + " Coins to play!", Toast.LENGTH_SHORT).show();
+                        return;
                     }
+                    boolean win = Math.random() < 0.45;
+                    long delta = win ? bet : -bet;
+                    long fin = Math.max(0L, real + delta);
+                    Map<String, Object> up = new HashMap<>();
+                    up.put("coins", fin);
+                    up.put("coinBalance", fin);
+                    up.put("walletCoins", fin);
+                    up.put("sendingCoins", fin);
+                    sr.updateChildren(up);
+                    myWalletBalance = fin;
+                    String msg = win
+                        ? ("🎮 " + myName + " won " + bet + " Coins in " + g + " 🎉")
+                        : ("🎮 " + myName + " tried " + g + " (" + bet + " Coins)");
+                    Map<String, Object> gm = new HashMap<>();
+                    gm.put("roomId", roomId);
+                    gm.put("roomOwnerId", roomOwnerId);
+                    gm.put("senderId", myId);
+                    gm.put("senderName", myName);
+                    gm.put("senderPhoto", getMyPhoto());
+                    gm.put("senderCountry", myCountry);
+                    gm.put("senderGender", myGender == null ? "" : myGender);
+                    gm.put("senderLevel", myLevel);
+                    gm.put("category", "Game");
+                    gm.put("msg", msg);
+                    gm.put("time", System.currentTimeMillis());
+                    activeRoomRef.child("chats").push().setValue(gm);
+                    Toast.makeText(VoiceRoomActivity.this, win ? ("You won +" + bet + " Coins!") : ("-" + bet + " Coins"), Toast.LENGTH_SHORT).show();
                 }
 
                 public void onCancelled(@NonNull DatabaseError e) {}
@@ -3430,1066 +4012,111 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
     }
 
-    private void restoreCache() {
-        try {
-            if (prefs == null || roomOwnerId == null) return;
-            String k = "HEADER_" + roomOwnerId;
-            String n = prefs.getString(k + "_NAME", "");
-            String ph = prefs.getString(k + "_PHOTO", "");
-            String an = prefs.getString(k + "_ANN", "");
-            String th = prefs.getString(k + "_THEME", "");
-            String lb = prefs.getString(k + "_LABEL", "");
-            int sc = prefs.getInt(k + "_SEAT_COUNT", 9);
-            if (sc == 9 || sc == 10 || sc == 15 || sc == 20) seatCount = sc;
-            if (n != null && !n.isEmpty()) {
-                if (tvRoomName != null) tvRoomName.setText(n);
-                if (roomTitleText != null) roomTitleText.setText(n);
-            }
-            if (ph != null && !ph.isEmpty() && !ph.equals("null") && !ph.startsWith("content://")) currentRoomPhotoUrl = ph;
-            if (lb != null && !lb.isEmpty()) selectedLabel = lb;
-            if (th != null && !th.isEmpty()) selectedTheme = th;
-            if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
-            if (!selectedTheme.isEmpty()) applyTheme(selectedTheme);
-            if (an != null && !an.trim().isEmpty()) {
-                syncAnnouncementNotice(an.trim());
-            }
-        } catch (Exception ignored) {}
+    private void openLuckBox() {
+        playGame("🎰 Lucky Box");
     }
 
-    private void saveCache(String n, String ph, String an, String th, String lb) {
-        try {
-            if (prefs == null || roomOwnerId == null) return;
-            String k = "HEADER_" + roomOwnerId;
-            prefs.edit()
-                .putString(k + "_NAME", n == null ? "" : n)
-                .putString(k + "_PHOTO", ph == null ? "" : ph)
-                .putString(k + "_ANN", an == null ? "" : an)
-                .putString(k + "_THEME", th == null ? "" : th)
-                .putString(k + "_LABEL", lb == null ? "" : lb)
-                .putInt(k + "_SEAT_COUNT", seatCount)
-                .apply();
-        } catch (Exception ignored) {}
-    }
-
-    // Room Tools Bottom Sheet with Owner vs Admin vs Member permission enforcement
-    private void showBasicToolsBottomSheet() {
-        BottomSheetDialog sheet = new BottomSheetDialog(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding((int) dp(16), (int) dp(16), (int) dp(16), (int) dp(28));
-        GradientDrawable bg = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF282524, 0xFF1A1818}
-        );
-        bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
-        root.setBackground(bg);
-
-        TextView tBasic = new TextView(this);
-        String roleTag = amIOwner ? "Room tools (Owner)" : (amIAdmin ? "Room tools (Admin)" : "Room tools");
-        tBasic.setText(roleTag);
-        tBasic.setTextColor(0xFFFFFFFF);
-        tBasic.setTextSize(16f);
-        tBasic.setTypeface(null, Typeface.BOLD);
-        tBasic.setGravity(Gravity.CENTER);
-        tBasic.setPadding(0, 0, 0, (int) dp(18));
-        root.addView(tBasic);
-
-        List<String[]> itemsList = new ArrayList<>();
-        if (amIOwner) {
-            itemsList.add(new String[]{roomMuteAll ? "Room Unmute" : "Room Mute", "🔇", roomMuteAll ? "ON" : "OFF"});
-            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
-            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
-            itemsList.add(new String[]{isRoomLocked ? "Unlock" : "Lock", "🔒", ""});
-            itemsList.add(new String[]{"Room Theme", "🖼️", ""});
-            itemsList.add(new String[]{"Clear chat", "🧹", ""});
-            itemsList.add(new String[]{"Clear Charm", "🗑️", ""});
-            itemsList.add(new String[]{"Requests to Mic", "🎙️", ""});
-            itemsList.add(new String[]{"Room setting", "⚙️", ""});
-        } else if (amIAdmin) {
-            itemsList.add(new String[]{"Clear chat", "🧹", ""});
-            itemsList.add(new String[]{"Requests to Mic", "🎙️", ""});
-            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
-            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
-        } else {
-            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
-            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
-        }
-
-        String[][] toolItems = itemsList.toArray(new String[0][]);
-        root.addView(buildVideoToolsGrid(toolItems, label -> {
-            sheet.dismiss();
-            handleVideoToolClick(label);
-        }));
-
-        sheet.setContentView(root);
-        sheet.show();
-    }
-
-    private interface OnToolSelected {
-        void onSelect(String label);
-    }
-
-    private LinearLayout buildVideoToolsGrid(String[][] items, OnToolSelected cb) {
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        int cols = 4;
-        for (int i = 0; i < items.length; i += cols) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            rLp.bottomMargin = (int) dp(18);
-            row.setLayoutParams(rLp);
-
-            for (int c = 0; c < cols; c++) {
-                int idx = i + c;
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER);
-                cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                if (idx < items.length) {
-                    final String lbl = items[idx][0];
-                    final String emo = items[idx][1];
-                    final String toggleState = items[idx][2];
-
-                    FrameLayout iconWrap = new FrameLayout(this);
-                    iconWrap.setLayoutParams(new LinearLayout.LayoutParams((int) dp(54), (int) dp(54)));
-
-                    TextView ic = new TextView(this);
-                    FrameLayout.LayoutParams icLp = new FrameLayout.LayoutParams((int) dp(48), (int) dp(48));
-                    icLp.gravity = Gravity.CENTER;
-                    ic.setLayoutParams(icLp);
-                    ic.setText(emo);
-                    ic.setTextSize(20f);
-                    ic.setGravity(Gravity.CENTER);
-                    ic.setBackground(pillDrawable(0x22FFFFFF, 24f));
-                    iconWrap.addView(ic);
-
-                    if (!TextUtils.isEmpty(toggleState)) {
-                        TextView switchPill = new TextView(this);
-                        FrameLayout.LayoutParams swLp = new FrameLayout.LayoutParams((int) dp(24), (int) dp(13));
-                        swLp.gravity = Gravity.TOP | Gravity.END;
-                        switchPill.setLayoutParams(swLp);
-                        boolean isOn = "ON".equals(toggleState);
-                        switchPill.setBackground(pillDrawable(isOn ? 0xFFF5C344 : 0x66FFFFFF, 7f));
-                        switchPill.setText(isOn ? "● " : " ●");
-                        switchPill.setTextColor(0xFFFFFFFF);
-                        switchPill.setTextSize(8f);
-                        switchPill.setGravity(isOn ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
-                        iconWrap.addView(switchPill);
-                    }
-
-                    cell.addView(iconWrap);
-
-                    TextView tv = new TextView(this);
-                    tv.setText(lbl);
-                    tv.setTextColor(0xFFD6D3CE);
-                    tv.setTextSize(11f);
-                    tv.setGravity(Gravity.CENTER);
-                    tv.setMaxLines(2);
-                    tv.setPadding((int) dp(2), (int) dp(6), (int) dp(2), 0);
-                    cell.addView(tv);
-
-                    cell.setOnClickListener(v -> cb.onSelect(lbl));
-                }
-                row.addView(cell);
-            }
-            grid.addView(row);
-        }
-        return grid;
-    }
-
-    private void handleVideoToolClick(String label) {
-        if ("Room Mute".equals(label) || "Room Unmute".equals(label)) {
-            if (!amIOwner) {
-                Toast.makeText(this, "Only Room Owner can mute the whole room", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            roomMuteAll = !roomMuteAll;
-            updateSeatsUI();
-            Toast.makeText(this, roomMuteAll ? "All Mics Muted" : "Room Unmuted", Toast.LENGTH_SHORT).show();
-        } else if ("Enable Effects".equals(label)) {
-            effectSwitchOn = !effectSwitchOn;
-            Toast.makeText(this, effectSwitchOn ? "Effects Enabled" : "Effects Disabled", Toast.LENGTH_SHORT).show();
-        } else if ("Hide Other Room Wins".equals(label)) {
-            hideOtherRoomWins = !hideOtherRoomWins;
-            Toast.makeText(this, hideOtherRoomWins ? "Other Room Wins Hidden" : "Other Room Wins Visible", Toast.LENGTH_SHORT).show();
-        } else if ("Lock".equals(label) || "Unlock".equals(label)) {
-            if (!amIOwner) {
-                Toast.makeText(this, "Only Room Owner can set room lock or password", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (isRoomLocked) showLockedRoomOptionsDialog();
-            else showSetRoomPasswordDialog();
-        } else if ("Room Theme".equals(label) || "Room setting".equals(label)) {
-            if (!amIOwner) {
-                Toast.makeText(this, "Only Room Owner can access Room setting", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            openRoomSet();
-        } else if ("Clear chat".equals(label)) {
-            if (!amIOwner && !amIAdmin) {
-                Toast.makeText(this, "Only Owner / Admin can clear chat", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            clearChat();
-        } else if ("Clear Charm".equals(label)) {
-            if (!amIOwner) {
-                Toast.makeText(this, "Only Room Owner can clear room charm", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            clearRoomCharm();
-        } else if ("Requests to Mic".equals(label)) {
-            if (!amIOwner && !amIAdmin) {
-                Toast.makeText(this, "Only Owner / Admin can view mic requests", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            openMicRequestsDialog();
-        }
-    }
-
-    private void openMicRequestsDialog() {
-        StringBuilder sb = new StringBuilder();
-        if (micRequests.isEmpty()) {
-            sb.append("No pending mic requests.");
-        } else {
-            for (int i = 0; i < micRequests.size(); i++) {
-                sb.append(i + 1).append(". ").append(micRequests.get(i)).append("\n");
-            }
-        }
+    private void openReward() {
         new AlertDialog.Builder(this)
-            .setTitle("Requests to Mic")
-            .setMessage(sb.toString())
+            .setTitle("🚀 Room Boost & Rewards")
+            .setMessage("Send gifts or play room games to climb the Wealth leaderboard and earn charm/wealth levels!")
             .setPositiveButton("OK", null)
             .show();
     }
 
-    private void clearRoomCharm() {
-        if (!amIOwner) {
-            Toast.makeText(this, "Only Room Owner can clear charm", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        for (int i = 0; i < MAX_SEATS; i++) {
-            activeRoomRef.child("seats").child("seat_" + i).child("liveShowCoins").setValue(0);
-        }
-        activeRoomRef.child("ranking").child("daily").removeValue();
-        roomTotalCoins = 0;
-        if (textRankingTotalCoins != null) textRankingTotalCoins.setText("0");
-        Toast.makeText(this, "Charm cleared", Toast.LENGTH_SHORT).show();
-    }
-
-    private void showLockedRoomOptionsDialog() {
-        if (!amIOwner) {
-            Toast.makeText(this, "Only Room Owner can manage room lock", Toast.LENGTH_SHORT).show();
-            return;
-        }
+    private void showPowerMenu() {
         BottomSheetDialog d = new BottomSheetDialog(this);
         LinearLayout lay = new LinearLayout(this);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(28, 28, 28, 28);
-
-        Button btnChange = new Button(this);
-        btnChange.setText("Change password");
-        btnChange.setOnClickListener(v -> {
+        lay.setPadding(30, 30, 30, 30);
+        Button lv = new Button(this);
+        lv.setText("Leave Room");
+        lv.setOnClickListener(v -> {
             d.dismiss();
-            showSetRoomPasswordDialog();
+            exitRoom(false);
         });
-        lay.addView(btnChange);
-
-        Button btnUnlock = new Button(this);
-        btnUnlock.setText("Unlock room");
-        btnUnlock.setOnClickListener(v -> {
-            isRoomLocked = false;
-            roomPassword = "";
-            persistRoomLockState();
-            d.dismiss();
-            Toast.makeText(this, "Room unlocked", Toast.LENGTH_SHORT).show();
-        });
-        lay.addView(btnUnlock);
-
+        lay.addView(lv);
+        if (amIOwner) {
+            Button cl = new Button(this);
+            cl.setText("Close Room");
+            cl.setOnClickListener(v -> {
+                d.dismiss();
+                exitRoom(true);
+            });
+            lay.addView(cl);
+        }
         d.setContentView(lay);
         d.show();
     }
 
-    private void showSetRoomPasswordDialog() {
-        if (!amIOwner) {
-            Toast.makeText(this, "Only Room Owner can set room password", Toast.LENGTH_SHORT).show();
-            return;
+    private void exitRoom(boolean closeRoom) {
+        if (isExiting) return;
+        isExiting = true;
+        int ms = mySeat();
+        if (ms != -1) leaveSeat(ms);
+        if (activeRoomRef != null && myId != null && !myId.isEmpty()) {
+            DatabaseReference uRef = activeRoomRef.child("online_users").child(myId);
+            uRef.onDisconnect().cancel();
+            uRef.removeValue();
         }
-        Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        if (closeRoom && amIOwner && activeRoomRef != null) {
+            activeRoomRef.removeValue();
+            roomMetaRef.child("isActive").setValue(false);
         }
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(40, 36, 40, 36);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF231E18);
-        bg.setCornerRadius(36f);
-        box.setBackground(bg);
-
-        TextView title = new TextView(this);
-        title.setText("Set room password");
-        title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(17f);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        box.addView(title);
-
-        EditText et = new EditText(this);
-        et.setHint("Please enter a 1~6 password");
-        et.setTextColor(0xFFFFFFFF);
-        et.setHintTextColor(0xFFAAAAAA);
-        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        et.setMaxLines(1);
-        LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        etLp.topMargin = 20;
-        etLp.bottomMargin = 24;
-        et.setLayoutParams(etLp);
-        box.addView(et);
-
-        Button btnConfirm = new Button(this);
-        btnConfirm.setText("Confirm");
-        btnConfirm.setAllCaps(false);
-        btnConfirm.setTextColor(0xFF1A1200);
-        btnConfirm.setTypeface(null, Typeface.BOLD);
-        btnConfirm.setBackground(pillDrawable(0xFFF5C344, 20f));
-        btnConfirm.setOnClickListener(v -> {
-            String pwd = et.getText().toString().trim();
-            if (pwd.isEmpty() || pwd.length() > 6) {
-                Toast.makeText(this, "Enter 1~6 digits", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            roomPassword = pwd;
-            isRoomLocked = true;
-            persistRoomLockState();
-            dialog.dismiss();
-            Toast.makeText(this, "Room Locked", Toast.LENGTH_SHORT).show();
-        });
-        box.addView(btnConfirm);
-
-        dialog.setContentView(box);
-        dialog.show();
-    }
-
-    private void persistRoomLockState() {
-        if (!amIOwner) return;
-        Map<String, Object> m = new HashMap<>();
-        m.put("locked", isRoomLocked);
-        m.put("password", roomPassword);
-        if (roomMetaRef != null) roomMetaRef.updateChildren(m);
-        if (activeRoomRef != null) activeRoomRef.updateChildren(m);
-    }
-
-    private void clearChat() {
-        if (!amIOwner && !amIAdmin) {
-            Toast.makeText(this, "Only Owner / Admin can clear chat", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        storedChatItems.clear();
-        renderedChatKeys.clear();
-        if (chatListContainer != null) chatListContainer.removeAllViews();
-        activeRoomRef.child("chats").removeValue();
-        Toast.makeText(this, "Chat Cleaned", Toast.LENGTH_SHORT).show();
-    }
-
-    // Owner-only Room Setting Dialog
-    private void openRoomSet() {
-        if (!amIOwner) {
-            Toast.makeText(this, "Only Room Owner can change room settings", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        pickedRoomPhotoUri = null;
-        pickedRoomPhotoBase64 = null;
-
-        Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF1F1912);
-
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
-
-        TextView backBtn = new TextView(this);
-        backBtn.setText("‹");
-        backBtn.setTextColor(0xFFFFFFFF);
-        backBtn.setTextSize(28f);
-        backBtn.setPadding((int) dp(6), 0, (int) dp(12), 0);
-        backBtn.setOnClickListener(v -> dialog.dismiss());
-        topBar.addView(backBtn);
-
-        TextView pageTitle = new TextView(this);
-        pageTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        pageTitle.setText("Room setting");
-        pageTitle.setTextColor(0xFFF5C344);
-        pageTitle.setTextSize(17f);
-        pageTitle.setTypeface(null, Typeface.BOLD);
-        pageTitle.setGravity(Gravity.CENTER);
-        topBar.addView(pageTitle);
-
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams((int) dp(26), (int) dp(1)));
-        topBar.addView(spacer);
-        root.addView(topBar);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ));
-        scroll.setFillViewport(true);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding((int) dp(14), (int) dp(6), (int) dp(14), (int) dp(24));
-
-        LinearLayout card1 = new LinearLayout(this);
-        card1.setOrientation(LinearLayout.VERTICAL);
-        card1.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
-        card1.setBackground(pillDrawable(0xFF2B231A, 16f));
-
-        LinearLayout coverRow = new LinearLayout(this);
-        coverRow.setOrientation(LinearLayout.HORIZONTAL);
-        coverRow.setGravity(Gravity.CENTER_VERTICAL);
-        coverRow.setPadding(0, (int) dp(4), 0, (int) dp(12));
-
-        TextView lblCover = new TextView(this);
-        lblCover.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        lblCover.setText("Room cover");
-        lblCover.setTextColor(0xFFFFFFFF);
-        lblCover.setTextSize(14.5f);
-        lblCover.setTypeface(null, Typeface.BOLD);
-        coverRow.addView(lblCover);
-
-        androidx.cardview.widget.CardView coverCard = new androidx.cardview.widget.CardView(this);
-        coverCard.setLayoutParams(new LinearLayout.LayoutParams((int) dp(44), (int) dp(44)));
-        coverCard.setRadius(dp(10));
-        coverCard.setCardBackgroundColor(0xFF3E3226);
-
-        dialogRoomPhoto = new ImageView(this);
-        dialogRoomPhoto.setLayoutParams(new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        dialogRoomPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        loadRoomPhoto(dialogRoomPhoto);
-        coverCard.addView(dialogRoomPhoto);
-        coverRow.addView(coverCard);
-
-        TextView covArrow = new TextView(this);
-        covArrow.setText("  >");
-        covArrow.setTextColor(0xFFAAAAAA);
-        covArrow.setTextSize(15f);
-        coverRow.addView(covArrow);
-        coverRow.setOnClickListener(v -> pickRoomPhoto.launch("image/*"));
-        card1.addView(coverRow);
-
-        LinearLayout nameRow = new LinearLayout(this);
-        nameRow.setOrientation(LinearLayout.HORIZONTAL);
-        nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.setPadding(0, (int) dp(8), 0, (int) dp(12));
-
-        TextView lblName = new TextView(this);
-        lblName.setText("Room name");
-        lblName.setTextColor(0xFFFFFFFF);
-        lblName.setTextSize(14.5f);
-        lblName.setTypeface(null, Typeface.BOLD);
-        nameRow.addView(lblName);
-
-        EditText etName = new EditText(this);
-        etName.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        etName.setGravity(Gravity.END);
-        etName.setBackground(null);
-        etName.setTextColor(0xFFF5C344);
-        etName.setTextSize(14f);
-        etName.setSingleLine(true);
-        etName.setText(roomTitleText != null ? roomTitleText.getText().toString() : "Room");
-        nameRow.addView(etName);
-        card1.addView(nameRow);
-
-        TextView lblIntro = new TextView(this);
-        lblIntro.setText("Room introduction");
-        lblIntro.setTextColor(0xFFFFFFFF);
-        lblIntro.setTextSize(14.5f);
-        lblIntro.setTypeface(null, Typeface.BOLD);
-        lblIntro.setPadding(0, (int) dp(4), 0, (int) dp(8));
-        card1.addView(lblIntro);
-
-        EditText etAnn = new EditText(this);
-        etAnn.setHint("Write room announcement...");
-        etAnn.setHintTextColor(0xFF9C9388);
-        etAnn.setTextColor(0xFFFFFFFF);
-        etAnn.setTextSize(13.5f);
-        etAnn.setGravity(Gravity.TOP | Gravity.START);
-        etAnn.setMinLines(3);
-        etAnn.setPadding((int) dp(12), (int) dp(12), (int) dp(12), (int) dp(12));
-        etAnn.setBackground(pillDrawable(0xFF3A3127, 12f));
-        etAnn.setText(currentAnnouncement);
-        card1.addView(etAnn);
-
-        content.addView(card1);
-
-        LinearLayout typeRow = new LinearLayout(this);
-        typeRow.setOrientation(LinearLayout.HORIZONTAL);
-        typeRow.setGravity(Gravity.CENTER_VERTICAL);
-        typeRow.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
-        typeRow.setBackground(pillDrawable(0xFF2B231A, 14f));
-        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        trLp.topMargin = (int) dp(12);
-        typeRow.setLayoutParams(trLp);
-
-        TextView lblType = new TextView(this);
-        lblType.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        lblType.setText("Room Type");
-        lblType.setTextColor(0xFFFFFFFF);
-        lblType.setTextSize(14.5f);
-        lblType.setTypeface(null, Typeface.BOLD);
-        typeRow.addView(lblType);
-
-        TextView valType = new TextView(this);
-        valType.setText(selectedRoomType);
-        valType.setTextColor(0xFFFFFFFF);
-        valType.setTextSize(14f);
-        valType.setTypeface(null, Typeface.BOLD);
-        typeRow.addView(valType);
-
-        typeRow.setOnClickListener(v -> {
-            String[] types = {"Party", "Chat", "Music", "Game"};
-            new AlertDialog.Builder(this).setTitle("Room Type").setItems(types, (dd, w) -> {
-                selectedRoomType = types[w];
-                valType.setText(selectedRoomType);
-            }).show();
-        });
-        content.addView(typeRow);
-
-        TextView lblMicSet = new TextView(this);
-        lblMicSet.setText("Mic setting");
-        lblMicSet.setTextColor(0xFFFFFFFF);
-        lblMicSet.setTextSize(15f);
-        lblMicSet.setTypeface(null, Typeface.BOLD);
-        lblMicSet.setPadding(0, (int) dp(16), 0, (int) dp(10));
-        content.addView(lblMicSet);
-
-        HorizontalScrollView micHScroll = new HorizontalScrollView(this);
-        micHScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout micCardsRow = new LinearLayout(this);
-        micCardsRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        final int[] tempSeatCount = {seatCount};
-        int[] micOptions = {9, 10, 15, 20};
-        LinearLayout[] micOptionCards = new LinearLayout[micOptions.length];
-        TextView[] micCheckBadges = new TextView[micOptions.length];
-
-        Runnable refreshMicCards = () -> {
-            for (int i = 0; i < micOptions.length; i++) {
-                boolean isSel = tempSeatCount[0] == micOptions[i];
-                micOptionCards[i].setBackground(
-                    isSel ? strokePillDrawable(0xFF33291D, 0xFFF5C344, 1.8f, 14f) : pillDrawable(0xFF2B231A, 14f)
-                );
-                micCheckBadges[i].setVisibility(isSel ? View.VISIBLE : View.GONE);
-            }
-        };
-
-        for (int i = 0; i < micOptions.length; i++) {
-            final int countVal = micOptions[i];
-            LinearLayout mCard = new LinearLayout(this);
-            mCard.setOrientation(LinearLayout.VERTICAL);
-            mCard.setGravity(Gravity.CENTER_HORIZONTAL);
-            mCard.setPadding((int) dp(8), (int) dp(8), (int) dp(8), (int) dp(10));
-            LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams((int) dp(108), (int) dp(122));
-            mcLp.rightMargin = (int) dp(10);
-            mCard.setLayoutParams(mcLp);
-
-            FrameLayout previewBox = new FrameLayout(this);
-            previewBox.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(82)
-            ));
-
-            TextView dotsPreview = new TextView(this);
-            dotsPreview.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            ));
-            dotsPreview.setGravity(Gravity.CENTER);
-            dotsPreview.setTextColor(0xFFD6CEC2);
-            dotsPreview.setTextSize(countVal == 20 ? 9f : 10.5f);
-            if (countVal == 9) dotsPreview.setText("🎙️\n🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️");
-            else if (countVal == 10) dotsPreview.setText("🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️");
-            else if (countVal == 15) dotsPreview.setText("🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️");
-            else dotsPreview.setText("🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️\n🎙️ 🎙️ 🎙️ 🎙️ 🎙️");
-            previewBox.addView(dotsPreview);
-
-            TextView chk = new TextView(this);
-            FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams((int) dp(20), (int) dp(20));
-            chkLp.gravity = Gravity.TOP | Gravity.END;
-            chk.setLayoutParams(chkLp);
-            chk.setText("✓");
-            chk.setTextColor(0xFF1A1200);
-            chk.setTextSize(12f);
-            chk.setTypeface(null, Typeface.BOLD);
-            chk.setGravity(Gravity.CENTER);
-            chk.setBackground(pillDrawable(0xFFF5C344, 10f));
-            previewBox.addView(chk);
-
-            mCard.addView(previewBox);
-
-            TextView mLbl = new TextView(this);
-            mLbl.setText(countVal + " Mic");
-            mLbl.setTextColor(0xFFFFFFFF);
-            mLbl.setTextSize(13f);
-            mLbl.setTypeface(null, Typeface.BOLD);
-            mLbl.setPadding(0, (int) dp(4), 0, 0);
-            mCard.addView(mLbl);
-
-            mCard.setOnClickListener(v -> {
-                tempSeatCount[0] = countVal;
-                refreshMicCards.run();
-            });
-
-            micOptionCards[i] = mCard;
-            micCheckBadges[i] = chk;
-            micCardsRow.addView(mCard);
-        }
-        refreshMicCards.run();
-        micHScroll.addView(micCardsRow);
-        content.addView(micHScroll);
-
-        TextView lblMode = new TextView(this);
-        lblMode.setText("Room Mode");
-        lblMode.setTextColor(0xFFFFFFFF);
-        lblMode.setTextSize(15f);
-        lblMode.setTypeface(null, Typeface.BOLD);
-        lblMode.setPadding(0, (int) dp(16), 0, (int) dp(10));
-        content.addView(lblMode);
-
-        LinearLayout modeCard = new LinearLayout(this);
-        modeCard.setOrientation(LinearLayout.HORIZONTAL);
-        modeCard.setGravity(Gravity.CENTER_VERTICAL);
-        modeCard.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
-        modeCard.setBackground(pillDrawable(0xFF2B231A, 14f));
-
-        final String[] tempMode = {selectedRoomMode};
-        TextView btnOpenMode = new TextView(this);
-        btnOpenMode.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        btnOpenMode.setTextSize(14f);
-        btnOpenMode.setTypeface(null, Typeface.BOLD);
-
-        TextView btnAssignedMode = new TextView(this);
-        btnAssignedMode.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        btnAssignedMode.setTextSize(14f);
-        btnAssignedMode.setTypeface(null, Typeface.BOLD);
-
-        Runnable refreshMode = () -> {
-            boolean isOpen = "Open mode".equals(tempMode[0]);
-            btnOpenMode.setText((isOpen ? "🟡 " : "⚪ ") + "Open mode");
-            btnOpenMode.setTextColor(isOpen ? 0xFFFFFFFF : 0xFFB0A89E);
-            btnAssignedMode.setText((!isOpen ? "🟡 " : "⚪ ") + "Assigned mode");
-            btnAssignedMode.setTextColor(!isOpen ? 0xFFFFFFFF : 0xFFB0A89E);
-        };
-        btnOpenMode.setOnClickListener(v -> {
-            tempMode[0] = "Open mode";
-            refreshMode.run();
-        });
-        btnAssignedMode.setOnClickListener(v -> {
-            tempMode[0] = "Assigned mode";
-            refreshMode.run();
-        });
-        refreshMode.run();
-
-        modeCard.addView(btnOpenMode);
-        modeCard.addView(btnAssignedMode);
-        content.addView(modeCard);
-
-        TextView lblLabel = new TextView(this);
-        lblLabel.setText("Room Label");
-        lblLabel.setTextColor(0xFFFFFFFF);
-        lblLabel.setTextSize(15f);
-        lblLabel.setTypeface(null, Typeface.BOLD);
-        lblLabel.setPadding(0, (int) dp(16), 0, (int) dp(10));
-        content.addView(lblLabel);
-
-        String[][] labelItems = {
-            {"Party", "🎉"}, {"Friends", "🙌"}, {"Chat", "💬"},
-            {"Game", "🎮"}, {"Music", "🎵"}, {"Couple", "❤️"}
-        };
-        final String[] tempLabel = {selectedLabel};
-        List<TextView> labelChipViews = new ArrayList<>();
-
-        Runnable refreshLabels = () -> {
-            for (int i = 0; i < labelItems.length; i++) {
-                boolean isSel = labelItems[i][0].equals(tempLabel[0]);
-                TextView chip = labelChipViews.get(i);
-                chip.setBackground(pillDrawable(isSel ? 0xFFF5C344 : 0xFF2B231A, 12f));
-                chip.setTextColor(isSel ? 0xFF1A1200 : 0xFFFFFFFF);
-            }
-        };
-
-        for (int r = 0; r < 2; r++) {
-            LinearLayout lRow = new LinearLayout(this);
-            lRow.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams lrLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            lrLp.bottomMargin = (int) dp(8);
-            lRow.setLayoutParams(lrLp);
-
-            for (int c = 0; c < 3; c++) {
-                int idx = r * 3 + c;
-                final String lName = labelItems[idx][0];
-                final String lEmo = labelItems[idx][1];
-                TextView chip = new TextView(this);
-                chip.setText(lEmo + " " + lName);
-                chip.setTextSize(13.5f);
-                chip.setTypeface(null, Typeface.BOLD);
-                chip.setGravity(Gravity.CENTER);
-                chip.setPadding((int) dp(8), (int) dp(10), (int) dp(8), (int) dp(10));
-                LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (c < 2) cLp.rightMargin = (int) dp(8);
-                chip.setLayoutParams(cLp);
-                chip.setOnClickListener(v -> {
-                    tempLabel[0] = lName;
-                    refreshLabels.run();
-                });
-                labelChipViews.add(chip);
-                lRow.addView(chip);
-            }
-            content.addView(lRow);
-        }
-        refreshLabels.run();
-
-        TextView lblTheme = new TextView(this);
-        lblTheme.setText("Room Theme");
-        lblTheme.setTextColor(0xFFFFFFFF);
-        lblTheme.setTextSize(15f);
-        lblTheme.setTypeface(null, Typeface.BOLD);
-        lblTheme.setPadding(0, (int) dp(14), 0, (int) dp(10));
-        content.addView(lblTheme);
-
-        HorizontalScrollView themeHScroll = new HorizontalScrollView(this);
-        themeHScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout themeRow = new LinearLayout(this);
-        themeRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        String[] themeNames = {"Royal Palace", "Starry Pool", "Moonlight Couple", "Golden Hearts", "Crystal Hall", "Desert Pyramid", "Desert Sunset"};
-        final String[] tempTheme = {selectedTheme};
-        FrameLayout[] themeCards = new FrameLayout[themeNames.length];
-        TextView[] themeChecks = new TextView[themeNames.length];
-
-        Runnable refreshThemes = () -> {
-            for (int i = 0; i < themeNames.length; i++) {
-                boolean isSel = themeNames[i].equals(tempTheme[0]);
-                themeCards[i].setBackground(
-                    isSel ? strokePillDrawable(0xFF2B231A, 0xFFF5C344, 2f, 14f) : pillDrawable(0xFF2B231A, 14f)
-                );
-                themeChecks[i].setVisibility(isSel ? View.VISIBLE : View.GONE);
-            }
-        };
-
-        for (int i = 0; i < themeNames.length; i++) {
-            final String thName = themeNames[i];
-            FrameLayout tCard = new FrameLayout(this);
-            LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams((int) dp(104), (int) dp(138));
-            tcLp.rightMargin = (int) dp(10);
-            tCard.setLayoutParams(tcLp);
-            tCard.setPadding((int) dp(3), (int) dp(3), (int) dp(3), (int) dp(3));
-
-            androidx.cardview.widget.CardView innerCard = new androidx.cardview.widget.CardView(this);
-            innerCard.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            ));
-            innerCard.setRadius(dp(12));
-            innerCard.setCardBackgroundColor(0xFF33291D);
-
-            ImageView tImg = new ImageView(this);
-            tImg.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            ));
-            tImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Glide.with(this).load(themeUrl(thName)).centerCrop().into(tImg);
-            innerCard.addView(tImg);
-            tCard.addView(innerCard);
-
-            TextView chk = new TextView(this);
-            FrameLayout.LayoutParams chkLp = new FrameLayout.LayoutParams((int) dp(22), (int) dp(22));
-            chkLp.gravity = Gravity.TOP | Gravity.END;
-            chkLp.setMargins(0, (int) dp(6), (int) dp(6), 0);
-            chk.setLayoutParams(chkLp);
-            chk.setText("✓");
-            chk.setTextColor(0xFF1A1200);
-            chk.setTextSize(12f);
-            chk.setTypeface(null, Typeface.BOLD);
-            chk.setGravity(Gravity.CENTER);
-            chk.setBackground(pillDrawable(0xFFF5C344, 11f));
-            tCard.addView(chk);
-
-            tCard.setOnClickListener(v -> {
-                tempTheme[0] = thName;
-                refreshThemes.run();
-            });
-
-            themeCards[i] = tCard;
-            themeChecks[i] = chk;
-            themeRow.addView(tCard);
-        }
-        refreshThemes.run();
-        themeHScroll.addView(themeRow);
-        content.addView(themeHScroll);
-
-        LinearLayout blockRow = buildSettingNavRow("Block List");
-        blockRow.setOnClickListener(v -> {
-            dialog.dismiss();
-            openOnlineSheetWithTabs("Block list");
-        });
-        content.addView(blockRow);
-
-        LinearLayout adminRow = buildSettingNavRow("Room Admin");
-        adminRow.setOnClickListener(v -> {
-            dialog.dismiss();
-            openOnlineSheetWithTabs("Room admin");
-        });
-        content.addView(adminRow);
-
-        scroll.addView(content);
-        root.addView(scroll);
-
-        FrameLayout bottomWrap = new FrameLayout(this);
-        bottomWrap.setPadding((int) dp(14), (int) dp(10), (int) dp(14), (int) dp(16));
-        bottomWrap.setBackgroundColor(0xFF1F1912);
-
-        Button btnSave = new Button(this);
-        btnSave.setLayoutParams(new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(48)
-        ));
-        btnSave.setText("Save");
-        btnSave.setAllCaps(false);
-        btnSave.setTextColor(0xFF1A1200);
-        btnSave.setTextSize(16f);
-        btnSave.setTypeface(null, Typeface.BOLD);
-        btnSave.setBackground(pillDrawable(0xFFF5C344, 24f));
-        btnSave.setOnClickListener(v -> {
-            String nn = etName.getText().toString().trim();
-            String na = etAnn.getText().toString().trim();
-            if (nn.isEmpty()) {
-                Toast.makeText(this, "Enter Room Name", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            String fp = currentRoomPhotoUrl;
-            if (pickedRoomPhotoBase64 != null && !pickedRoomPhotoBase64.isEmpty()) fp = pickedRoomPhotoBase64;
-            if (fp == null) fp = "";
-
-            currentRoomPhotoUrl = fp;
-            selectedRoomMode = tempMode[0];
-            selectedLabel = tempLabel[0];
-            selectedTheme = tempTheme[0];
-            seatCount = tempSeatCount[0];
-
-            if (tvRoomName != null) tvRoomName.setText(nn);
-            if (roomTitleText != null) roomTitleText.setText(nn);
-            if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
-            syncAnnouncementNotice(na);
-            applyTheme(selectedTheme);
-            applySeatCount();
-            saveCache(nn, fp, na, selectedTheme, selectedLabel);
-
-            Map<String, Object> map = new HashMap<>();
-            map.put("roomName", nn);
-            map.put("name", nn);
-            map.put("announcement", na);
-            map.put("roomBio", na);
-            map.put("theme", selectedTheme);
-            map.put("roomLabel", selectedLabel);
-            map.put("roomType", selectedRoomType);
-            map.put("roomMode", selectedRoomMode);
-            map.put("seatCount", seatCount);
-            map.put("roomPhoto", fp);
-            map.put("roomOwnerImage", fp);
-            map.put("roomId", roomOwnerId);
-            map.put("ownerId", roomOwnerId);
-            map.put("roomOwnerId", roomOwnerId);
-            map.put("updatedAt", System.currentTimeMillis());
-            roomMetaRef.updateChildren(map);
-
-            Map<String, Object> am = new HashMap<>();
-            am.put("roomName", nn);
-            am.put("name", nn);
-            am.put("roomPhoto", fp);
-            am.put("announcement", na);
-            am.put("roomBio", na);
-            am.put("theme", selectedTheme);
-            am.put("roomLabel", selectedLabel);
-            am.put("roomType", selectedRoomType);
-            am.put("roomMode", selectedRoomMode);
-            am.put("seatCount", seatCount);
-            am.put("roomOwnerImage", fp);
-            am.put("roomId", roomOwnerId);
-            am.put("ownerId", roomOwnerId);
-            am.put("roomOwnerId", roomOwnerId);
-            am.put("updatedAt", System.currentTimeMillis());
-            activeRoomRef.updateChildren(am);
-
-            dialog.dismiss();
-            Toast.makeText(this, "Room Saved", Toast.LENGTH_SHORT).show();
-        });
-        bottomWrap.addView(btnSave);
-        root.addView(bottomWrap);
-
-        dialog.setContentView(root);
-        dialog.show();
-    }
-
-    private LinearLayout buildSettingNavRow(String label) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding((int) dp(14), (int) dp(15), (int) dp(14), (int) dp(15));
-        row.setBackground(pillDrawable(0xFF2B231A, 14f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.topMargin = (int) dp(12);
-        row.setLayoutParams(lp);
-
-        TextView tv = new TextView(this);
-        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tv.setText(label);
-        tv.setTextColor(0xFFFFFFFF);
-        tv.setTextSize(14.5f);
-        tv.setTypeface(null, Typeface.BOLD);
-        row.addView(tv);
-
-        TextView arrow = new TextView(this);
-        arrow.setText(">");
-        arrow.setTextColor(0xFF9E968C);
-        arrow.setTextSize(16f);
-        row.addView(arrow);
-        return row;
-    }
-
-    private void openGameList() {
-        BottomSheetDialog d = new BottomSheetDialog(this);
-        LinearLayout lay = new LinearLayout(this);
-        lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(40, 40, 40, 40);
-        TextView t = new TextView(this);
-        t.setText("🎮 Game Center - Premium");
-        t.setTextSize(20);
-        t.setTextColor(0xFFFFFFFF);
-        t.setTypeface(null, Typeface.BOLD);
-        t.setGravity(Gravity.CENTER);
-        lay.addView(t);
-        Button lion = new Button(this);
-        lion.setText("🦁 Greedy Lion • LIVE");
-        lion.setOnClickListener(v -> {
-            d.dismiss();
-            Toast.makeText(this, "Greedy Lion - Coming Soon Premium", Toast.LENGTH_SHORT).show();
-        });
-        lay.addView(lion);
-        Button luck = new Button(this);
-        luck.setText("🎰 LUCK 77 • LIVE");
-        luck.setOnClickListener(v -> {
-            d.dismiss();
-            openLuckBox();
-        });
-        lay.addView(luck);
-        Button close = new Button(this);
-        close.setText("Close");
-        close.setOnClickListener(v -> d.dismiss());
-        lay.addView(close);
-        d.setContentView(lay);
-        d.show();
-    }
-
-    private void openLuckBox() {
-        try {
-            FrameLayout decor = (FrameLayout) getWindow().getDecorView();
-            FrameLayout ov = new FrameLayout(this);
-            ov.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            decor.addView(ov);
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER);
-            box.setPadding(60, 40, 60, 40);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColors(new int[]{0xFF7B1FA2, 0xFFFFD700});
-            bg.setOrientation(GradientDrawable.Orientation.TL_BR);
-            bg.setCornerRadius(40);
-            box.setBackground(bg);
-            TextView tt = new TextView(this);
-            tt.setText("🎁\nLucky Box");
-            tt.setTextSize(40);
-            tt.setTextColor(0xFFFFFFFF);
-            tt.setGravity(Gravity.CENTER);
-            box.addView(tt);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            lp.gravity = Gravity.CENTER;
-            ov.addView(box, lp);
-            box.setOnClickListener(v -> {
-                try {
-                    decor.removeView(ov);
-                } catch (Exception ignored) {}
-                Toast.makeText(this, "You got 100 Coins Bonus!", Toast.LENGTH_SHORT).show();
-            });
-        } catch (Exception ignored) {}
+        resetLocalSessionChatOnExit();
+        finish();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         try {
-            if (chatListener != null && chatQuery != null) chatQuery.removeEventListener(chatListener);
+            if (rankingTotalListener != null && activeRoomRef != null)
+                activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);
         } catch (Exception ignored) {}
         try {
-            if (giftEffectListener != null && giftEffectQuery != null) giftEffectQuery.removeEventListener(giftEffectListener);
+            if (myWalletListenerUid != null && myWalletRefUid != null)
+                myWalletRefUid.removeEventListener(myWalletListenerUid);
         } catch (Exception ignored) {}
         try {
-            if (entryListener != null && activeRoomRef != null) activeRoomRef.child("online_users").removeEventListener(entryListener);
+            if (myWalletListenerProfile != null && myWalletRefProfile != null)
+                myWalletRefProfile.removeEventListener(myWalletListenerProfile);
         } catch (Exception ignored) {}
         try {
-            if (seatsListener != null && activeRoomRef != null) activeRoomRef.child("seats").removeEventListener(seatsListener);
+            if (roomMetaListener != null && roomMetaRef != null)
+                roomMetaRef.removeEventListener(roomMetaListener);
         } catch (Exception ignored) {}
         try {
-            if (onlineCountListener != null && activeRoomRef != null) activeRoomRef.child("online_users").removeEventListener(onlineCountListener);
+            if (activeRoomMetaListener != null && activeRoomRef != null)
+                activeRoomRef.removeEventListener(activeRoomMetaListener);
         } catch (Exception ignored) {}
         try {
-            if (adminsListener != null && activeRoomRef != null) activeRoomRef.child("admins").removeEventListener(adminsListener);
+            if (seatsListener != null && activeRoomRef != null)
+                activeRoomRef.child("seats").removeEventListener(seatsListener);
         } catch (Exception ignored) {}
         try {
-            if (rankingTotalListener != null && activeRoomRef != null) activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);
+            if (onlineCountListener != null && activeRoomRef != null)
+                activeRoomRef.child("online_users").removeEventListener(onlineCountListener);
         } catch (Exception ignored) {}
         try {
-            if (roomMetaListener != null && roomMetaRef != null) roomMetaRef.removeEventListener(roomMetaListener);
+            if (adminsListener != null && activeRoomRef != null)
+                activeRoomRef.child("admins").removeEventListener(adminsListener);
         } catch (Exception ignored) {}
         try {
-            if (activeRoomMetaListener != null && activeRoomRef != null) activeRoomRef.removeEventListener(activeRoomMetaListener);
+            if (chatListener != null && chatQuery != null)
+                chatQuery.removeEventListener(chatListener);
         } catch (Exception ignored) {}
         try {
-            if (myWalletRefUid != null && myWalletListenerUid != null) myWalletRefUid.removeEventListener(myWalletListenerUid);
+            if (giftEffectListener != null && giftEffectQuery != null)
+                giftEffectQuery.removeEventListener(giftEffectListener);
         } catch (Exception ignored) {}
         try {
-            if (myWalletRefProfile != null && myWalletListenerProfile != null) myWalletRefProfile.removeEventListener(myWalletListenerProfile);
+            if (entryListener != null && activeRoomRef != null)
+                activeRoomRef.child("online_users").removeEventListener(entryListener);
         } catch (Exception ignored) {}
-        resetLocalSessionChatOnExit();
-        if (isExiting) {
-            try {
-                int ms = mySeat();
-                if (ms != -1) {
-                    DatabaseReference sRef = activeRoomRef.child("seats").child("seat_" + ms);
-                    sRef.onDisconnect().cancel();
-                    sRef.removeValue();
-                }
-            } catch (Exception ignored) {}
-            try {
-                DatabaseReference uRef = activeRoomRef.child("online_users").child(myId);
-                uRef.onDisconnect().cancel();
-                uRef.removeValue();
-            } catch (Exception ignored) {}
+
+        if (isExiting || isFinishing()) {
+            resetLocalSessionChatOnExit();
         }
     }
 }
