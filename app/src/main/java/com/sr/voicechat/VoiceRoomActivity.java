@@ -83,7 +83,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private int selectedGiftPrice = 10, selectedGiftCount = 1, seatCount = 9;
     private long myWalletBalance, myWalletUidNode, myWalletProfileNode, roomTotalCoins, joinTime, chatSessionStartTime;
     private String myFirebaseUid = "";
-    private ValueEventListener rankingTotalListener, myWalletListenerUid, myWalletListenerProfile, roomMetaListener, activeRoomMetaListener, seatsListener, onlineCountListener;
+    private ValueEventListener rankingTotalListener, myWalletListenerUid, myWalletListenerProfile, roomMetaListener, activeRoomMetaListener, seatsListener, onlineCountListener, adminsListener;
     private ChildEventListener chatListener, giftEffectListener, entryListener;
     private Query chatQuery, giftEffectQuery;
     private TextView currentGiftBalanceView;
@@ -91,7 +91,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private boolean isRoomLocked = false;
     private String roomPassword = "";
     private boolean roomMuteAll = false;
-    private boolean noiseReductionOn = true;
     private boolean effectSwitchOn = true;
     private boolean hideOtherRoomWins = false;
     private String activeChatFilter = "All";
@@ -100,6 +99,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private final List<String> kickOutRecords = new ArrayList<>();
     private final Set<String> renderedChatKeys = new HashSet<>();
     private final List<String> micRequests = new ArrayList<>();
+    private final Map<String, String> adminNamesMap = new HashMap<>();
 
     private static class StoredChatItem {
         final String key;
@@ -147,6 +147,22 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private Map<String, Integer> seatVipCache = new HashMap<>();
     private List<GiftTargetEntry> giftTargets = new ArrayList<>();
     private Set<String> seenGiftEffectIds = new HashSet<>();
+
+    private boolean isSameUser(String a, String b) {
+        if (TextUtils.isEmpty(a) || TextUtils.isEmpty(b)) return false;
+        String sa = a.trim();
+        String sb = b.trim();
+        if (sa.equals(sb)) return true;
+        if (!TextUtils.isEmpty(myFirebaseUid)) {
+            if (sa.equals(myId) && sb.equals(myFirebaseUid)) return true;
+            if (sb.equals(myId) && sa.equals(myFirebaseUid)) return true;
+        }
+        return false;
+    }
+
+    private boolean isRoomOwnerUser(String uid) {
+        return isSameUser(uid, roomOwnerId);
+    }
 
     private GradientDrawable pillDrawable(int fillColor, float radiusDp) {
         GradientDrawable gd = new GradientDrawable();
@@ -225,25 +241,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 
-    private String flag(String c) {
-        if (c == null) return "🌍";
-        String l = c.toLowerCase(Locale.ROOT);
-        if (l.contains("bangladesh")) return "🇧🇩";
-        if (l.contains("india")) return "🇮🇳";
-        if (l.contains("pakistan")) return "🇵🇰";
-        if (l.contains("nepal")) return "🇳🇵";
-        if (l.contains("saudi")) return "🇸🇦";
-        if (l.contains("uae") || l.contains("emirates")) return "🇦🇪";
-        if (l.contains("qatar")) return "🇶🇦";
-        if (l.contains("usa") || l.contains("america")) return "🇺🇸";
-        if (l.contains("uk") || l.contains("england")) return "🇬🇧";
-        if (l.contains("turkey")) return "🇹🇷";
-        if (l.contains("malaysia")) return "🇲🇾";
-        if (l.contains("indonesia")) return "🇮🇩";
-        if (l.contains("philippines")) return "🇵🇭";
-        return "🌍";
-    }
-
     private String vipName(int l) {
         String[] n = {"", "Black Tiger", "White Tiger", "Eagle Fire", "Phoenix Fire Bird", "Dragon", "Golden Dragon King", "Emperor Dragon", "Purple Dragon"};
         return (l >= 1 && l <= 8) ? n[l] : "VIP";
@@ -261,6 +258,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void fetchVip(String tid, java.util.function.Consumer<Integer> cb) {
+        if (TextUtils.isEmpty(tid)) {
+            cb.accept(0);
+            return;
+        }
         FirebaseDatabase.getInstance().getReference("vip_assignments").child(tid).addListenerForSingleValueEvent(new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
                 if (sn.exists() && sn.child("vipLevel").getValue() != null) {
@@ -471,14 +472,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
             } catch (Exception e) {
                 iv.setVisibility(View.GONE);
                 lt.setVisibility(View.VISIBLE);
-                lt.setText("🎤");
+                lt.setText(name.isEmpty() ? "U" : name.substring(0, 1).toUpperCase(Locale.ROOT));
             }
         } else {
             iv.setVisibility(View.GONE);
             iv.setImageDrawable(null);
             lt.setVisibility(View.VISIBLE);
             lt.setText(name.isEmpty() ? "U" : name.substring(0, 1).toUpperCase(Locale.ROOT));
-            lt.setTextSize(18f);
+            lt.setTextSize(17f);
             lt.setTextColor(0xFFFFFFFF);
             lt.setTypeface(null, Typeface.BOLD);
         }
@@ -500,6 +501,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private ActivityResultLauncher<String> pickRoomPhoto = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
         if (uri != null) {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can change room photo", Toast.LENGTH_SHORT).show();
+                return;
+            }
             pickedRoomPhotoUri = uri;
             try {
                 InputStream is = getContentResolver().openInputStream(uri);
@@ -604,12 +609,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         myId = prefs.getString("PROFILE_ID", "");
         if (myId.isEmpty()) myId = prefs.getString("MY_9_DIGIT_ID", "");
         if (myId.isEmpty()) myId = prefs.getString("MY_ID", "");
-        if (myId.isEmpty()) {
-            try {
-                FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
-                if (fu != null && fu.getUid() != null) myId = fu.getUid();
-            } catch (Exception ignored) {}
-        }
+        try {
+            FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+            if (fu != null && fu.getUid() != null) myFirebaseUid = fu.getUid();
+        } catch (Exception ignored) {}
+        if (myId.isEmpty() && !myFirebaseUid.isEmpty()) myId = myFirebaseUid;
+
         myName = prefs.getString("USER_NAME", "User");
         if (myName == null || myName.trim().isEmpty()) myName = "User";
         myGender = prefs.getString("USER_GENDER", "");
@@ -625,6 +630,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         String ir = getIntent().getStringExtra("ROOM_ID");
         String io = getIntent().getStringExtra("ROOM_OWNER_ID");
+        if (io == null || io.trim().isEmpty()) io = getIntent().getStringExtra("OWNER_ID");
         roomId = (ir != null && !ir.trim().isEmpty()) ? ir.trim() : myId.trim();
         roomOwnerId = (io != null && !io.trim().isEmpty()) ? io.trim() : roomId;
 
@@ -888,24 +894,27 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (!TextUtils.isEmpty(currentAnnouncement)) {
             String annKey = "room_ann_" + roomOwnerId + "_" + currentAnnouncement.hashCode();
             renderedChatKeys.add(annKey);
-            storedChatItems.add(new StoredChatItem(annKey, "Chat", roomOwnerId, "Room Notice", "", "", "1", currentAnnouncement));
+            storedChatItems.add(new StoredChatItem(annKey, "Chat", roomOwnerId, "Announcement", currentRoomPhotoUrl, "", "1", currentAnnouncement));
         }
         rebuildFilteredChatList();
     }
 
     private void syncAnnouncementNotice(String announcement) {
         String clean = announcement == null ? "" : announcement.trim();
+        boolean changed = !clean.equals(currentAnnouncement);
         currentAnnouncement = clean;
-        TextView notice = findViewById(R.id.roomNoticeBarText);
-        if (notice != null) {
+        TextView legacyNotice = findViewById(R.id.roomNoticeBarText);
+        if (legacyNotice != null) legacyNotice.setVisibility(View.GONE);
+
+        if (changed) {
             if (!clean.isEmpty()) {
-                notice.setVisibility(View.VISIBLE);
-                notice.setText(clean);
-                notice.setShadowLayer(6, 0, 1, 0xFF000000);
-            } else {
-                notice.setVisibility(View.GONE);
-                notice.setText("");
+                String annKey = "room_ann_" + roomOwnerId + "_" + clean.hashCode();
+                if (!renderedChatKeys.contains(annKey)) {
+                    renderedChatKeys.add(annKey);
+                    storedChatItems.add(new StoredChatItem(annKey, "Chat", roomOwnerId, "Announcement", currentRoomPhotoUrl, "", "1", clean));
+                }
             }
+            rebuildFilteredChatList();
         }
     }
 
@@ -951,7 +960,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatListContainer.setVisibility(View.VISIBLE);
         if (chatScrollView != null) chatScrollView.setVisibility(View.VISIBLE);
 
-        // Compact system join pill like "Lx B : joined the room" in video
+        // Compact join line matching demo: "<Name> : joined the room"
         if ("joined the room".equals(msg)) {
             LinearLayout joinPill = new LinearLayout(this);
             joinPill.setOrientation(LinearLayout.HORIZONTAL);
@@ -976,7 +985,38 @@ public class VoiceRoomActivity extends AppCompatActivity {
             return;
         }
 
-        // Premium Chat Row matching Video (Avatar + Name + Lv.28 + Owner/Knight Badges + Bubble below)
+        // Announcement card inside chat area
+        if ("Announcement".equals(n) && isRoomOwnerUser(senderId)) {
+            LinearLayout annCard = new LinearLayout(this);
+            annCard.setOrientation(LinearLayout.VERTICAL);
+            annCard.setPadding((int) dp(12), (int) dp(8), (int) dp(12), (int) dp(8));
+            annCard.setBackground(strokePillDrawable(0x882A1F14, 0x88F5C344, 1f, 14f));
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            aLp.bottomMargin = (int) dp(7);
+            annCard.setLayoutParams(aLp);
+
+            TextView annHdr = new TextView(this);
+            annHdr.setText("📢 Announcement");
+            annHdr.setTextColor(0xFFF5C344);
+            annHdr.setTextSize(11f);
+            annHdr.setTypeface(null, Typeface.BOLD);
+            annCard.addView(annHdr);
+
+            TextView annTxt = new TextView(this);
+            annTxt.setText(msg);
+            annTxt.setTextColor(0xFFFFFFFF);
+            annTxt.setTextSize(13f);
+            annTxt.setPadding(0, (int) dp(2), 0, 0);
+            annCard.addView(annTxt);
+
+            chatListContainer.addView(annCard);
+            scrollChatToBottom();
+            return;
+        }
+
+        // Standard Chat Row (Avatar + Name + Lv + Owner/Knight Badges + Bubble)
         LinearLayout outerRow = new LinearLayout(this);
         outerRow.setOrientation(LinearLayout.HORIZONTAL);
         outerRow.setGravity(Gravity.TOP);
@@ -1018,7 +1058,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         LinearLayout rightCol = new LinearLayout(this);
         rightCol.setOrientation(LinearLayout.VERTICAL);
 
-        // Header line: Name + Lv pill + Role pill
         LinearLayout metaRow = new LinearLayout(this);
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1044,8 +1083,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         lvBadge.setLayoutParams(lvLp);
         metaRow.addView(lvBadge);
 
-        boolean isRoomOwnerMsg = !TextUtils.isEmpty(senderId) && senderId.equals(roomOwnerId);
-        if (isRoomOwnerMsg) {
+        if (isRoomOwnerUser(senderId)) {
             TextView ownerBadge = new TextView(this);
             ownerBadge.setText("🏠 Owner");
             ownerBadge.setTextColor(0xFF1A1200);
@@ -1077,7 +1115,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         rightCol.addView(metaRow);
 
-        // Message Bubble below metadata
         TextView msgBubble = new TextView(this);
         msgBubble.setText(msg);
         msgBubble.setTextColor("Gift".equals(category) ? 0xFFFFD56B : 0xFFFFFFFF);
@@ -1334,8 +1371,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     arr.sort((a, b) -> Long.compare(getLong(b, "coins"), getLong(a, "coins")));
 
                     if (!arr.isEmpty()) {
-                        DataSnapshot top1 = arr.get(0);
-                        podiumBox.addView(buildPodiumCard(1, top1, true, d));
+                        podiumBox.addView(buildPodiumCard(1, arr.get(0), true, d));
                     }
                     if (arr.size() >= 2) {
                         LinearLayout row23 = new LinearLayout(VoiceRoomActivity.this);
@@ -1478,11 +1514,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (seatsGridContainer == null) return;
         seatsGridContainer.removeAllViews();
 
-        // Video layout:
-        // 9 Mic  -> Row 1: [Seat 1 centered], Row 2: [2,3,4,5], Row 3: [6,7,8,9]
-        // 10 Mic -> Row 1: [1..5], Row 2: [6..10]
-        // 15 Mic -> Row 1: [1..5], Row 2: [6..10], Row 3: [11..15]
-        // 20 Mic -> Row 1: [1..5], Row 2: [6..10], Row 3: [11..15], Row 4: [16..20]
         if (seatCount == 9) {
             LinearLayout topRow = new LinearLayout(this);
             topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1553,14 +1584,15 @@ public class VoiceRoomActivity extends AppCompatActivity {
         letter.setTextSize(compact ? 17f : 20f);
         frame.addView(letter);
 
+        // Kept hidden on occupied seats so no mic icon floats over user avatar
         TextView micBadge = new TextView(this);
-        FrameLayout.LayoutParams mLp = new FrameLayout.LayoutParams((int) dp(18), (int) dp(18));
+        FrameLayout.LayoutParams mLp = new FrameLayout.LayoutParams((int) dp(16), (int) dp(16));
         mLp.gravity = Gravity.BOTTOM | Gravity.END;
         micBadge.setLayoutParams(mLp);
         micBadge.setGravity(Gravity.CENTER);
-        micBadge.setText("🎤");
-        micBadge.setTextSize(10f);
-        micBadge.setBackground(pillDrawable(0xCC1A191E, 9f));
+        micBadge.setText("🔇");
+        micBadge.setTextSize(9f);
+        micBadge.setBackground(pillDrawable(0xE6D32F2F, 8f));
         micBadge.setVisibility(View.GONE);
         frame.addView(micBadge);
 
@@ -1693,9 +1725,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
                         co.setVisibility(View.GONE);
                     }
                 }
+                // Only show a small mute indicator when muted; never float a mic icon over active user photo
                 if (mic != null) {
-                    mic.setVisibility(View.VISIBLE);
-                    mic.setText(muted ? "🔇" : "🎤");
+                    if (muted) {
+                        mic.setVisibility(View.VISIBLE);
+                        mic.setText("🔇");
+                    } else {
+                        mic.setVisibility(View.GONE);
+                    }
                 }
                 Integer cv = seatVipCache.get(uid);
                 if (cv != null && cv > 0) {
@@ -1715,7 +1752,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private int mySeat() {
-        for (int i = 0; i < MAX_SEATS; i++) if (myId.equals(seatUserId.get("seat_" + i))) return i;
+        for (int i = 0; i < MAX_SEATS; i++) if (isSameUser(myId, seatUserId.get("seat_" + i))) return i;
         return -1;
     }
 
@@ -1800,7 +1837,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         String occ = seatUserId.get(key);
         boolean empty = occ == null || occ.isEmpty();
         boolean locked = Boolean.TRUE.equals(seatLocked.get(key));
-        boolean mine = myId.equals(occ);
+        boolean mine = isSameUser(myId, occ);
         boolean privileged = amIOwner || amIAdmin;
         int currentMySeat = mySeat();
 
@@ -1920,7 +1957,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         sRef.setValue(m).addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 sRef.onDisconnect().removeValue();
-                Toast.makeText(VoiceRoomActivity.this, "Seat " + (idx + 1) + " - Mic ON", Toast.LENGTH_SHORT).show();
             } else {
                 Toast.makeText(VoiceRoomActivity.this, "Seat update failed", Toast.LENGTH_SHORT).show();
             }
@@ -1967,7 +2003,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         activeRoomRef.child("seats").updateChildren(up).addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 activeRoomRef.child("seats").child(nk).onDisconnect().removeValue();
-                Toast.makeText(VoiceRoomActivity.this, "Moved Seat " + (oldIdx + 1) + " → " + (newIdx + 1), Toast.LENGTH_SHORT).show();
             } else {
                 Toast.makeText(VoiceRoomActivity.this, "Seat change failed", Toast.LENGTH_SHORT).show();
             }
@@ -1985,20 +2020,29 @@ public class VoiceRoomActivity extends AppCompatActivity {
         DatabaseReference sRef = activeRoomRef.child("seats").child(key);
         sRef.onDisconnect().cancel();
         sRef.removeValue();
-        Toast.makeText(this, "Left Seat " + (i + 1), Toast.LENGTH_SHORT).show();
     }
 
     private void kickSeat(int i) {
+        if (!amIOwner && !amIAdmin) {
+            Toast.makeText(this, "Only Owner / Admin can kick from seat", Toast.LENGTH_SHORT).show();
+            return;
+        }
         String kickedName = seatUserName.get("seat_" + i);
         String kickedId = seatUserId.get("seat_" + i);
         if (kickedName != null && !kickedName.isEmpty()) {
             kickOutRecords.add("Seat " + (i + 1) + ": " + kickedName + " (" + (kickedId == null ? "" : kickedId) + ")");
         }
         activeRoomRef.child("seats").child("seat_" + i).removeValue();
-        Toast.makeText(this, "Kicked from Seat", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Removed from Seat " + (i + 1), Toast.LENGTH_SHORT).show();
     }
 
     private void toggleMute(int i) {
+        String occUid = seatUserId.get("seat_" + i);
+        boolean mine = isSameUser(myId, occUid);
+        if (!mine && !amIOwner && !amIAdmin) {
+            Toast.makeText(this, "Only Owner / Admin can mute others", Toast.LENGTH_SHORT).show();
+            return;
+        }
         String k = "seat_" + i;
         boolean cur = Boolean.TRUE.equals(seatMuted.get(k));
         boolean nextMuted = !cur;
@@ -2006,7 +2050,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         updateSeatsUI();
         syncMicButtonVisual();
         activeRoomRef.child("seats").child(k).child("muted").setValue(nextMuted);
-        Toast.makeText(this, nextMuted ? "Muted" : "Mic Unmuted", Toast.LENGTH_SHORT).show();
     }
 
     private void toggleLock(int i) {
@@ -2027,12 +2070,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 activeRoomRef.child("seats").child(k).setValue(m);
             } else activeRoomRef.child("seats").child(k).removeValue();
         } else activeRoomRef.child("seats").child(k).child("locked").setValue(!cur);
-        Toast.makeText(this, !cur ? "Seat Locked" : "Seat Unlocked", Toast.LENGTH_SHORT).show();
     }
 
     private void inviteToSeat(int idx) {
         if (!amIOwner && !amIAdmin) {
-            Toast.makeText(this, "Only Owner / Admin can invite", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Only Owner / Admin can invite to seat", Toast.LENGTH_SHORT).show();
             return;
         }
         BottomSheetDialog d = new BottomSheetDialog(this);
@@ -2047,7 +2089,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         activeRoomRef.child("online_users").addListenerForSingleValueEvent(new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
                 for (DataSnapshot c : sn.getChildren()) {
-                    if (c.getKey() == null || c.getKey().equals(myId)) continue;
+                    if (c.getKey() == null || isSameUser(c.getKey(), myId)) continue;
                     String n = c.child("name").getValue(String.class);
                     if (n == null) n = "User";
                     String ph = c.child("photo").getValue(String.class);
@@ -2225,7 +2267,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                         return;
                     }
                     boolean hasSelf = false;
-                    for (GiftTargetEntry tt : targets) if (myId.equals(tt.id)) hasSelf = true;
+                    for (GiftTargetEntry tt : targets) if (isSameUser(myId, tt.id)) hasSelf = true;
                     long selfEx = hasSelf ? (per * 30) / 100 : 0;
                     long fin = real - total + selfEx;
                     long curSend = getLong(ss, "sending");
@@ -2270,7 +2312,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         String tid = t.id;
         String tname = t.name;
         String tphoto = t.photo == null ? "" : t.photo;
-        if (tphoto.isEmpty() && myId.equals(tid)) tphoto = getMyPhoto();
+        if (tphoto.isEmpty() && isSameUser(myId, tid)) tphoto = getMyPhoto();
         Map<String, Object> gm = new HashMap<>();
         gm.put("roomId", roomId);
         gm.put("roomOwnerId", roomOwnerId);
@@ -2305,7 +2347,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         addRanking("daily", tid, tname, tphoto, per);
         addRanking("weekly", tid, tname, tphoto, per);
         addRanking("monthly", tid, tname, tphoto, per);
-        if (myId.equals(tid)) return;
+        if (isSameUser(myId, tid)) return;
         updateSeatCoins(tid, per);
         giveCoinsTo(tid, per);
     }
@@ -2372,7 +2414,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (pid == null || pid.isEmpty() || coins <= 0 || activeRoomRef == null) return;
         try {
             int idx = -1;
-            for (int i = 0; i < MAX_SEATS; i++) if (pid.equals(seatUserId.get("seat_" + i))) {
+            for (int i = 0; i < MAX_SEATS; i++) if (isSameUser(pid, seatUserId.get("seat_" + i))) {
                 idx = i;
                 break;
             }
@@ -2515,7 +2557,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         entryListener = new ChildEventListener() {
             public void onChildAdded(@NonNull DataSnapshot sn, String p) {
-                if (sn.getKey() == null || sn.getKey().equals(myId)) return;
+                if (sn.getKey() == null || isSameUser(sn.getKey(), myId)) return;
                 String n = sn.child("name").getValue(String.class);
                 if (n == null || n.trim().isEmpty()) n = "User";
                 showVipEntry(sn.getKey(), n);
@@ -2684,7 +2726,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                         for (DataSnapshot c : sn.getChildren()) {
                             if (c.getKey() == null) continue;
                             items.add(c);
-                            if (c.getKey().equals(myId)) hasMe = true;
+                            if (isSameUser(c.getKey(), myId)) hasMe = true;
                         }
                         if (!hasMe && myId != null && !myId.isEmpty()) {
                             addVideoStyleUserRow(list, myId, myName, getMyPhoto(), myLevel, "", d);
@@ -2703,15 +2745,54 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     public void onCancelled(@NonNull DatabaseError e) {}
                 });
             } else if ("Room admin".equals(selectedTab[0])) {
+                if (amIOwner) {
+                    Button btnAddAdmin = new Button(VoiceRoomActivity.this);
+                    btnAddAdmin.setText("+ Add Room Admin");
+                    btnAddAdmin.setAllCaps(false);
+                    btnAddAdmin.setTextColor(0xFF1A1200);
+                    btnAddAdmin.setTypeface(null, Typeface.BOLD);
+                    btnAddAdmin.setBackground(pillDrawable(0xFFF5C344, 14f));
+                    LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    );
+                    addLp.bottomMargin = (int) dp(10);
+                    btnAddAdmin.setLayoutParams(addLp);
+                    btnAddAdmin.setOnClickListener(v -> {
+                        d.dismiss();
+                        showAddAdminDialog();
+                    });
+                    list.addView(btnAddAdmin);
+                }
+
                 activeRoomRef.child("admins").addListenerForSingleValueEvent(new ValueEventListener() {
                     public void onDataChange(@NonNull DataSnapshot sn) {
-                        list.removeAllViews();
                         boolean any = false;
                         for (DataSnapshot c : sn.getChildren()) {
-                            if (Boolean.TRUE.equals(c.getValue(Boolean.class)) && c.getKey() != null) {
-                                any = true;
-                                addVideoStyleUserRow(list, c.getKey(), "Admin (" + c.getKey() + ")", "", "20", "Admin", d);
+                            String aid = c.getKey();
+                            if (aid == null) continue;
+                            boolean isAdm = Boolean.TRUE.equals(c.getValue(Boolean.class))
+                                || Boolean.TRUE.equals(c.child("active").getValue(Boolean.class));
+                            if (!isAdm) continue;
+                            any = true;
+                            String aName = c.child("name").getValue(String.class);
+                            if (TextUtils.isEmpty(aName)) aName = adminNamesMap.get(aid);
+                            if (TextUtils.isEmpty(aName)) aName = "Admin (" + aid + ")";
+
+                            LinearLayout rowWrap = new LinearLayout(VoiceRoomActivity.this);
+                            rowWrap.setOrientation(LinearLayout.HORIZONTAL);
+                            rowWrap.setGravity(Gravity.CENTER_VERTICAL);
+                            addVideoStyleUserRow(rowWrap, aid, aName, "", "20", amIOwner ? "Remove" : "Admin", d);
+                            if (amIOwner && rowWrap.getChildCount() > 0) {
+                                View lastChild = rowWrap.getChildAt(rowWrap.getChildCount() - 1);
+                                if (lastChild instanceof TextView) {
+                                    lastChild.setOnClickListener(remV -> {
+                                        activeRoomRef.child("admins").child(aid).removeValue();
+                                        Toast.makeText(VoiceRoomActivity.this, "Admin removed", Toast.LENGTH_SHORT).show();
+                                        d.dismiss();
+                                    });
+                                }
                             }
+                            list.addView(rowWrap);
                         }
                         if (!any) {
                             addNoDataView(list);
@@ -2777,6 +2858,37 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         d.setContentView(root);
         d.show();
+    }
+
+    private void showAddAdminDialog() {
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can add Admin", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("Add Room Admin");
+        EditText et = new EditText(this);
+        et.setHint("Enter User ID");
+        b.setView(et);
+        b.setPositiveButton("Add", (dlg, w) -> {
+            String targetId = et.getText().toString().trim();
+            if (targetId.isEmpty()) {
+                Toast.makeText(this, "Enter a valid ID", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (isRoomOwnerUser(targetId)) {
+                Toast.makeText(this, "User is already Room Owner", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Map<String, Object> admData = new HashMap<>();
+            admData.put("active", true);
+            admData.put("assignedBy", myId);
+            admData.put("assignedAt", System.currentTimeMillis());
+            activeRoomRef.child("admins").child(targetId).setValue(admData);
+            Toast.makeText(this, "Admin added: " + targetId, Toast.LENGTH_SHORT).show();
+        });
+        b.setNegativeButton("Cancel", null);
+        b.show();
     }
 
     private void addNoDataView(LinearLayout parent) {
@@ -2859,7 +2971,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         badgesLine.setOrientation(LinearLayout.HORIZONTAL);
         badgesLine.setPadding(0, (int) dp(4), 0, 0);
 
-        if (!TextUtils.isEmpty(uid) && uid.equals(roomOwnerId)) {
+        if (isRoomOwnerUser(uid)) {
             TextView own = new TextView(this);
             own.setText("🏠 Owner");
             own.setTextColor(0xFF1A1200);
@@ -2951,10 +3063,34 @@ public class VoiceRoomActivity extends AppCompatActivity {
             openGiftDialog(tid, tname);
         });
         lay.addView(gift);
+
+        if (amIOwner && !isRoomOwnerUser(tid) && !isSameUser(myId, tid)) {
+            Button btnAdmin = new Button(this);
+            btnAdmin.setText("Make / Toggle Room Admin");
+            btnAdmin.setOnClickListener(x -> {
+                activeRoomRef.child("admins").child(tid).get().addOnSuccessListener(as -> {
+                    boolean cur = as.exists() && (Boolean.TRUE.equals(as.getValue(Boolean.class)) || Boolean.TRUE.equals(as.child("active").getValue(Boolean.class)));
+                    if (cur) {
+                        activeRoomRef.child("admins").child(tid).removeValue();
+                        Toast.makeText(this, "Removed from Admin", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Map<String, Object> ad = new HashMap<>();
+                        ad.put("active", true);
+                        ad.put("name", tname);
+                        ad.put("assignedBy", myId);
+                        activeRoomRef.child("admins").child(tid).setValue(ad);
+                        Toast.makeText(this, "Promoted to Room Admin", Toast.LENGTH_SHORT).show();
+                    }
+                    d.dismiss();
+                });
+            });
+            lay.addView(btnAdmin);
+        }
+
         Button add = new Button(this);
         add.setText("Add Friend");
         add.setOnClickListener(x -> {
-            if (tid.equals(myId)) {
+            if (isSameUser(tid, myId)) {
                 Toast.makeText(this, "This is you", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -2978,7 +3114,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         Button follow = new Button(this);
         follow.setText("Follow ❤️");
         follow.setOnClickListener(x -> {
-            if (tid.equals(myId)) {
+            if (isSameUser(tid, myId)) {
                 Toast.makeText(this, "This is you", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -3038,7 +3174,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         infoCol.addView(titleTv);
 
         TextView idTv = new TextView(this);
-        idTv.setText("ID: " + roomOwnerId + "  📋");
+        idTv.setText("Owner ID: " + roomOwnerId + "  📋");
         idTv.setTextColor(0xFFD0C7B8);
         idTv.setTextSize(13f);
         idTv.setPadding(0, (int) dp(6), 0, 0);
@@ -3052,7 +3188,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         topRow.addView(infoCol);
         root.addView(topRow);
 
-        // Room introduction section like video
         LinearLayout introCard = new LinearLayout(this);
         introCard.setOrientation(LinearLayout.VERTICAL);
         introCard.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
@@ -3075,11 +3210,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
         introTitle.setTypeface(null, Typeface.BOLD);
         introHeader.addView(introTitle);
 
-        TextView arrow = new TextView(this);
-        arrow.setText(">");
-        arrow.setTextColor(0xFFAAAAAA);
-        arrow.setTextSize(16f);
-        introHeader.addView(arrow);
+        if (amIOwner) {
+            TextView arrow = new TextView(this);
+            arrow.setText(">");
+            arrow.setTextColor(0xFFAAAAAA);
+            arrow.setTextSize(16f);
+            introHeader.addView(arrow);
+        }
         introCard.addView(introHeader);
 
         TextView introBody = new TextView(this);
@@ -3089,12 +3226,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         introBody.setPadding(0, (int) dp(8), 0, 0);
         introCard.addView(introBody);
 
-        introCard.setOnClickListener(v -> {
-            if (amIOwner || amIAdmin) {
+        if (amIOwner) {
+            introCard.setOnClickListener(v -> {
                 d.dismiss();
                 openRoomSet();
-            }
-        });
+            });
+        }
         root.addView(introCard);
 
         d.setContentView(root);
@@ -3119,23 +3256,43 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void checkRole() {
-        amIOwner = myId.equals(roomOwnerId);
-        activeRoomRef.child("admins").child(myId).addListenerForSingleValueEvent(new ValueEventListener() {
+        amIOwner = isRoomOwnerUser(myId) || isRoomOwnerUser(myFirebaseUid);
+        if (adminsListener != null && activeRoomRef != null) {
+            try {
+                activeRoomRef.child("admins").removeEventListener(adminsListener);
+            } catch (Exception ignored) {}
+        }
+        adminsListener = new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
-                amIAdmin = sn.exists() && Boolean.TRUE.equals(sn.getValue(Boolean.class));
+                adminNamesMap.clear();
+                boolean foundAdmin = false;
+                for (DataSnapshot c : sn.getChildren()) {
+                    String k = c.getKey();
+                    if (k == null) continue;
+                    boolean active = Boolean.TRUE.equals(c.getValue(Boolean.class))
+                        || Boolean.TRUE.equals(c.child("active").getValue(Boolean.class));
+                    if (!active) continue;
+                    String nm = c.child("name").getValue(String.class);
+                    if (!TextUtils.isEmpty(nm)) adminNamesMap.put(k, nm);
+                    if (isSameUser(k, myId) || isSameUser(k, myFirebaseUid)) {
+                        foundAdmin = true;
+                    }
+                }
+                amIAdmin = !amIOwner && foundAdmin;
                 updateOwnerUI();
             }
 
             public void onCancelled(@NonNull DatabaseError e) {
                 updateOwnerUI();
             }
-        });
+        };
+        activeRoomRef.child("admins").addValueEventListener(adminsListener);
         updateOwnerUI();
     }
 
     private void updateOwnerUI() {
         if (layoutOwnerTools != null) layoutOwnerTools.setVisibility(View.GONE);
-        if (btnRoomSet != null) btnRoomSet.setVisibility(amIOwner || amIAdmin ? View.VISIBLE : View.GONE);
+        if (btnRoomSet != null) btnRoomSet.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
         if (btnRoomEdit != null) {
             btnRoomEdit.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
             btnRoomEdit.setOnClickListener(v -> openRoomSet());
@@ -3145,6 +3302,18 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private void applyHeader(DataSnapshot sn) {
         if (!sn.exists()) return;
         try {
+            String dbOwner = null;
+            if (sn.child("roomOwnerId").getValue() != null) dbOwner = String.valueOf(sn.child("roomOwnerId").getValue()).trim();
+            if (TextUtils.isEmpty(dbOwner) && sn.child("ownerId").getValue() != null) dbOwner = String.valueOf(sn.child("ownerId").getValue()).trim();
+            if (TextUtils.isEmpty(dbOwner) && sn.child("creatorId").getValue() != null) dbOwner = String.valueOf(sn.child("creatorId").getValue()).trim();
+            if (!TextUtils.isEmpty(dbOwner) && !dbOwner.equals(roomOwnerId)) {
+                roomOwnerId = dbOwner;
+                if (roomInfoText != null) roomInfoText.setText("ID: " + roomOwnerId);
+                amIOwner = isRoomOwnerUser(myId) || isRoomOwnerUser(myFirebaseUid);
+                amIAdmin = !amIOwner && amIAdmin;
+                updateOwnerUI();
+            }
+
             String n = null;
             if (sn.child("roomName").getValue() != null) n = String.valueOf(sn.child("roomName").getValue()).trim();
             if (n == null || n.isEmpty()) {
@@ -3302,7 +3471,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    // Video-exact "Room tools" bottom sheet
+    // Room Tools Bottom Sheet with Owner vs Admin vs Member permission enforcement
     private void showBasicToolsBottomSheet() {
         BottomSheetDialog sheet = new BottomSheetDialog(this);
         LinearLayout root = new LinearLayout(this);
@@ -3316,7 +3485,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setBackground(bg);
 
         TextView tBasic = new TextView(this);
-        tBasic.setText("Room tools");
+        String roleTag = amIOwner ? "Room tools (Owner)" : (amIAdmin ? "Room tools (Admin)" : "Room tools");
+        tBasic.setText(roleTag);
         tBasic.setTextColor(0xFFFFFFFF);
         tBasic.setTextSize(16f);
         tBasic.setTypeface(null, Typeface.BOLD);
@@ -3324,18 +3494,28 @@ public class VoiceRoomActivity extends AppCompatActivity {
         tBasic.setPadding(0, 0, 0, (int) dp(18));
         root.addView(tBasic);
 
-        String[][] toolItems = {
-            {roomMuteAll ? "Room Unmute" : "Room Mute", "🔇", roomMuteAll ? "ON" : "OFF"},
-            {"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"},
-            {"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"},
-            {isRoomLocked ? "Unlock" : "Lock", "🔒", ""},
-            {"Room Theme", "🖼️", ""},
-            {"Clear chat", "🧹", ""},
-            {"Clear Charm", "🗑️", ""},
-            {"Requests to Mic", "🎙️", ""},
-            {"Room setting", "⚙️", ""}
-        };
+        List<String[]> itemsList = new ArrayList<>();
+        if (amIOwner) {
+            itemsList.add(new String[]{roomMuteAll ? "Room Unmute" : "Room Mute", "🔇", roomMuteAll ? "ON" : "OFF"});
+            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
+            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
+            itemsList.add(new String[]{isRoomLocked ? "Unlock" : "Lock", "🔒", ""});
+            itemsList.add(new String[]{"Room Theme", "🖼️", ""});
+            itemsList.add(new String[]{"Clear chat", "🧹", ""});
+            itemsList.add(new String[]{"Clear Charm", "🗑️", ""});
+            itemsList.add(new String[]{"Requests to Mic", "🎙️", ""});
+            itemsList.add(new String[]{"Room setting", "⚙️", ""});
+        } else if (amIAdmin) {
+            itemsList.add(new String[]{"Clear chat", "🧹", ""});
+            itemsList.add(new String[]{"Requests to Mic", "🎙️", ""});
+            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
+            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
+        } else {
+            itemsList.add(new String[]{"Enable Effects", "✨", effectSwitchOn ? "ON" : "OFF"});
+            itemsList.add(new String[]{"Hide Other Room Wins", "🏆", hideOtherRoomWins ? "ON" : "OFF"});
+        }
 
+        String[][] toolItems = itemsList.toArray(new String[0][]);
         root.addView(buildVideoToolsGrid(toolItems, label -> {
             sheet.dismiss();
             handleVideoToolClick(label);
@@ -3423,29 +3603,50 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private void handleVideoToolClick(String label) {
         if ("Room Mute".equals(label) || "Room Unmute".equals(label)) {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can mute the whole room", Toast.LENGTH_SHORT).show();
+                return;
+            }
             roomMuteAll = !roomMuteAll;
             updateSeatsUI();
             Toast.makeText(this, roomMuteAll ? "All Mics Muted" : "Room Unmuted", Toast.LENGTH_SHORT).show();
         } else if ("Enable Effects".equals(label)) {
             effectSwitchOn = !effectSwitchOn;
-            if (activeRoomRef != null) activeRoomRef.child("effectSwitch").setValue(effectSwitchOn);
             Toast.makeText(this, effectSwitchOn ? "Effects Enabled" : "Effects Disabled", Toast.LENGTH_SHORT).show();
         } else if ("Hide Other Room Wins".equals(label)) {
             hideOtherRoomWins = !hideOtherRoomWins;
             Toast.makeText(this, hideOtherRoomWins ? "Other Room Wins Hidden" : "Other Room Wins Visible", Toast.LENGTH_SHORT).show();
         } else if ("Lock".equals(label) || "Unlock".equals(label)) {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can set room lock or password", Toast.LENGTH_SHORT).show();
+                return;
+            }
             if (isRoomLocked) showLockedRoomOptionsDialog();
             else showSetRoomPasswordDialog();
-        } else if ("Room Theme".equals(label)) {
+        } else if ("Room Theme".equals(label) || "Room setting".equals(label)) {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can access Room setting", Toast.LENGTH_SHORT).show();
+                return;
+            }
             openRoomSet();
         } else if ("Clear chat".equals(label)) {
+            if (!amIOwner && !amIAdmin) {
+                Toast.makeText(this, "Only Owner / Admin can clear chat", Toast.LENGTH_SHORT).show();
+                return;
+            }
             clearChat();
         } else if ("Clear Charm".equals(label)) {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can clear room charm", Toast.LENGTH_SHORT).show();
+                return;
+            }
             clearRoomCharm();
         } else if ("Requests to Mic".equals(label)) {
+            if (!amIOwner && !amIAdmin) {
+                Toast.makeText(this, "Only Owner / Admin can view mic requests", Toast.LENGTH_SHORT).show();
+                return;
+            }
             openMicRequestsDialog();
-        } else if ("Room setting".equals(label)) {
-            openRoomSet();
         }
     }
 
@@ -3466,8 +3667,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void clearRoomCharm() {
-        if (!amIOwner && !amIAdmin) {
-            Toast.makeText(this, "Only Owner / Admin", Toast.LENGTH_SHORT).show();
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can clear charm", Toast.LENGTH_SHORT).show();
             return;
         }
         for (int i = 0; i < MAX_SEATS; i++) {
@@ -3480,6 +3681,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void showLockedRoomOptionsDialog() {
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can manage room lock", Toast.LENGTH_SHORT).show();
+            return;
+        }
         BottomSheetDialog d = new BottomSheetDialog(this);
         LinearLayout lay = new LinearLayout(this);
         lay.setOrientation(LinearLayout.VERTICAL);
@@ -3509,6 +3714,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void showSetRoomPasswordDialog() {
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can set room password", Toast.LENGTH_SHORT).show();
+            return;
+        }
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         if (dialog.getWindow() != null) {
@@ -3570,6 +3779,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void persistRoomLockState() {
+        if (!amIOwner) return;
         Map<String, Object> m = new HashMap<>();
         m.put("locked", isRoomLocked);
         m.put("password", roomPassword);
@@ -3578,6 +3788,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void clearChat() {
+        if (!amIOwner && !amIAdmin) {
+            Toast.makeText(this, "Only Owner / Admin can clear chat", Toast.LENGTH_SHORT).show();
+            return;
+        }
         storedChatItems.clear();
         renderedChatKeys.clear();
         if (chatListContainer != null) chatListContainer.removeAllViews();
@@ -3585,10 +3799,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         Toast.makeText(this, "Chat Cleaned", Toast.LENGTH_SHORT).show();
     }
 
-    // Full-screen Video-Exact "Room setting" Dialog
+    // Owner-only Room Setting Dialog
     private void openRoomSet() {
-        if (!amIOwner && !amIAdmin) {
-            Toast.makeText(this, "Only Owner / Admin", Toast.LENGTH_SHORT).show();
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can change room settings", Toast.LENGTH_SHORT).show();
             return;
         }
         pickedRoomPhotoUri = null;
@@ -3599,7 +3813,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF1F1912);
 
-        // Top AppBar: <  Room setting
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -3637,13 +3850,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding((int) dp(14), (int) dp(6), (int) dp(14), (int) dp(24));
 
-        // Card 1: Room cover, Room name, Room introduction
         LinearLayout card1 = new LinearLayout(this);
         card1.setOrientation(LinearLayout.VERTICAL);
         card1.setPadding((int) dp(14), (int) dp(14), (int) dp(14), (int) dp(14));
         card1.setBackground(pillDrawable(0xFF2B231A, 16f));
 
-        // Room cover row
         LinearLayout coverRow = new LinearLayout(this);
         coverRow.setOrientation(LinearLayout.HORIZONTAL);
         coverRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3679,7 +3890,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         coverRow.setOnClickListener(v -> pickRoomPhoto.launch("image/*"));
         card1.addView(coverRow);
 
-        // Room name row
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3699,11 +3909,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         etName.setTextColor(0xFFF5C344);
         etName.setTextSize(14f);
         etName.setSingleLine(true);
-        etName.setText(roomTitleText != null ? roomTitleText.getText().toString() : "Akash's room");
+        etName.setText(roomTitleText != null ? roomTitleText.getText().toString() : "Room");
         nameRow.addView(etName);
         card1.addView(nameRow);
 
-        // Room introduction
         TextView lblIntro = new TextView(this);
         lblIntro.setText("Room introduction");
         lblIntro.setTextColor(0xFFFFFFFF);
@@ -3713,7 +3922,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         card1.addView(lblIntro);
 
         EditText etAnn = new EditText(this);
-        etAnn.setHint("Welcome to " + (roomTitleText != null ? roomTitleText.getText().toString() : "Akash's room"));
+        etAnn.setHint("Write room announcement...");
         etAnn.setHintTextColor(0xFF9C9388);
         etAnn.setTextColor(0xFFFFFFFF);
         etAnn.setTextSize(13.5f);
@@ -3726,7 +3935,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         content.addView(card1);
 
-        // Card 2: Room Type
         LinearLayout typeRow = new LinearLayout(this);
         typeRow.setOrientation(LinearLayout.HORIZONTAL);
         typeRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3762,7 +3970,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
         content.addView(typeRow);
 
-        // Section: Mic setting (Horizontal 9 Mic | 10 Mic | 15 Mic | 20 Mic cards with Gold Checkmark)
         TextView lblMicSet = new TextView(this);
         lblMicSet.setText("Mic setting");
         lblMicSet.setTextColor(0xFFFFFFFF);
@@ -3854,7 +4061,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         micHScroll.addView(micCardsRow);
         content.addView(micHScroll);
 
-        // Section: Room Mode (Open mode vs Assigned mode)
         TextView lblMode = new TextView(this);
         lblMode.setText("Room Mode");
         lblMode.setTextColor(0xFFFFFFFF);
@@ -3901,7 +4107,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         modeCard.addView(btnAssignedMode);
         content.addView(modeCard);
 
-        // Section: Room Label (Party | Friends | Chat | Game | Music | Couple)
         TextView lblLabel = new TextView(this);
         lblLabel.setText("Room Label");
         lblLabel.setTextColor(0xFFFFFFFF);
@@ -3959,7 +4164,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         refreshLabels.run();
 
-        // Section: Room Theme (Horizontal scrollable visual theme cards with gold checkmark)
         TextView lblTheme = new TextView(this);
         lblTheme.setText("Room Theme");
         lblTheme.setTextColor(0xFFFFFFFF);
@@ -4038,7 +4242,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         themeHScroll.addView(themeRow);
         content.addView(themeHScroll);
 
-        // Block List & Room Admin Navigation Rows
         LinearLayout blockRow = buildSettingNavRow("Block List");
         blockRow.setOnClickListener(v -> {
             dialog.dismiss();
@@ -4056,7 +4259,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         scroll.addView(content);
         root.addView(scroll);
 
-        // Bottom Full-Width Gold Save Button
         FrameLayout bottomWrap = new FrameLayout(this);
         bottomWrap.setPadding((int) dp(14), (int) dp(10), (int) dp(14), (int) dp(16));
         bottomWrap.setBackgroundColor(0xFF1F1912);
@@ -4126,6 +4328,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
             am.put("roomMode", selectedRoomMode);
             am.put("seatCount", seatCount);
             am.put("roomOwnerImage", fp);
+            am.put("roomId", roomOwnerId);
+            am.put("ownerId", roomOwnerId);
+            am.put("roomOwnerId", roomOwnerId);
             am.put("updatedAt", System.currentTimeMillis());
             activeRoomRef.updateChildren(am);
 
@@ -4251,6 +4456,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
         try {
             if (onlineCountListener != null && activeRoomRef != null) activeRoomRef.child("online_users").removeEventListener(onlineCountListener);
+        } catch (Exception ignored) {}
+        try {
+            if (adminsListener != null && activeRoomRef != null) activeRoomRef.child("admins").removeEventListener(adminsListener);
         } catch (Exception ignored) {}
         try {
             if (rankingTotalListener != null && activeRoomRef != null) activeRoomRef.child("ranking").child("daily").removeEventListener(rankingTotalListener);
