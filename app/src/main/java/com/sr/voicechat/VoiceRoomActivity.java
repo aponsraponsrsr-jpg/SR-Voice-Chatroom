@@ -3649,7 +3649,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             selectedLabel = lb[w];
             selectedRoomType = lb[w];
             bLb.setText("Label : " + selectedLabel);
-        })).show();
+        }).show());
 
         lay.addView(bLb);
 
