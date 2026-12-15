@@ -18,17 +18,17 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#52000000" />
+        android:background="#48000000" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="200dp"
+        android:layout_height="180dp"
         android:layout_gravity="top"
-        android:background="#1AFFD700" />
+        android:background="#14FFD700" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="160dp"
+        android:layout_height="150dp"
         android:layout_gravity="bottom"
         android:background="#14000000" />
 
@@ -187,11 +187,12 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:layout_marginStart="6dp"
-                android:background="@drawable/bg_power_button"
+                android:background="#551A1718"
                 android:contentDescription="Exit"
                 android:padding="6dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_power_white" />
+                android:src="@android:drawable/ic_lock_power_off"
+                app:tint="#FFFFFF" />
         </LinearLayout>
 
         <!-- Sub-Header Row: Trophy Coins | Ranking Badge | Online Count -->
@@ -350,23 +351,13 @@
             android:paddingEnd="6dp"
             android:paddingBottom="4dp" />
 
-        <!-- Announcement Bar -->
+        <!-- Hidden Legacy Notice Bar (Kept hidden so no yellow banner blocks seats/tabs) -->
         <TextView
             android:id="@+id/roomNoticeBarText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
-            android:background="@android:color/transparent"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:paddingStart="12dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="4dp"
             android:textColor="#FFD700"
-            android:textSize="12.5sp"
-            android:textStyle="bold"
+            android:textSize="12sp"
             android:visibility="gone" />
 
         <!-- Chat Filter Tabs: All | Chat | Lucky | Game -->
@@ -430,7 +421,7 @@
                 android:textSize="13.5sp" />
         </LinearLayout>
 
-        <!-- Chat List + Floating Right Side Badges -->
+        <!-- Chat List (Join + Owner Announcement + Chat Messages) + Floating Right Side Badges -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
