@@ -1,5 +1,6 @@
 package com.sr.voicechat;
 
+import android.animation.ObjectAnimator;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -75,14 +76,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private TextView tvRoomName, roomTitleText, roomInfoText, textRankingTotalCoins, textRoomRankNumber, txtEntryName, txtEntryVipName, roomNoticeBarText;
     private ImageView roomHeaderProfileImg, roomHeaderHeadwearImg, imgRoomBackground, imgEntryVip;
     private Button btnRoomSet, btnRoomEdit;
-    private View layoutOwnerTools, layoutEntryEffect, layoutRankingBanner, layoutRankPositionPill, chatPopupBar, bottomBarContainer;
+    private View layoutOwnerTools, layoutEntryEffect, layoutRankingBanner, layoutRankPositionPill, chatPopupBar, bottomBarContainer, layoutSingleAnnouncementBar;
     private LinearLayout seatsGridContainer, chatListContainer;
     private RecyclerView rvOnline;
     private DatabaseReference activeRoomRef, roomMetaRef, myWalletRefUid, myWalletRefProfile;
     private SharedPreferences prefs;
     private ImageView dialogRoomPhoto;
     private Uri pickedRoomPhotoUri;
-    private String pickedRoomPhotoBase64, selectedTheme = "Desert Sunset", selectedLabel = "Party", selectedRoomType = "Party", selectedRoomMode = "Open mode";
+    private String pickedRoomPhotoBase64, selectedTheme = "Golden Hearts", selectedLabel = "Party", selectedRoomType = "Party", selectedRoomMode = "Open mode";
     private String currentRoomPhotoUrl = "", currentAnnouncement = "", rankingTab = "daily", selectedGiftName = "Rose", selectedGiftTargetId = "", selectedGiftTargetName = "";
     private int selectedGiftPrice = 10, selectedGiftCount = 1, seatCount = 9;
     private long myWalletBalance, myWalletUidNode, myWalletProfileNode, roomTotalCoins, joinTime, chatSessionStartTime;
@@ -168,6 +169,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private boolean isRoomOwnerUser(String uid) {
         return isSameUser(uid, roomOwnerId);
+    }
+
+    private boolean isRoomAdminUser(String uid) {
+        if (TextUtils.isEmpty(uid)) return false;
+        for (String key : adminNamesMap.keySet()) {
+            if (isSameUser(uid, key)) return true;
+        }
+        return false;
     }
 
     private GradientDrawable pillDrawable(int fillColor, float radiusDp) {
@@ -539,32 +548,22 @@ public class VoiceRoomActivity extends AppCompatActivity {
     });
 
     private String themeUrl(String th) {
+        if ("Golden Hearts".equals(th)) return "https://images.pexels.com/photos/1024960/pexels-photo-1024960.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Royal Palace".equals(th)) return "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Starry Pool".equals(th)) return "https://images.pexels.com/photos/258154/pexels-photo-258154.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Moonlight Couple".equals(th)) return "https://images.pexels.com/photos/1549326/pexels-photo-1549326.jpeg?auto=compress&cs=tinysrgb&w=1080";
-        if ("Golden Hearts".equals(th)) return "https://images.pexels.com/photos/1024960/pexels-photo-1024960.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Crystal Hall".equals(th)) return "https://images.pexels.com/photos/161758/governor-s-mansion-montgomery-alabama-grand-staircase-161758.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Desert Pyramid".equals(th)) return "https://images.pexels.com/photos/71241/pyramid-egypt-desert-sky-71241.jpeg?auto=compress&cs=tinysrgb&w=1080";
         if ("Desert Sunset".equals(th)) return "https://images.pexels.com/photos/1680140/pexels-photo-1680140.jpeg?auto=compress&cs=tinysrgb&w=1080";
-        return "";
+        return "https://images.pexels.com/photos/1024960/pexels-photo-1024960.jpeg?auto=compress&cs=tinysrgb&w=1080";
     }
 
     private void applyTheme(String th) {
-        selectedTheme = (th == null || th.trim().isEmpty()) ? "Desert Sunset" : th.trim();
+        selectedTheme = (th == null || th.trim().isEmpty()) ? "Golden Hearts" : th.trim();
         if (imgRoomBackground == null) return;
         final String url = themeUrl(selectedTheme);
         imgRoomBackground.setVisibility(View.VISIBLE);
         imgRoomBackground.setAlpha(1f);
-
-        if (url.isEmpty()) {
-            try {
-                Glide.with(this).clear(imgRoomBackground);
-            } catch (Exception ignored) {}
-            imgRoomBackground.setImageDrawable(null);
-            imgRoomBackground.setBackgroundColor(0xFF140F1E);
-            imgRoomBackground.invalidate();
-            return;
-        }
 
         imgRoomBackground.post(() -> {
             if (isFinishing() || isDestroyed() || imgRoomBackground == null) return;
@@ -582,56 +581,56 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private void stylePremiumChrome() {
         View headerPill = findViewById(R.id.layoutRoomHeaderPill);
-        if (headerPill != null) headerPill.setBackground(pillDrawable(0x661C1917, 22f));
+        if (headerPill != null) headerPill.setBackground(strokePillDrawable(0x771C1917, 0x66FFD56B, 1f, 23f));
 
         View minBtn = findViewById(R.id.btnMinimizeRoom);
-        if (minBtn != null) minBtn.setBackground(pillDrawable(0x551A1718, 17f));
+        if (minBtn != null) minBtn.setBackground(strokePillDrawable(0x661A1718, 0x55FFD56B, 0.8f, 17f));
 
         View pwrBtn = findViewById(R.id.btnPower);
-        if (pwrBtn != null) pwrBtn.setBackground(pillDrawable(0x551A1718, 17f));
+        if (pwrBtn != null) pwrBtn.setBackground(strokePillDrawable(0x661A1718, 0x55FFD56B, 0.8f, 17f));
 
         if (layoutRankingBanner != null) {
-            layoutRankingBanner.setBackground(strokePillDrawable(0x662B2216, 0x55FFD56B, 0.8f, 13f));
+            layoutRankingBanner.setBackground(strokePillDrawable(0x772B2216, 0x66FFD56B, 0.9f, 13f));
         }
         if (layoutRankPositionPill != null) {
-            layoutRankPositionPill.setBackground(strokePillDrawable(0x662B2216, 0x55FFD56B, 0.8f, 13f));
+            layoutRankPositionPill.setBackground(strokePillDrawable(0x772B2216, 0x66FFD56B, 0.9f, 13f));
         }
 
         View onlinePill = findViewById(R.id.layoutOnlinePill);
-        if (onlinePill != null) onlinePill.setBackground(pillDrawable(0x661C1B22, 13f));
+        if (onlinePill != null) onlinePill.setBackground(strokePillDrawable(0x661C1B22, 0x44FFFFFF, 0.8f, 13f));
 
         View openChat = findViewById(R.id.btnOpenChat);
-        if (openChat != null) openChat.setBackground(pillDrawable(0x55222026, 19f));
+        if (openChat != null) openChat.setBackground(strokePillDrawable(0x66222026, 0x44FFFFFF, 0.8f, 19f));
 
         View giftBox = findViewById(R.id.btnGiftBox);
-        if (giftBox != null) giftBox.setBackground(pillDrawable(0xCCFF3D57, 20f));
+        if (giftBox != null) giftBox.setBackground(gradientPillDrawable(0xFFFF3D57, 0xFFFF7B54, 20f));
 
         View gameBtn = findViewById(R.id.btnGame);
-        if (gameBtn != null) gameBtn.setBackground(pillDrawable(0x55222026, 19f));
+        if (gameBtn != null) gameBtn.setBackground(strokePillDrawable(0x66222026, 0x44FFD56B, 0.8f, 19f));
 
         View roomTools = findViewById(R.id.btnRoomTools);
-        if (roomTools != null) roomTools.setBackground(pillDrawable(0x55222026, 19f));
+        if (roomTools != null) roomTools.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
 
         View micToggle = findViewById(R.id.btnMicToggle);
-        if (micToggle != null) micToggle.setBackground(pillDrawable(0x55222026, 19f));
+        if (micToggle != null) micToggle.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
 
         View floatReward = findViewById(R.id.btnFloatReward);
-        if (floatReward != null) floatReward.setBackground(strokePillDrawable(0x88381E12, 0xAAFFD56B, 1f, 22f));
+        if (floatReward != null) floatReward.setBackground(strokePillDrawable(0x88381E12, 0xBBFFD56B, 1f, 21f));
 
         View floatWheel = findViewById(R.id.btnFloatLuckyWheel);
-        if (floatWheel != null) floatWheel.setBackground(strokePillDrawable(0x88321445, 0xAAFF4081, 1f, 22f));
+        if (floatWheel != null) floatWheel.setBackground(strokePillDrawable(0x88321445, 0xBBFF4081, 1f, 21f));
 
         View floatRocket = findViewById(R.id.btnFloatRocket);
-        if (floatRocket != null) floatRocket.setBackground(strokePillDrawable(0x8812283A, 0xAA40C4FF, 1f, 20f));
+        if (floatRocket != null) floatRocket.setBackground(strokePillDrawable(0x8812283A, 0xBB40C4FF, 1f, 20f));
 
         EditText inputInline = findViewById(R.id.inputChatMessage);
-        if (inputInline != null) inputInline.setBackground(pillDrawable(0x26FFFFFF, 20f));
+        if (inputInline != null) inputInline.setBackground(strokePillDrawable(0x2EFFFFFF, 0x55FFD56B, 0.8f, 20f));
 
         TextView sendInline = findViewById(R.id.btnChatOption);
-        if (sendInline != null) sendInline.setBackground(pillDrawable(0xFFF5C344, 20f));
+        if (sendInline != null) sendInline.setBackground(gradientPillDrawable(0xFFFFD56B, 0xFFF5A623, 20f));
 
         if (roomNoticeBarText != null) {
-            roomNoticeBarText.setBackground(strokePillDrawable(0x88241A12, 0x77F5C344, 1f, 12f));
+            roomNoticeBarText.setBackground(strokePillDrawable(0x88241A12, 0x88F5C344, 1f, 12f));
             roomNoticeBarText.setPadding((int) dp(12), (int) dp(7), (int) dp(12), (int) dp(7));
             roomNoticeBarText.setTextColor(0xFFFFE082);
             roomNoticeBarText.setTextSize(12.5f);
@@ -655,8 +654,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 int sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
                 int padBottom = Math.max(imeBottom, sysBottom);
                 v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), padBottom);
-                if (imeBottom > 0 && chatScrollView != null) {
-                    chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
+                if (imeBottom > 0) {
+                    if (chatPopupBar != null && chatPopupBar.getVisibility() == View.VISIBLE) {
+                        chatPopupBar.bringToFront();
+                    }
+                    if (chatScrollView != null) {
+                        chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
+                    }
                 }
                 return insets;
             });
@@ -717,6 +721,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatScrollView = findViewById(R.id.chatScrollView);
         imgRoomBackground = findViewById(R.id.imgRoomBackground);
         roomNoticeBarText = findViewById(R.id.roomNoticeBarText);
+        layoutSingleAnnouncementBar = findViewById(R.id.layoutSingleAnnouncementBar);
         layoutEntryEffect = findViewById(R.id.layoutEntryEffect);
         imgEntryVip = findViewById(R.id.imgEntryVip);
         txtEntryName = findViewById(R.id.txtEntryName);
@@ -809,6 +814,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
         View fRocket = findViewById(R.id.btnFloatRocket);
         if (fRocket != null) fRocket.setOnClickListener(v -> openReward());
 
+        View closeChatBtn = findViewById(R.id.btnCloseChatInput);
+        if (closeChatBtn != null) closeChatBtn.setOnClickListener(v -> hideChatPopup());
+
         TextView sendInline = findViewById(R.id.btnChatOption);
         EditText inputInline = findViewById(R.id.inputChatMessage);
         if (sendInline != null && inputInline != null) {
@@ -845,6 +853,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         listenGiftEffects();
         listenOnlineCount();
     }
+
     private void showChatPopupInstant() {
         if (chatPopupBar == null) {
             openChatInput();
@@ -914,11 +923,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
         int s = mySeat();
         if (s == -1) {
             mt.setText("🎤");
-            mt.setBackground(pillDrawable(0x55222026, 19f));
+            mt.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
         } else {
             boolean muted = Boolean.TRUE.equals(seatMuted.get("seat_" + s));
             mt.setText(muted ? "🔇" : "🎤");
-            mt.setBackground(pillDrawable(muted ? 0x88FF5252 : 0x8800C853, 19f));
+            mt.setBackground(pillDrawable(muted ? 0x99FF5252 : 0x9900C853, 19f));
         }
     }
 
@@ -966,6 +975,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
         String clean = announcement == null ? "" : announcement.trim();
         currentAnnouncement = clean;
 
+        if (layoutSingleAnnouncementBar != null) {
+            layoutSingleAnnouncementBar.setVisibility(clean.isEmpty() ? View.GONE : View.VISIBLE);
+        }
         if (roomNoticeBarText != null) {
             if (clean.isEmpty()) {
                 roomNoticeBarText.setText("");
@@ -1058,7 +1070,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             joinPill.setOrientation(LinearLayout.HORIZONTAL);
             joinPill.setGravity(Gravity.CENTER_VERTICAL);
             joinPill.setPadding((int) dp(10), (int) dp(5), (int) dp(12), (int) dp(5));
-            joinPill.setBackground(pillDrawable(0x5518171E, 14f));
+            joinPill.setBackground(pillDrawable(0x6618171E, 14f));
             LinearLayout.LayoutParams jLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -1090,7 +1102,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams((int) dp(34), (int) dp(34));
         aLp.rightMargin = (int) dp(8);
         avatarWrap.setLayoutParams(aLp);
-        avatarWrap.setBackground(pillDrawable(0xFF5A5256, 17f));
+        avatarWrap.setBackground(strokePillDrawable(0xFF5A5256, 0x88FFD56B, 1f, 17f));
 
         TextView avatarLetter = new TextView(this);
         avatarLetter.setLayoutParams(new FrameLayout.LayoutParams(
@@ -1156,6 +1168,20 @@ public class VoiceRoomActivity extends AppCompatActivity {
             owLp.leftMargin = (int) dp(5);
             ownerBadge.setLayoutParams(owLp);
             metaRow.addView(ownerBadge);
+        } else if (isRoomAdminUser(senderId)) {
+            TextView adminBadge = new TextView(this);
+            adminBadge.setText("⭐ Admin");
+            adminBadge.setTextColor(0xFF1A1200);
+            adminBadge.setTextSize(10f);
+            adminBadge.setTypeface(null, Typeface.BOLD);
+            adminBadge.setPadding((int) dp(8), (int) dp(1.5f), (int) dp(8), (int) dp(1.5f));
+            adminBadge.setBackground(gradientPillDrawable(0xFFFFD56B, 0xFFF5A623, 10f));
+            LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            adLp.leftMargin = (int) dp(5);
+            adminBadge.setLayoutParams(adLp);
+            metaRow.addView(adminBadge);
         }
 
         TextView knightBadge = new TextView(this);
@@ -1179,8 +1205,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
         msgBubble.setTextColor("Gift".equals(category) ? 0xFFFFD56B : 0xFFFFFFFF);
         msgBubble.setTextSize(13.5f);
         msgBubble.setPadding((int) dp(12), (int) dp(6), (int) dp(12), (int) dp(6));
-        int bubbleColor = "Gift".equals(category) ? 0x996A1B9A : 0x771D1A21;
-        msgBubble.setBackground(pillDrawable(bubbleColor, 12f));
+        int bubbleColor = "Gift".equals(category) ? 0x996A1B9A : 0x881D1A21;
+        msgBubble.setBackground(strokePillDrawable(bubbleColor, 0x33FFD56B, 0.7f, 12f));
         LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1348,7 +1374,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         };
         activeRoomRef.child("ranking").child("daily").addValueEventListener(rankingTotalListener);
     }
-
     private void openWealthLeaderboard() {
         BottomSheetDialog d = new BottomSheetDialog(this);
         LinearLayout root = new LinearLayout(this);
@@ -1628,10 +1653,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         frame.setLayoutParams(new LinearLayout.LayoutParams(circleSize, circleSize));
         GradientDrawable discBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x7A5A5258, 0x552E2832}
+            new int[]{0x885A5258, 0x662E2832}
         );
         discBg.setCornerRadius(circleSize / 2f);
-        discBg.setStroke((int) dp(1.2f), 0x44FFE0A3);
+        discBg.setStroke((int) dp(1.3f), 0x66FFE0A3);
         frame.setBackground(discBg);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             frame.setElevation(dp(2f));
@@ -1832,7 +1857,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setPadding((int) dp(16), (int) dp(16), (int) dp(16), (int) dp(24));
         GradientDrawable bg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF23252C, 0xFF141519}
+            new int[]{0xFF282218, 0xFF141210}
         );
         bg.setCornerRadii(new float[]{dp(24), dp(24), dp(24), dp(24), 0, 0, 0, 0});
         root.setBackground(bg);
@@ -1841,7 +1866,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             TextView tvTitle = new TextView(this);
             tvTitle.setText(title);
             tvTitle.setTextColor(0xFFFFD56B);
-            tvTitle.setTextSize(14f);
+            tvTitle.setTextSize(14.5f);
             tvTitle.setTypeface(null, Typeface.BOLD);
             tvTitle.setGravity(Gravity.CENTER);
             tvTitle.setPadding(0, 0, 0, (int) dp(12));
@@ -1856,7 +1881,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             item.setTextSize(15f);
             item.setGravity(Gravity.CENTER);
             item.setPadding((int) dp(12), (int) dp(13), (int) dp(12), (int) dp(13));
-            item.setBackground(pillDrawable(0x18FFFFFF, 14f));
+            item.setBackground(strokePillDrawable(0x22FFFFFF, 0x33FFD56B, 0.8f, 14f));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -1923,7 +1948,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             List<String> opts = new ArrayList<>();
             List<Runnable> acts = new ArrayList<>();
 
-            opts.add("On Mic");
+            opts.add("Take the Mic");
             acts.add(() -> {
                 if (currentMySeat != -1 && currentMySeat != idx) {
                     changeSeat(currentMySeat, idx);
@@ -1935,7 +1960,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             if (privileged) {
                 opts.add("Invite");
                 acts.add(() -> inviteToSeat(idx));
-                opts.add(locked ? "Unlock" : "Lock");
+                opts.add(locked ? "Unlock the Mic" : "Lock the Mic");
                 acts.add(() -> toggleLock(idx));
             } else if (currentMySeat != -1) {
                 opts.add("Leave the Mic");
@@ -1981,7 +2006,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             acts.add(() -> toggleMute(idx));
             opts.add("Kick");
             acts.add(() -> kickSeat(idx));
-            opts.add(locked ? "Unlock" : "Lock");
+            opts.add(locked ? "Unlock the Mic" : "Lock the Mic");
             acts.add(() -> toggleLock(idx));
         } else {
             opts.add("Profile");
@@ -2647,39 +2672,78 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void showVipEntry(String uid, String name) {
+        if (!effectSwitchOn) return;
+        String safeName = (name == null || name.trim().isEmpty()) ? "User" : name.trim();
         fetchVip(uid, vip -> {
             try {
-                if (layoutEntryEffect != null && vip >= 1 && vip <= 8) {
+                if (layoutEntryEffect != null) {
                     if (entryShowing) return;
                     entryShowing = true;
-                    if (txtEntryName != null) txtEntryName.setText(vipEmoji(vip) + "  " + name);
-                    if (txtEntryVipName != null) txtEntryVipName.setText("VIP " + vip + " • " + vipName(vip));
-                    if (imgEntryVip != null) {
-                        int dr = vipDrawable(vip);
-                        if (dr != 0) imgEntryVip.setImageResource(dr);
-                        else imgEntryVip.setImageDrawable(null);
+                    boolean hasVip = vip >= 1 && vip <= 8;
+                    if (txtEntryName != null) {
+                        txtEntryName.setText((hasVip ? (vipEmoji(vip) + "  ") : "✨  ") + safeName + " joined the room");
                     }
+                    if (txtEntryVipName != null) {
+                        if (hasVip) {
+                            txtEntryVipName.setVisibility(View.VISIBLE);
+                            txtEntryVipName.setText("VIP " + vip + " • " + vipName(vip));
+                        } else {
+                            txtEntryVipName.setVisibility(View.GONE);
+                        }
+                    }
+                    if (imgEntryVip != null) {
+                        if (hasVip) {
+                            int dr = vipDrawable(vip);
+                            if (dr != 0) {
+                                imgEntryVip.setVisibility(View.VISIBLE);
+                                imgEntryVip.setImageResource(dr);
+                            } else {
+                                imgEntryVip.setVisibility(View.GONE);
+                            }
+                        } else {
+                            imgEntryVip.setVisibility(View.GONE);
+                        }
+                    }
+
                     layoutEntryEffect.setVisibility(View.VISIBLE);
+                    layoutEntryEffect.bringToFront();
                     layoutEntryEffect.setAlpha(0f);
-                    layoutEntryEffect.setScaleX(0.8f);
-                    layoutEntryEffect.setScaleY(0.8f);
-                    layoutEntryEffect.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(400).start();
+                    layoutEntryEffect.post(() -> {
+                        float w = layoutEntryEffect.getWidth() > 0 ? layoutEntryEffect.getWidth() : dp(360);
+                        layoutEntryEffect.setTranslationX(w * 0.85f);
+                        layoutEntryEffect.animate()
+                            .translationX(0f)
+                            .alpha(1f)
+                            .setDuration(420)
+                            .start();
+                    });
+
                     layoutEntryEffect.postDelayed(() -> {
                         try {
-                            layoutEntryEffect.animate().alpha(0f).setDuration(400).withEndAction(() -> {
-                                layoutEntryEffect.setVisibility(View.GONE);
-                                entryShowing = false;
-                            }).start();
+                            float w = layoutEntryEffect.getWidth() > 0 ? layoutEntryEffect.getWidth() : dp(360);
+                            layoutEntryEffect.animate()
+                                .translationX(-w * 0.85f)
+                                .alpha(0f)
+                                .setDuration(380)
+                                .withEndAction(() -> {
+                                    layoutEntryEffect.setTranslationX(0f);
+                                    layoutEntryEffect.setVisibility(View.GONE);
+                                    entryShowing = false;
+                                }).start();
                         } catch (Exception ignored) {
                             entryShowing = false;
                         }
-                    }, 3200);
+                    }, 2600);
+
                     layoutEntryEffect.setOnClickListener(v -> {
+                        layoutEntryEffect.setTranslationX(0f);
                         layoutEntryEffect.setVisibility(View.GONE);
                         entryShowing = false;
                     });
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                entryShowing = false;
+            }
         });
     }
 
@@ -3549,7 +3613,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
     }
 
     private void openThemePickerOnly() {
-        String[] th = {"Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Golden Hearts", "Crystal Hall", "Desert Pyramid"};
+        if (!amIOwner) {
+            Toast.makeText(this, "Only Room Owner can change Theme", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] th = {"Golden Hearts", "Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Crystal Hall", "Desert Pyramid"};
         new AlertDialog.Builder(this).setTitle("Select Room Theme").setItems(th, (dlg, w) -> {
             selectedTheme = th[w];
             applyTheme(selectedTheme);
@@ -3557,6 +3625,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
             u.put("theme", selectedTheme);
             activeRoomRef.updateChildren(u);
             roomMetaRef.updateChildren(u);
+            saveCache(
+                (roomTitleText != null && !TextUtils.isEmpty(roomTitleText.getText())) ? roomTitleText.getText().toString() : (myName + "'s Room"),
+                currentRoomPhotoUrl
+            );
             Toast.makeText(this, "Theme updated: " + selectedTheme, Toast.LENGTH_SHORT).show();
         }).show();
     }
@@ -3632,7 +3704,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
         lay.addView(bMode);
 
-        String[] th = {"Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Golden Hearts", "Crystal Hall", "Desert Pyramid"};
+        String[] th = {"Golden Hearts", "Desert Sunset", "Royal Palace", "Starry Pool", "Moonlight Couple", "Crystal Hall", "Desert Pyramid"};
         Button bTh = new Button(this);
         bTh.setText("Theme : " + selectedTheme);
         bTh.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Theme").setItems(th, (dd, w) -> {
@@ -3650,7 +3722,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
             selectedRoomType = lb[w];
             bLb.setText("Label : " + selectedLabel);
         }).show());
-
         lay.addView(bLb);
 
         Button bLock = new Button(this);
@@ -3680,6 +3751,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         Button sv = new Button(this);
         sv.setText("Save Settings");
         sv.setOnClickListener(v -> {
+            if (!amIOwner) {
+                Toast.makeText(this, "Only Room Owner can save settings", Toast.LENGTH_SHORT).show();
+                return;
+            }
             String rn = etN.getText().toString().trim();
             String an = etA.getText().toString().trim();
             String pw = etPass.getText().toString().trim();
@@ -3749,7 +3824,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             SharedPreferences c = getSharedPreferences("SR_ROOM_CACHE_" + roomOwnerId, MODE_PRIVATE);
             String rn = c.getString("roomName", "");
             String ph = c.getString("photo", "");
-            String th = c.getString("theme", "Desert Sunset");
+            String th = c.getString("theme", "Golden Hearts");
             String lb = c.getString("label", "Party");
             String md = c.getString("roomMode", "Open mode");
             String an = c.getString("announcement", "");
@@ -3801,6 +3876,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 }
                 amIAdmin = foundAdmin;
                 updateSeatsUI();
+                rebuildFilteredChatList();
             }
 
             public void onCancelled(@NonNull DatabaseError e) {}
@@ -4027,26 +4103,81 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private void showPowerMenu() {
         BottomSheetDialog d = new BottomSheetDialog(this);
-        LinearLayout lay = new LinearLayout(this);
-        lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(30, 30, 30, 30);
-        Button lv = new Button(this);
-        lv.setText("Leave Room");
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding((int) dp(18), (int) dp(16), (int) dp(18), (int) dp(26));
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xFF282219, 0xFF151312}
+        );
+        bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
+        root.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("Room Action");
+        title.setTextColor(0xFFFFD56B);
+        title.setTextSize(16f);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 0, 0, (int) dp(14));
+        root.addView(title);
+
+        TextView keepBtn = new TextView(this);
+        keepBtn.setText("📌 Keep (Minimize Room)");
+        keepBtn.setTextColor(0xFFFFFFFF);
+        keepBtn.setTextSize(15f);
+        keepBtn.setTypeface(null, Typeface.BOLD);
+        keepBtn.setGravity(Gravity.CENTER);
+        keepBtn.setPadding(0, (int) dp(13), 0, (int) dp(13));
+        keepBtn.setBackground(strokePillDrawable(0x443B2E1E, 0x88FFD56B, 1f, 15f));
+        LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        kLp.bottomMargin = (int) dp(10);
+        keepBtn.setLayoutParams(kLp);
+        keepBtn.setOnClickListener(v -> {
+            d.dismiss();
+            isExiting = false;
+            finish();
+        });
+        root.addView(keepBtn);
+
+        TextView lv = new TextView(this);
+        lv.setText("🚪 Exit Room");
+        lv.setTextColor(0xFFFFFFFF);
+        lv.setTextSize(15f);
+        lv.setTypeface(null, Typeface.BOLD);
+        lv.setGravity(Gravity.CENTER);
+        lv.setPadding(0, (int) dp(13), 0, (int) dp(13));
+        lv.setBackground(pillDrawable(0x66D32F2F, 15f));
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lLp.bottomMargin = (int) dp(10);
+        lv.setLayoutParams(lLp);
         lv.setOnClickListener(v -> {
             d.dismiss();
             exitRoom(false);
         });
-        lay.addView(lv);
+        root.addView(lv);
+
         if (amIOwner) {
-            Button cl = new Button(this);
-            cl.setText("Close Room");
+            TextView cl = new TextView(this);
+            cl.setText("🔒 Close Room");
+            cl.setTextColor(0xFFFF8A80);
+            cl.setTextSize(15f);
+            cl.setTypeface(null, Typeface.BOLD);
+            cl.setGravity(Gravity.CENTER);
+            cl.setPadding(0, (int) dp(13), 0, (int) dp(13));
+            cl.setBackground(strokePillDrawable(0x444A1818, 0x88FF5252, 1f, 15f));
             cl.setOnClickListener(v -> {
                 d.dismiss();
                 exitRoom(true);
             });
-            lay.addView(cl);
+            root.addView(cl);
         }
-        d.setContentView(lay);
+
+        d.setContentView(root);
         d.show();
     }
 
