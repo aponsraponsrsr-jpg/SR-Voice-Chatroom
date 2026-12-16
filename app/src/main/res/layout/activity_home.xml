@@ -3,16 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#090416"
+    android:background="#0A0A0C"
     android:fitsSystemWindows="true">
 
-    <!-- Premium Top Bar -->
+    <!-- Matte Black Premium Top Bar -->
     <LinearLayout
         android:id="@+id/topBarLayout"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_alignParentTop="true"
-        android:background="#160C2E"
+        android:background="#121216"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="14dp">
@@ -23,7 +23,7 @@
             android:layout_marginEnd="12dp"
             android:maxLines="1"
             android:text="Main"
-            android:textColor="#9E92B8"
+            android:textColor="#8E8E98"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -33,7 +33,7 @@
             android:layout_marginEnd="12dp"
             android:maxLines="1"
             android:text="Hot"
-            android:textColor="#9E92B8"
+            android:textColor="#8E8E98"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -44,14 +44,14 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="🔥 Popular"
-            android:textColor="#FFD700"
+            android:textColor="#F5C84C"
             android:textSize="18sp"
             android:textStyle="bold" />
 
         <FrameLayout
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:layout_marginEnd="6dp">
+            android:layout_marginEnd="8dp">
 
             <ImageView
                 android:id="@+id/btnSearchRoom"
@@ -61,7 +61,7 @@
                 android:clickable="true"
                 android:contentDescription="Search Room"
                 android:focusable="true"
-                android:padding="7dp"
+                android:padding="8dp"
                 android:scaleType="centerInside" />
         </FrameLayout>
 
@@ -77,7 +77,7 @@
                 android:clickable="true"
                 android:contentDescription="Create Room"
                 android:focusable="true"
-                android:padding="6dp"
+                android:padding="7dp"
                 android:scaleType="centerInside" />
         </FrameLayout>
     </LinearLayout>
@@ -89,9 +89,10 @@
         android:layout_height="match_parent"
         android:layout_above="@id/bottomNavLayout"
         android:layout_below="@id/topBarLayout"
+        android:background="#0A0A0C"
         android:orientation="vertical">
 
-        <!-- Slim Banner Carousel -->
+        <!-- Slim Matte Banner Carousel -->
         <androidx.cardview.widget.CardView
             android:id="@+id/cardSlimBanner"
             android:layout_width="match_parent"
@@ -99,7 +100,7 @@
             android:layout_marginHorizontal="12dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            app:cardBackgroundColor="#1D0F3D"
+            app:cardBackgroundColor="#141418"
             app:cardCornerRadius="14dp"
             app:cardElevation="6dp">
 
@@ -107,7 +108,7 @@
                 android:id="@+id/slimBannerBg"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="#2B145C"
+                android:background="#1A1A20"
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="8dp">
 
@@ -123,8 +124,8 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="👑 SR Voice Chatroom • Weekly Gala &amp; Rewards"
-                        android:textColor="#FFD700"
+                        android:text="👑 SR Voice Chatroom • Matte Black VIP Gala"
+                        android:textColor="#F5C84C"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -136,7 +137,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Tap banner for event details • Swipe rooms below"
-                        android:textColor="#E1BEE7"
+                        android:textColor="#C4C4CE"
                         android:textSize="11sp" />
                 </LinearLayout>
             </RelativeLayout>
@@ -207,13 +208,13 @@
             android:verticalSpacing="8dp" />
     </LinearLayout>
 
-    <!-- Permanent 4-Tab Bottom Navigation Bar -->
+    <!-- Permanent 4-Tab Matte Black Bottom Navigation Bar -->
     <LinearLayout
         android:id="@+id/bottomNavLayout"
         android:layout_width="match_parent"
         android:layout_height="64dp"
         android:layout_alignParentBottom="true"
-        android:background="#140B2A"
+        android:background="#121216"
         android:elevation="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -231,7 +232,7 @@
             android:paddingHorizontal="2dp"
             android:text="Home"
             android:textAllCaps="false"
-            android:textColor="#FFD700"
+            android:textColor="#F5C84C"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -247,7 +248,7 @@
             android:paddingHorizontal="2dp"
             android:text="Moment"
             android:textAllCaps="false"
-            android:textColor="#C5CAE9"
+            android:textColor="#9E9EA8"
             android:textSize="11sp" />
 
         <Button
@@ -262,7 +263,7 @@
             android:paddingHorizontal="2dp"
             android:text="Inbox"
             android:textAllCaps="false"
-            android:textColor="#C5CAE9"
+            android:textColor="#9E9EA8"
             android:textSize="11sp" />
 
         <Button
@@ -277,7 +278,7 @@
             android:paddingHorizontal="2dp"
             android:text="Me"
             android:textAllCaps="false"
-            android:textColor="#C5CAE9"
+            android:textColor="#9E9EA8"
             android:textSize="11sp" />
     </LinearLayout>
 
