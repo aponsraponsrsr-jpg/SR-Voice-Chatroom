@@ -3,69 +3,78 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#150E09"
     android:orientation="vertical"
-    android:background="#120A2A"
     android:padding="16dp">
 
     <!-- Header - Fixed -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingBottom="12dp">
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="🏆 Room Contribution Ranking"
-            android:textColor="#FFD700"
+            android:textColor="#FFD56B"
             android:textSize="18sp"
             android:textStyle="bold" />
+
         <TextView
             android:id="@+id/btnCloseRanking"
             android:layout_width="32dp"
             android:layout_height="32dp"
-            android:text="✕"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
+            android:background="#281B12"
             android:gravity="center"
-            android:background="#33FFFFFF" />
+            android:text="✕"
+            android:textColor="#FFE082"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Tabs - Fixed -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:background="#231810"
         android:orientation="horizontal"
-        android:background="#2A1B4E"
-        android:padding="4dp"
-        android:layout_marginBottom="14dp">
+        android:padding="4dp">
+
         <Button
             android:id="@+id/btnTabDaily"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
+            android:backgroundTint="#F5C344"
             android:text="Daily"
-            android:textColor="#000000"
-            android:backgroundTint="#FFD700"
+            android:textAllCaps="false"
+            android:textColor="#1A1200"
             android:textStyle="bold" />
+
         <Button
             android:id="@+id/btnTabWeekly"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
+            android:backgroundTint="#231810"
             android:text="Weekly"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#2A1B4E" />
+            android:textAllCaps="false"
+            android:textColor="#E2D3C1" />
+
         <Button
             android:id="@+id/btnTabMonthly"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_weight="1"
+            android:backgroundTint="#231810"
             android:text="Monthly"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#2A1B4E" />
+            android:textAllCaps="false"
+            android:textColor="#E2D3C1" />
     </LinearLayout>
 
     <!-- ✅ সব Scroll হবে - Podium + 1-50 List একসাথে -->
@@ -75,6 +84,7 @@
         android:layout_weight="1"
         android:fillViewport="true"
         android:scrollbars="vertical">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -85,25 +95,66 @@
                 android:id="@+id/layoutTop3Podium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:layout_marginBottom="14dp"
                 android:gravity="bottom"
-                android:layout_marginBottom="14dp">
+                android:orientation="horizontal">
 
                 <!-- Top 2 -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
                     android:gravity="center"
+                    android:orientation="vertical"
                     android:paddingTop="22dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🥈" android:textSize="24sp" />
-                    <androidx.cardview.widget.CardView android:layout_width="58dp" android:layout_height="58dp" app:cardCornerRadius="29dp" app:cardElevation="4dp" app:cardBackgroundColor="#C0C0C0">
-                        <ImageView android:id="@+id/imgTop2Photo" android:layout_width="54dp" android:layout_height="54dp" android:layout_gravity="center" android:scaleType="centerCrop" android:background="#C0C0C0" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🥈"
+                        android:textSize="24sp" />
+
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        app:cardBackgroundColor="#D6D3CD"
+                        app:cardCornerRadius="29dp"
+                        app:cardElevation="4dp">
+
+                        <ImageView
+                            android:id="@+id/imgTop2Photo"
+                            android:layout_width="54dp"
+                            android:layout_height="54dp"
+                            android:layout_gravity="center"
+                            android:background="#2E251E"
+                            android:contentDescription="@string/app_name"
+                            android:scaleType="centerCrop" />
                     </androidx.cardview.widget.CardView>
-                    <TextView android:id="@+id/txtTop2Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Top 2" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
-                    <TextView android:id="@+id/txtTop2Coins" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 🪙" android:textColor="#C0C0C0" android:textSize="11sp" android:textStyle="bold" />
-                    <View android:layout_width="match_parent" android:layout_height="42dp" android:background="#C0C0C0" android:layout_marginTop="6dp" />
+
+                    <TextView
+                        android:id="@+id/txtTop2Name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Top 2"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtTop2Coins"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0 🪙"
+                        android:textColor="#D6D3CD"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:background="#38291C" />
                 </LinearLayout>
 
                 <!-- Top 1 - Crown -->
@@ -111,15 +162,56 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:gravity="center">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="👑" android:textSize="30sp" />
-                    <androidx.cardview.widget.CardView android:layout_width="78dp" android:layout_height="78dp" app:cardCornerRadius="39dp" app:cardElevation="8dp" app:cardBackgroundColor="#FFD700">
-                        <ImageView android:id="@+id/imgTop1Photo" android:layout_width="72dp" android:layout_height="72dp" android:layout_gravity="center" android:scaleType="centerCrop" android:background="#FFD700" />
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="👑"
+                        android:textSize="30sp" />
+
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="78dp"
+                        android:layout_height="78dp"
+                        app:cardBackgroundColor="#F5C344"
+                        app:cardCornerRadius="39dp"
+                        app:cardElevation="8dp">
+
+                        <ImageView
+                            android:id="@+id/imgTop1Photo"
+                            android:layout_width="72dp"
+                            android:layout_height="72dp"
+                            android:layout_gravity="center"
+                            android:background="#332214"
+                            android:contentDescription="@string/app_name"
+                            android:scaleType="centerCrop" />
                     </androidx.cardview.widget.CardView>
-                    <TextView android:id="@+id/txtTop1Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Top 1" android:textColor="#FFD700" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" />
-                    <TextView android:id="@+id/txtTop1Coins" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 🪙" android:textColor="#FFD700" android:textSize="12sp" android:textStyle="bold" />
-                    <View android:layout_width="match_parent" android:layout_height="72dp" android:background="#FFD700" android:layout_marginTop="6dp" />
+
+                    <TextView
+                        android:id="@+id/txtTop1Name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Top 1"
+                        android:textColor="#FFD56B"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtTop1Coins"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0 🪙"
+                        android:textColor="#FFD56B"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="72dp"
+                        android:layout_marginTop="6dp"
+                        android:background="#5A3E1B" />
                 </LinearLayout>
 
                 <!-- Top 3 -->
@@ -127,27 +219,68 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
                     android:gravity="center"
+                    android:orientation="vertical"
                     android:paddingTop="32dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🥉" android:textSize="24sp" />
-                    <androidx.cardview.widget.CardView android:layout_width="58dp" android:layout_height="58dp" app:cardCornerRadius="29dp" app:cardElevation="4dp" app:cardBackgroundColor="#CD7F32">
-                        <ImageView android:id="@+id/imgTop3Photo" android:layout_width="54dp" android:layout_height="54dp" android:layout_gravity="center" android:scaleType="centerCrop" android:background="#CD7F32" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🥉"
+                        android:textSize="24sp" />
+
+                    <androidx.cardview.widget.CardView
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        app:cardBackgroundColor="#D4884A"
+                        app:cardCornerRadius="29dp"
+                        app:cardElevation="4dp">
+
+                        <ImageView
+                            android:id="@+id/imgTop3Photo"
+                            android:layout_width="54dp"
+                            android:layout_height="54dp"
+                            android:layout_gravity="center"
+                            android:background="#2E2015"
+                            android:contentDescription="@string/app_name"
+                            android:scaleType="centerCrop" />
                     </androidx.cardview.widget.CardView>
-                    <TextView android:id="@+id/txtTop3Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Top 3" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
-                    <TextView android:id="@+id/txtTop3Coins" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 🪙" android:textColor="#CD7F32" android:textSize="11sp" android:textStyle="bold" />
-                    <View android:layout_width="match_parent" android:layout_height="32dp" android:background="#CD7F32" android:layout_marginTop="6dp" />
+
+                    <TextView
+                        android:id="@+id/txtTop3Name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Top 3"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtTop3Coins"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0 🪙"
+                        android:textColor="#D4884A"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:layout_marginTop="6dp"
+                        android:background="#332316" />
                 </LinearLayout>
             </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:paddingBottom="8dp"
                 android:text="✨ Top Senders - 1 to 50 - Auto Serial"
-                android:textColor="#AAAAAA"
+                android:textColor="#C8B6A2"
                 android:textSize="12sp"
-                android:textStyle="bold"
-                android:paddingBottom="8dp" />
+                android:textStyle="bold" />
 
             <!-- 1 থেকে 50 - Auto Number List -->
             <LinearLayout
