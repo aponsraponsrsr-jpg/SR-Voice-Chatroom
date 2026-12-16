@@ -2,11 +2,57 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="#1A120C"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="#FFFFFF">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Room Settings" android:textSize="20sp" android:textStyle="bold" android:textColor="#111111" />
-    <Button android:id="@+id/btnSettingsRoomSet" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="⚙️ Room Set - Photo / Name / Announcement / Theme" android:layout_marginTop="16dp" />
-    <Button android:id="@+id/btnSettingsClearChat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="🧹 Clear Chat" android:layout_marginTop="8dp" />
-    <Button android:id="@+id/btnSettingsClose" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Close" android:layout_marginTop="8dp" />
+    android:padding="18dp">
+
+    <View
+        android:layout_width="38dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="#66FFD56B" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Room Settings"
+        android:textColor="#FFD56B"
+        android:textSize="19sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnSettingsRoomSet"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="#F5C344"
+        android:text="⚙️ Room Set - Photo / Name / Announcement / Theme"
+        android:textAllCaps="false"
+        android:textColor="#1A1200"
+        android:textSize="13.5sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnSettingsClearChat"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#2B1E14"
+        android:text="🧹 Clear Chat"
+        android:textAllCaps="false"
+        android:textColor="#FFE082"
+        android:textSize="13.5sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnSettingsClose"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#231912"
+        android:text="Close"
+        android:textAllCaps="false"
+        android:textColor="#C8B6A2"
+        android:textSize="13.5sp" />
 </LinearLayout>
