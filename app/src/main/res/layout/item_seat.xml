@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="75dp"
-    android:layout_height="98dp"
-    android:orientation="vertical"
+    android:layout_width="76dp"
+    android:layout_height="100dp"
+    android:background="@android:color/transparent"
     android:gravity="center_horizontal"
-    android:background="@android:color/transparent">
+    android:orientation="vertical">
 
     <!-- DEMO MOTO GLASS SEAT - 1 ta Circle, Transparent -->
     <FrameLayout
@@ -19,8 +19,9 @@
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:layout_gravity="center"
-            android:scaleType="centerCrop"
-            android:background="@drawable/circle_bg" />
+            android:background="@drawable/circle_bg"
+            android:contentDescription="@string/app_name"
+            android:scaleType="centerCrop" />
 
         <!-- PREMIUM PLUS - Shudhu Plus, Sofa Nai, No Color -->
         <ImageView
@@ -28,6 +29,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
             android:src="@drawable/ic_plus_premium" />
 
         <!-- VIP Frame -->
@@ -44,11 +46,12 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_gravity="bottom|end"
+            android:background="#B3140E08"
             android:gravity="center"
             android:text="🎤"
+            android:textColor="#FFD56B"
             android:textSize="10sp"
-            android:visibility="gone"
-            android:background="#80000000" />
+            android:visibility="gone" />
 
     </FrameLayout>
 
@@ -57,11 +60,12 @@
         android:id="@+id/seatTxt"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="1"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:gravity="center"
         android:layout_marginTop="6dp"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:gravity="center"
+        android:text="1"
+        android:textColor="#FFF5D6"
+        android:textSize="13.5sp"
+        android:textStyle="bold" />
 
 </LinearLayout>
