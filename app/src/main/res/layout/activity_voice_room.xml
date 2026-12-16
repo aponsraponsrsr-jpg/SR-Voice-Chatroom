@@ -12,25 +12,26 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#120E1D"
+        android:contentDescription="@string/app_name"
         android:scaleType="centerCrop" />
 
-    <!-- Subtle Dark Vignette & Top/Bottom Overlays -->
+    <!-- Subtle Dark Vignette & Top/Bottom Premium Overlays -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#4A000000" />
+        android:background="#550A0812" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="180dp"
+        android:layout_height="190dp"
         android:layout_gravity="top"
-        android:background="#16FFD700" />
+        android:background="#1CFFD700" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="150dp"
+        android:layout_height="160dp"
         android:layout_gravity="bottom"
-        android:background="#16000000" />
+        android:background="#26000000" />
 
     <LinearLayout
         android:id="@+id/rootRoomContent"
@@ -38,7 +39,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Top Header Row -->
+        <!-- 1. Top Header Row: Room Pill + Minimize + Power -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -88,6 +89,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:background="#FFD9A0"
+                                android:contentDescription="@string/app_name"
                                 android:scaleType="centerCrop"
                                 android:src="@mipmap/ic_launcher" />
                         </androidx.cardview.widget.CardView>
@@ -107,6 +109,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="top|end"
+                        android:contentDescription="@string/app_name"
                         android:scaleType="centerCrop"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -145,6 +148,8 @@
                         android:id="@+id/tvSeatCountLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:textColor="#FFE082"
+                        android:textSize="10sp"
                         android:visibility="gone" />
 
                     <TextView
@@ -193,10 +198,10 @@
                 android:padding="6dp"
                 android:scaleType="centerInside"
                 android:src="@android:drawable/ic_lock_power_off"
-                app:tint="#FFFFFF" />
+                app:tint="#FF8A80" />
         </LinearLayout>
 
-        <!-- Sub-Header Row: Trophy Coins | Ranking Badge | Online Count -->
+        <!-- 2. Sub-Header Row: Trophy Coins | Ranking Badge | Online Count -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -341,7 +346,7 @@
             android:layout_height="wrap_content"
             android:visibility="gone" />
 
-        <!-- Dynamic Mic Seats Container (Supports 9, 10, 15, 20 Mic Layouts) -->
+        <!-- 3. Dynamic Mic Seats Container (Supports 9, 10, 15, 20 Mic Layouts) -->
         <LinearLayout
             android:id="@+id/seatsGridContainer"
             android:layout_width="match_parent"
@@ -352,7 +357,7 @@
             android:paddingEnd="6dp"
             android:paddingBottom="4dp" />
 
-        <!-- Single Latest Owner Announcement Bar (Replaces old text instead of stacking) -->
+        <!-- 4. Single Latest Owner Announcement Bar (Replaces old text instead of stacking) -->
         <LinearLayout
             android:id="@+id/layoutSingleAnnouncementBar"
             android:layout_width="match_parent"
@@ -362,6 +367,8 @@
             android:layout_marginEnd="10dp"
             android:layout_marginBottom="2dp"
             android:background="#66261B12"
+            android:clickable="true"
+            android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="10dp"
@@ -379,7 +386,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Chat Filter Tabs: All | Chat | Lucky | Game -->
+        <!-- 5. Chat Filter Tabs: All | Chat | Lucky | Game -->
         <LinearLayout
             android:id="@+id/chatFilterTabsRow"
             android:layout_width="match_parent"
@@ -440,7 +447,7 @@
                 android:textSize="13.5sp" />
         </LinearLayout>
 
-        <!-- Chat List (Join + Chat Messages) + Floating Right Side Badges -->
+        <!-- 6. Chat List (Join + Chat Messages) + Floating Right Side Badges -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -484,6 +491,8 @@
                     android:layout_height="42dp"
                     android:layout_marginBottom="6dp"
                     android:background="#662E1A12"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="🏆"
                     android:textSize="21sp" />
@@ -494,6 +503,8 @@
                     android:layout_height="42dp"
                     android:layout_marginBottom="6dp"
                     android:background="#662A1438"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="🎰"
                     android:textSize="21sp" />
@@ -503,13 +514,15 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:background="#66142838"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="🚀"
                     android:textSize="19sp" />
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Bottom Action Bar -->
+        <!-- 7. Bottom Action Bar -->
         <LinearLayout
             android:id="@+id/bottomBarContainer"
             android:layout_width="match_parent"
@@ -528,6 +541,8 @@
                 android:layout_height="38dp"
                 android:layout_weight="1"
                 android:background="#44000000"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="14dp"
@@ -541,6 +556,8 @@
                 android:layout_height="40dp"
                 android:layout_marginStart="8dp"
                 android:background="#88FF3D57"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:text="🎁"
                 android:textSize="20sp" />
@@ -551,8 +568,10 @@
                 android:layout_height="38dp"
                 android:layout_marginStart="8dp"
                 android:background="#55222026"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
-                android:text="✉️"
+                android:text="🎮"
                 android:textSize="18sp" />
 
             <TextView
@@ -561,6 +580,8 @@
                 android:layout_height="38dp"
                 android:layout_marginStart="6dp"
                 android:background="#55222026"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:text="⊞"
                 android:textColor="#FFD700"
@@ -573,12 +594,14 @@
                 android:layout_height="38dp"
                 android:layout_marginStart="6dp"
                 android:background="#66FFD700"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:text="🎤"
                 android:textSize="18sp" />
         </LinearLayout>
 
-        <!-- Inline Chat Input Bar (Floats cleanly above open keyboard) -->
+        <!-- 8. Inline Chat Input Bar (Floats cleanly above open keyboard) -->
         <LinearLayout
             android:id="@+id/chatPopupBar"
             android:layout_width="match_parent"
@@ -603,6 +626,8 @@
                     android:id="@+id/btnQuickEmoji"
                     android:layout_width="30dp"
                     android:layout_height="30dp"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="😊"
                     android:textSize="18sp" />
@@ -612,6 +637,8 @@
                     android:layout_width="30dp"
                     android:layout_height="30dp"
                     android:layout_marginStart="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="🖼️"
                     android:textSize="17sp" />
@@ -625,6 +652,8 @@
                     android:id="@+id/btnCloseChatInput"
                     android:layout_width="26dp"
                     android:layout_height="26dp"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="✕"
                     android:textColor="#CCCCCC"
@@ -645,7 +674,7 @@
                     android:layout_weight="1"
                     android:background="#33FFFFFF"
                     android:hint="Say something..."
-                    android:imeOptions="actionSend"
+                    android:imeOptions="actionSend|flagNoExtractUi"
                     android:inputType="textCapSentences"
                     android:maxLines="1"
                     android:paddingHorizontal="14dp"
@@ -670,7 +699,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- VIP ENTRY EFFECT -->
+    <!-- 9. VIP ENTRY EFFECT -->
     <LinearLayout
         android:id="@+id/layoutEntryEffect"
         android:layout_width="match_parent"
@@ -684,6 +713,7 @@
             android:id="@+id/imgEntryVip"
             android:layout_width="280dp"
             android:layout_height="280dp"
+            android:contentDescription="@string/app_name"
             android:scaleType="fitCenter" />
 
         <TextView
