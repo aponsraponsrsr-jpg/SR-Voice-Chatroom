@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#FFFFFF"
+    android:background="#150E09"
     android:padding="16dp">
 
     <LinearLayout
@@ -10,63 +10,236 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:background="#66FFD56B" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Basic Tools"
+            android:textColor="#FFD56B"
             android:textSize="17sp"
-            android:textStyle="bold"
-            android:textColor="#000000" />
+            android:textStyle="bold" />
 
         <GridLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:columnCount="4"
-            android:rowCount="3"
-            android:layout_marginTop="12dp">
+            android:rowCount="3">
 
-            <Button android:id="@+id/toolLock" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🔒\nLock on" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolRoomSet" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="⚙️\nRoom set" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolRoomEdit" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="✏️\nRoom Edit" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#FFF3E0" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolClearCharm" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🧹\nClear charm" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolClearChat" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="💬\nClear chat" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolChangeMic" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🎤\nChange mic" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolMicTheme" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🎨\nMic Theme" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolDress" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="👗\nDress" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolLuckySound" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🔊\nLucky Sound" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolVoiceUser" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="👥\nVoice User" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolKickRecord" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🚫\nKick record" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
+            <Button
+                android:id="@+id/toolLock"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🔒\nLock on"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolRoomSet"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#2E1F14"
+                android:text="⚙️\nRoom set"
+                android:textAllCaps="false"
+                android:textColor="#FFD56B"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/toolRoomEdit"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#3A2716"
+                android:text="✏️\nRoom Edit"
+                android:textAllCaps="false"
+                android:textColor="#FFE082"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/toolClearCharm"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🧹\nClear charm"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolClearChat"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="💬\nClear chat"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolChangeMic"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🎤\nChange mic"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolMicTheme"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🎨\nMic Theme"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolDress"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="👗\nDress"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolLuckySound"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🔊\nLucky Sound"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolVoiceUser"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="👥\nVoice User"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolKickRecord"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🚫\nKick record"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
         </GridLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
             android:text="Other Tools"
+            android:textColor="#FFD56B"
             android:textSize="17sp"
-            android:textStyle="bold"
-            android:textColor="#000000"
-            android:layout_marginTop="20dp" />
+            android:textStyle="bold" />
 
         <GridLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:columnCount="4"
-            android:layout_marginTop="12dp">
+            android:layout_marginTop="12dp"
+            android:columnCount="4">
 
-            <Button android:id="@+id/toolYoutube" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="▶️\nYouTube" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolLuckyFloat" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="🎈\nLucky float" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolRoomPK" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="⚔️\nRoom PK" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
-            <Button android:id="@+id/toolBroadcast" android:layout_width="0dp" android:layout_height="72dp" android:layout_columnWeight="1" android:text="📡\nBroadcast" android:textSize="11sp" android:textColor="#000000" android:backgroundTint="#F5F5F5" android:layout_margin="4dp" />
+            <Button
+                android:id="@+id/toolYoutube"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="▶️\nYouTube"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolLuckyFloat"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="🎈\nLucky float"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolRoomPK"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="⚔️\nRoom PK"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/toolBroadcast"
+                android:layout_width="0dp"
+                android:layout_height="74dp"
+                android:layout_columnWeight="1"
+                android:layout_margin="4dp"
+                android:backgroundTint="#281B12"
+                android:text="📡\nBroadcast"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp" />
         </GridLayout>
 
         <Button
             android:id="@+id/btnToolsClose"
             android:layout_width="match_parent"
             android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:backgroundTint="#281B12"
             android:text="Close"
-            android:textColor="#000000"
-            android:textSize="14sp"
-            android:backgroundTint="#F5F5F5"
-            android:layout_marginTop="20dp" />
+            android:textAllCaps="false"
+            android:textColor="#C8B6A2"
+            android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>
