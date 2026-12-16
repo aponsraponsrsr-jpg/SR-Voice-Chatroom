@@ -19,17 +19,17 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#330A0812" />
+        android:background="#2E0A0812" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="170dp"
+        android:layout_height="160dp"
         android:layout_gravity="top"
-        android:background="#18FFD700" />
+        android:background="#14FFD700" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="150dp"
+        android:layout_height="140dp"
         android:layout_gravity="bottom"
         android:background="#22000000" />
 
