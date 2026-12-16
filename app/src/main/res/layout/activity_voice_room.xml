@@ -6,7 +6,7 @@
     android:background="#120E1D"
     android:fitsSystemWindows="true">
 
-    <!-- Room Theme Background -->
+    <!-- Room Theme Background (Supports Preset Themes & Custom Uploaded Photo) -->
     <ImageView
         android:id="@+id/imgRoomBackground"
         android:layout_width="match_parent"
@@ -19,19 +19,19 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#550A0812" />
+        android:background="#330A0812" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="190dp"
+        android:layout_height="170dp"
         android:layout_gravity="top"
-        android:background="#1CFFD700" />
+        android:background="#18FFD700" />
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="160dp"
+        android:layout_height="150dp"
         android:layout_gravity="bottom"
-        android:background="#26000000" />
+        android:background="#22000000" />
 
     <LinearLayout
         android:id="@+id/rootRoomContent"
@@ -607,7 +607,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#F51A191E"
-            android:elevation="12dp"
+            android:elevation="16dp"
             android:orientation="vertical"
             android:paddingStart="12dp"
             android:paddingTop="8dp"
