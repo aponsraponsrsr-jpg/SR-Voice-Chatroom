@@ -765,25 +765,28 @@ public class VoiceRoomActivity extends AppCompatActivity {
             }
         } catch (Exception ignored) {}
 
-        View root = findViewById(android.R.id.content);
+        View root = findViewById(R.id.rootRoomContent);
+        if (root == null) root = findViewById(android.R.id.content);
         if (root != null) {
             ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
                 int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
                 int sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
                 int padBottom = Math.max(imeBottom, sysBottom);
                 v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), padBottom);
-                if (imeBottom > 0) {
-                    if (chatPopupBar != null && chatPopupBar.getVisibility() == View.VISIBLE) {
-                        chatPopupBar.setVisibility(View.VISIBLE);
-                        chatPopupBar.setAlpha(1f);
-                        chatPopupBar.setTranslationY(0f);
-                        chatPopupBar.bringToFront();
-                        chatPopupBar.requestLayout();
-                        chatPopupBar.invalidate();
+
+                if (chatPopupBar != null && chatPopupBar.getVisibility() == View.VISIBLE) {
+                    chatPopupBar.setVisibility(View.VISIBLE);
+                    chatPopupBar.setAlpha(1f);
+                    chatPopupBar.setTranslationY(0f);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        chatPopupBar.setTranslationZ(dp(28f));
                     }
-                    if (chatScrollView != null) {
-                        chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
-                    }
+                    chatPopupBar.bringToFront();
+                    chatPopupBar.requestLayout();
+                    chatPopupBar.invalidate();
+                }
+                if (chatScrollView != null) {
+                    chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
                 }
                 return insets;
             });
@@ -998,24 +1001,27 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatPopupBar.setVisibility(View.VISIBLE);
         chatPopupBar.setAlpha(1f);
         chatPopupBar.setTranslationY(0f);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            chatPopupBar.setTranslationZ(dp(28f));
+        }
         chatPopupBar.bringToFront();
+        chatPopupBar.requestLayout();
+
         if (chatScrollView != null) {
             chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
         }
+
         EditText inputInline = findViewById(R.id.inputChatMessage);
         if (inputInline != null) {
             inputInline.requestFocus();
-            inputInline.postDelayed(() -> {
+            inputInline.post(() -> {
                 try {
                     InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                    if (imm != null) imm.showSoftInput(inputInline, InputMethodManager.SHOW_FORCED);
+                    if (imm != null) {
+                        imm.showSoftInput(inputInline, InputMethodManager.SHOW_IMPLICIT);
+                    }
                 } catch (Exception ignored) {}
-                if (chatPopupBar != null) {
-                    chatPopupBar.setVisibility(View.VISIBLE);
-                    chatPopupBar.bringToFront();
-                }
-                if (chatScrollView != null) chatScrollView.fullScroll(View.FOCUS_DOWN);
-            }, 100);
+            });
         }
     }
 
@@ -4429,6 +4435,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
             long savedAt = System.currentTimeMillis();
             lastLocalRoomUpdateTs = savedAt;
 
+            if (roomTitleText != null) roomTitleText.setText(rn);
+            if (tvRoomName != null) tvRoomName.setText(rn);
+            applyTheme(selectedTheme);
+            applySeatCount();
+            updateSeatsUI();
+            saveCache(rn, ph);
+
             Map<String, Object> m = new HashMap<>();
             m.put("roomId", roomId);
             m.put("roomOwnerId", roomOwnerId);
@@ -4453,12 +4466,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
             activeRoomRef.updateChildren(m);
             roomMetaRef.updateChildren(m);
-            applyTheme(selectedTheme);
-            applySeatCount();
-            updateSeatsUI();
-            if (roomTitleText != null) roomTitleText.setText(rn);
-            if (tvRoomName != null) tvRoomName.setText(rn);
-            saveCache(rn, ph);
             Toast.makeText(this, "Room settings updated!", Toast.LENGTH_SHORT).show();
             fullDialog.dismiss();
         });
@@ -4613,9 +4620,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private void applyRoomSnapshot(@NonNull DataSnapshot sn) {
         if (!sn.exists()) return;
         long remoteTs = getLong(sn, "updatedAt");
-        if (lastLocalRoomUpdateTs > 0 && remoteTs > 0 && remoteTs < lastLocalRoomUpdateTs) {
-            return;
-        }
         if (remoteTs > lastLocalRoomUpdateTs) {
             lastLocalRoomUpdateTs = remoteTs;
         }
