@@ -166,7 +166,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         new DemoThemeItem("Golden Hearts", "https://images.pexels.com/photos/1024960/pexels-photo-1024960.jpeg?auto=compress&cs=tinysrgb&w=1080"),
         new DemoThemeItem("Crystal Hall", "https://images.pexels.com/photos/161758/governor-s-mansion-montgomery-alabama-grand-staircase-161758.jpeg?auto=compress&cs=tinysrgb&w=1080"),
         new DemoThemeItem("Desert Pyramid", "https://images.pexels.com/photos/71241/pyramid-egypt-desert-sky-71241.jpeg?auto=compress&cs=tinysrgb&w=1080"),
-        new DemoThemeItem("Desert Sunset", "https://images.pexels.com/photos/1680140/pexels-photo-1680140.jpeg?auto=compress&cs=tinysrgb&w=1080")
+        new DemoThemeItem("Desert Sunset", "https://images.pexels.com/photos/1680140/pexels-photo-1680140.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Midnight Rain", "https://images.pexels.com/photos/1463530/pexels-photo-1463530.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Aurora Night", "https://images.pexels.com/photos/1933239/pexels-photo-1933239.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Luxury Gold", "https://images.pexels.com/photos/1308624/pexels-photo-1308624.jpeg?auto=compress&cs=tinysrgb&w=1080")
     };
 
     private final List<StoredChatItem> storedChatItems = new ArrayList<>();
@@ -708,15 +711,36 @@ public class VoiceRoomActivity extends AppCompatActivity {
         View floatRocket = findViewById(R.id.btnFloatRocket);
         if (floatRocket != null) floatRocket.setBackground(strokePillDrawable(0x8812283A, 0xBB40C4FF, 1f, 20f));
 
+        // SMS / Chat Popup Bar — Screenshot exact match (White panel + Light gray input + Yellow ↑ button)
         if (chatPopupBar != null) {
-            chatPopupBar.setBackground(strokePillDrawable(0xF51A1820, 0x88FFD56B, 1f, 18f));
+            chatPopupBar.setBackgroundColor(0xFFFFFFFF);
+            chatPopupBar.setPadding((int) dp(10), (int) dp(8), (int) dp(10), (int) dp(8));
         }
 
         EditText inputInline = findViewById(R.id.inputChatMessage);
-        if (inputInline != null) inputInline.setBackground(strokePillDrawable(0x2EFFFFFF, 0x66FFD56B, 0.9f, 20f));
+        if (inputInline != null) {
+            inputInline.setBackground(pillDrawable(0xFFF3F4F6, 12f));
+            inputInline.setHint("Type your words here!");
+            inputInline.setHintTextColor(0xFFA0A5B1);
+            inputInline.setTextColor(0xFF1A1A1A);
+            inputInline.setPadding((int) dp(14), (int) dp(10), (int) dp(14), (int) dp(10));
+        }
 
         TextView sendInline = findViewById(R.id.btnChatOption);
-        if (sendInline != null) sendInline.setBackground(gradientPillDrawable(0xFFFFD56B, 0xFFF5A623, 20f));
+        if (sendInline != null) {
+            sendInline.setText("↑");
+            sendInline.setTextColor(0xFFFFFFFF);
+            sendInline.setTextSize(18f);
+            sendInline.setTypeface(null, Typeface.BOLD);
+            sendInline.setGravity(Gravity.CENTER);
+            sendInline.setBackground(pillDrawable(0xFFFFD600, 22f));
+            ViewGroup.LayoutParams sLp = sendInline.getLayoutParams();
+            if (sLp != null) {
+                sLp.width = (int) dp(40);
+                sLp.height = (int) dp(40);
+                sendInline.setLayoutParams(sLp);
+            }
+        }
 
         if (roomNoticeBarText != null) {
             roomNoticeBarText.setBackground(strokePillDrawable(0x88241A12, 0x88F5C344, 1f, 12f));
@@ -3587,7 +3611,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         root.setPadding((int) dp(16), (int) dp(14), (int) dp(16), (int) dp(26));
         GradientDrawable bg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF28262E, 0xFF17161B}
+            new int[]{0xFF18181B, 0xFF0E0E10}
         );
         bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
         root.setBackground(bg);
@@ -3597,12 +3621,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
         hLp.gravity = Gravity.CENTER_HORIZONTAL;
         hLp.bottomMargin = (int) dp(14);
         handle.setLayoutParams(hLp);
-        handle.setBackground(pillDrawable(0x66FFFFFF, 2f));
+        handle.setBackground(pillDrawable(0x44FFFFFF, 2f));
         root.addView(handle);
 
         TextView titleTv = new TextView(this);
         titleTv.setText("Room tools");
-        titleTv.setTextColor(0xFFFFFFFF);
+        titleTv.setTextColor(0xFFF4F4F5);
         titleTv.setTextSize(16f);
         titleTv.setTypeface(null, Typeface.BOLD);
         titleTv.setPadding((int) dp(4), 0, 0, (int) dp(14));
@@ -3629,17 +3653,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
             "💎",
             "🎙",
             "⚙️"
-        };
-        int[] iconBgs = {
-            0xFF3E3B46,
-            0xFF4C335E,
-            0xFF5A2E3A,
-            0xFF3D3428,
-            0xFF2F3E5C,
-            0xFF2B4C5E,
-            0xFF5C4624,
-            0xFF2E4F3E,
-            0xFF473522
         };
 
         int totalItems = names.length;
@@ -3677,7 +3690,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 FrameLayout iconCircle = new FrameLayout(this);
                 LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams((int) dp(52), (int) dp(52));
                 iconCircle.setLayoutParams(icLp);
-                iconCircle.setBackground(pillDrawable(iconBgs[idx], 26f));
+                iconCircle.setBackground(strokePillDrawable(0xFF222226, 0x33FFFFFF, 0.8f, 26f));
 
                 TextView icTv = new TextView(this);
                 icTv.setLayoutParams(new FrameLayout.LayoutParams(
@@ -3685,7 +3698,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 ));
                 icTv.setGravity(Gravity.CENTER);
                 icTv.setText(icons[idx]);
-                icTv.setTextSize(21f);
+                icTv.setTextColor(0xFFE4E4E7);
+                icTv.setTextSize(20f);
                 iconCircle.addView(icTv);
                 cell.addView(iconCircle);
 
@@ -3696,7 +3710,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
                 TextView lblTv = new TextView(this);
                 lblTv.setText(subLabel);
-                lblTv.setTextColor(0xFFE6E6EC);
+                lblTv.setTextColor(0xFFD4D4D8);
                 lblTv.setTextSize(11f);
                 lblTv.setGravity(Gravity.CENTER);
                 lblTv.setMaxLines(2);
@@ -3822,7 +3836,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         FrameLayout dotsBox = new FrameLayout(this);
         dotsBox.setLayoutParams(new LinearLayout.LayoutParams((int) dp(64), (int) dp(54)));
 
-        int cols = count <= 10 ? 5 : 5;
+        int cols = 5;
         int rows = (int) Math.ceil(count / (double) cols);
         LinearLayout miniGrid = new LinearLayout(this);
         miniGrid.setOrientation(LinearLayout.VERTICAL);
@@ -3891,7 +3905,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         );
         screenRoot.setBackground(screenBg);
 
-        // Top Bar with Back Arrow + Title "Room setting"
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -3929,7 +3942,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         lay.setOrientation(LinearLayout.VERTICAL);
         lay.setPadding((int) dp(14), (int) dp(6), (int) dp(14), (int) dp(24));
 
-        // 1. Room cover card
         LinearLayout coverCard = new LinearLayout(this);
         coverCard.setOrientation(LinearLayout.HORIZONTAL);
         coverCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -3956,7 +3968,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         coverCard.setOnClickListener(v -> pickRoomPhoto.launch("image/*"));
         lay.addView(coverCard);
 
-        // 2. Room name card
         String curRoomTitle = (roomTitleText != null && !TextUtils.isEmpty(roomTitleText.getText()))
             ? roomTitleText.getText().toString() : (myName + "'s room");
         LinearLayout nameCard = new LinearLayout(this);
@@ -3988,7 +3999,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         nameCard.addView(etN);
         lay.addView(nameCard);
 
-        // 3. Room introduction (Announcement) card
         LinearLayout introCard = new LinearLayout(this);
         introCard.setOrientation(LinearLayout.VERTICAL);
         introCard.setPadding((int) dp(14), (int) dp(12), (int) dp(14), (int) dp(12));
@@ -4019,7 +4029,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         introCard.addView(etA);
         lay.addView(introCard);
 
-        // 4. Room Type card
         LinearLayout typeCard = new LinearLayout(this);
         typeCard.setOrientation(LinearLayout.HORIZONTAL);
         typeCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -4054,7 +4063,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         });
         lay.addView(typeCard);
 
-        // 5. Mic setting (9, 10, 15, 20 Mic horizontal preview cards)
         TextView micSecLbl = new TextView(this);
         micSecLbl.setText("Mic setting");
         micSecLbl.setTextColor(0xFFFFFFFF);
@@ -4089,7 +4097,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         micScroll.addView(micRow);
         lay.addView(micScroll);
 
-        // 6. Room Mode (Open mode / Assigned mode)
         TextView modeSecLbl = new TextView(this);
         modeSecLbl.setText("Room Mode");
         modeSecLbl.setTextColor(0xFFFFFFFF);
@@ -4136,7 +4143,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         modeRow.addView(assignedModeBtn);
         lay.addView(modeRow);
 
-        // 7. Room Label chips (Party, Friends, Chat, Game, Music, Couple)
         TextView labelSecLbl = new TextView(this);
         labelSecLbl.setText("Room Label");
         labelSecLbl.setTextColor(0xFFFFFFFF);
@@ -4194,7 +4200,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         lay.addView(chipRow1);
         lay.addView(chipRow2);
 
-        // 8. Room Theme horizontal visual cards (Upload Max 2 MB + Preset themes)
         TextView themeSecLbl = new TextView(this);
         themeSecLbl.setText("Room Theme");
         themeSecLbl.setTextColor(0xFFFFFFFF);
@@ -4217,7 +4222,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         refreshThemeCards[0] = () -> {
             themeRow.removeAllViews();
 
-            // Upload card (Max 2 MB)
             LinearLayout upCard = new LinearLayout(this);
             upCard.setOrientation(LinearLayout.VERTICAL);
             upCard.setGravity(Gravity.CENTER);
@@ -4306,7 +4310,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         themeScroll.addView(themeRow);
         lay.addView(themeScroll);
 
-        // 9. Block List & Room Admin rows
         LinearLayout blockRow = new LinearLayout(this);
         blockRow.setOrientation(LinearLayout.HORIZONTAL);
         blockRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -4365,7 +4368,6 @@ public class VoiceRoomActivity extends AppCompatActivity {
         scroll.addView(lay);
         screenRoot.addView(scroll);
 
-        // Sticky Bottom Save Bar
         LinearLayout saveBar = new LinearLayout(this);
         saveBar.setOrientation(LinearLayout.VERTICAL);
         saveBar.setPadding((int) dp(16), (int) dp(10), (int) dp(16), (int) dp(18));
@@ -4957,3 +4959,4 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 }
+
