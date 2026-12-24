@@ -170,7 +170,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
         new DemoThemeItem("Desert Sunset", "https://images.pexels.com/photos/1680140/pexels-photo-1680140.jpeg?auto=compress&cs=tinysrgb&w=1080"),
         new DemoThemeItem("Midnight Rain", "https://images.pexels.com/photos/1463530/pexels-photo-1463530.jpeg?auto=compress&cs=tinysrgb&w=1080"),
         new DemoThemeItem("Aurora Night", "https://images.pexels.com/photos/1933239/pexels-photo-1933239.jpeg?auto=compress&cs=tinysrgb&w=1080"),
-        new DemoThemeItem("Luxury Gold", "https://images.pexels.com/photos/1308624/pexels-photo-1308624.jpeg?auto=compress&cs=tinysrgb&w=1080")
+        new DemoThemeItem("Luxury Gold", "https://images.pexels.com/photos/1308624/pexels-photo-1308624.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Sunset Glow", "https://images.pexels.com/photos/36717/amazing-animal-beautiful-beautifull.jpg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Sakura Blossom", "https://images.pexels.com/photos/207807/pexels-photo-207807.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Galaxy Space", "https://images.pexels.com/photos/1169754/pexels-photo-1169754.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Rainy Leaves", "https://images.pexels.com/photos/1250260/pexels-photo-1250260.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Mountain Mist", "https://images.pexels.com/photos/417074/pexels-photo-417074.jpeg?auto=compress&cs=tinysrgb&w=1080"),
+        new DemoThemeItem("Neon Pink", "https://images.pexels.com/photos/1723637/pexels-photo-1723637.jpeg?auto=compress&cs=tinysrgb&w=1080")
     };
 
     private final List<StoredChatItem> storedChatItems = new ArrayList<>();
@@ -536,8 +542,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
             } catch (Exception e) {
                 iv.setVisibility(View.GONE);
                 lt.setVisibility(View.VISIBLE);
-                lt.setText("🎤");
-                lt.setTextSize(seatCount >= 20 ? 15f : 18f);
+                lt.setText("🎙");
+                lt.setTextSize(seatCount >= 20 ? 13f : 15f);
                 lt.setTextColor(0xFFFFF3D6);
                 lt.setTypeface(null, Typeface.BOLD);
             }
@@ -545,8 +551,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
             iv.setVisibility(View.GONE);
             iv.setImageDrawable(null);
             lt.setVisibility(View.VISIBLE);
-            lt.setText("🎤");
-            lt.setTextSize(seatCount >= 20 ? 15f : 18f);
+            lt.setText("🎙");
+            lt.setTextSize(seatCount >= 20 ? 13f : 15f);
             lt.setTextColor(0xFFFFF3D6);
             lt.setTypeface(null, Typeface.BOLD);
         }
@@ -608,7 +614,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     sc.compress(Bitmap.CompressFormat.JPEG, 65, baos);
                     customThemeBase64 = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT);
                     selectedTheme = "Custom Theme";
-                    lastLocalRoomUpdateTs = System.currentTimeMillis();
+                    long now = System.currentTimeMillis();
+                    lastLocalRoomUpdateTs = now;
                     applyTheme(selectedTheme);
                     if (dialogThemePreview != null) {
                         Glide.with(this).load(uri).centerCrop().into(dialogThemePreview);
@@ -616,9 +623,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     Map<String, Object> u = new HashMap<>();
                     u.put("theme", selectedTheme);
                     u.put("customThemeBase64", customThemeBase64);
-                    u.put("updatedAt", lastLocalRoomUpdateTs);
-                    activeRoomRef.updateChildren(u);
-                    roomMetaRef.updateChildren(u);
+                    u.put("updatedAt", now);
+                    if (activeRoomRef != null) activeRoomRef.updateChildren(u);
+                    if (roomMetaRef != null) roomMetaRef.updateChildren(u);
                     saveCache(
                         (roomTitleText != null && !TextUtils.isEmpty(roomTitleText.getText())) ? roomTitleText.getText().toString() : (myName + "'s Room"),
                         currentRoomPhotoUrl
@@ -718,14 +725,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (floatRocket != null) floatRocket.setBackground(strokePillDrawable(0x8812283A, 0xBB40C4FF, 1f, 20f));
 
         if (chatPopupBar != null) {
-            chatPopupBar.setBackgroundColor(0xFFFFFFFF);
+            chatPopupBar.setBackground(strokePillDrawable(0xFFFFFFFF, 0x66FFD56B, 1.2f, 18f));
             chatPopupBar.setPadding((int) dp(10), (int) dp(8), (int) dp(10), (int) dp(8));
         }
 
         EditText inputInline = findViewById(R.id.inputChatMessage);
         if (inputInline != null) {
             inputInline.setBackground(pillDrawable(0xFFF3F4F6, 12f));
-            inputInline.setHint("Type your words here!");
+            inputInline.setHint("Let's have a chat...");
             inputInline.setHintTextColor(0xFFA0A5B1);
             inputInline.setTextColor(0xFF1A1A1A);
             inputInline.setPadding((int) dp(14), (int) dp(10), (int) dp(14), (int) dp(10));
@@ -779,7 +786,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     chatPopupBar.setAlpha(1f);
                     chatPopupBar.setTranslationY(0f);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        chatPopupBar.setTranslationZ(dp(28f));
+                        chatPopupBar.setTranslationZ(dp(36f));
                     }
                     chatPopupBar.bringToFront();
                     chatPopupBar.requestLayout();
@@ -792,6 +799,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             });
         }
     }
+
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
@@ -1002,10 +1010,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
         chatPopupBar.setAlpha(1f);
         chatPopupBar.setTranslationY(0f);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            chatPopupBar.setTranslationZ(dp(28f));
+            chatPopupBar.setTranslationZ(dp(36f));
         }
         chatPopupBar.bringToFront();
         chatPopupBar.requestLayout();
+
+        View root = findViewById(R.id.rootRoomContent);
+        if (root != null) ViewCompat.requestApplyInsets(root);
 
         if (chatScrollView != null) {
             chatScrollView.post(() -> chatScrollView.fullScroll(View.FOCUS_DOWN));
@@ -1069,11 +1080,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (mt == null) return;
         int s = mySeat();
         if (s == -1) {
-            mt.setText("🎤");
+            mt.setText("🎙");
             mt.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
         } else {
             boolean muted = Boolean.TRUE.equals(seatMuted.get("seat_" + s));
-            mt.setText(muted ? "🔇" : "🎤");
+            mt.setText(muted ? "🔇" : "🎙");
             mt.setBackground(pillDrawable(muted ? 0x99FF5252 : 0x9900C853, 19f));
         }
     }
@@ -1482,6 +1493,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
     private void resetLocalSessionChatOnExit() {
         storedChatItems.clear();
         renderedChatKeys.clear();
+        chatSessionStartTime = System.currentTimeMillis();
         if (chatListContainer != null) {
             chatListContainer.removeAllViews();
         }
@@ -1808,7 +1820,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             new int[]{0x885A5258, 0x662E2832}
         );
         discBg.setCornerRadius(circleSize / 2f);
-        discBg.setStroke((int) dp(1.3f), 0x66FFE0A3);
+        discBg.setStroke((int) dp(1.4f), 0x88FFE0A3);
         frame.setBackground(discBg);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             frame.setElevation(dp(2f));
@@ -1827,9 +1839,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
         letter.setGravity(Gravity.CENTER);
-        letter.setText("🎤");
+        letter.setText("🎙");
         letter.setTextColor(0xFFFFF3D6);
-        letter.setTextSize(compact ? 15f : 18f);
+        letter.setTextSize(compact ? 13f : 15f);
         frame.addView(letter);
 
         TextView micBadge = new TextView(this);
@@ -1837,9 +1849,10 @@ public class VoiceRoomActivity extends AppCompatActivity {
         mLp.gravity = Gravity.BOTTOM | Gravity.END;
         micBadge.setLayoutParams(mLp);
         micBadge.setGravity(Gravity.CENTER);
-        micBadge.setText("🔇");
-        micBadge.setTextSize(9f);
-        micBadge.setBackground(pillDrawable(0xE6D32F2F, 8f));
+        micBadge.setText("🎙");
+        micBadge.setTextSize(8.5f);
+        micBadge.setTextColor(0xFFFFFFFF);
+        micBadge.setBackground(pillDrawable(0xCC00C853, 8f));
         micBadge.setVisibility(View.GONE);
         frame.addView(micBadge);
 
@@ -1947,9 +1960,9 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     img.setImageDrawable(null);
                 }
                 lt.setVisibility(View.VISIBLE);
-                lt.setText(locked ? "🔒" : "🎤");
+                lt.setText(locked ? "🔒" : "🎙");
                 lt.setTextColor(locked ? 0xFFFF8A80 : 0xFFFFF3D6);
-                lt.setTextSize(seatCount >= 20 ? 15f : 18f);
+                lt.setTextSize(seatCount >= 20 ? 13f : 15f);
                 if (nm != null) {
                     nm.setText(String.valueOf(i + 1));
                     nm.setTextColor(0xFFEAECEF);
@@ -1973,11 +1986,13 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     }
                 }
                 if (mic != null) {
+                    mic.setVisibility(View.VISIBLE);
                     if (muted) {
-                        mic.setVisibility(View.VISIBLE);
                         mic.setText("🔇");
+                        mic.setBackground(pillDrawable(0xE6D32F2F, 8f));
                     } else {
-                        mic.setVisibility(View.GONE);
+                        mic.setText("🎙");
+                        mic.setBackground(pillDrawable(0xCC00C853, 8f));
                     }
                 }
                 Integer cv = seatVipCache.get(uid);
@@ -4538,21 +4553,26 @@ public class VoiceRoomActivity extends AppCompatActivity {
                 currentRoomPhotoUrl = ph;
                 if (roomHeaderProfileImg != null) loadRoomPhoto(roomHeaderProfileImg);
             }
-            if (!lb.isEmpty()) selectedLabel = lb;
-            if (!rt.isEmpty()) selectedRoomType = rt;
-            if (!md.isEmpty()) selectedRoomMode = md;
-            currentAnnouncement = an;
-            syncAnnouncementNotice(an);
             customThemeBase64 = cth;
             selectedTheme = th;
-            applyTheme(th);
+            selectedLabel = lb;
+            selectedRoomType = rt;
+            selectedRoomMode = md;
+            currentAnnouncement = an;
+            syncAnnouncementNotice(an);
+            applyTheme(selectedTheme);
         } catch (Exception ignored) {}
     }
 
     private void checkRole() {
         amIOwner = isSameUser(myId, roomOwnerId);
         if (layoutOwnerTools != null) layoutOwnerTools.setVisibility(View.GONE);
+        if (btnRoomSet != null) btnRoomSet.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
+        if (btnRoomEdit != null) btnRoomEdit.setVisibility(amIOwner ? View.VISIBLE : View.GONE);
+        listenAdmins();
+    }
 
+    private void listenAdmins() {
         if (adminsListener != null && activeRoomRef != null) {
             try {
                 activeRoomRef.child("admins").removeEventListener(adminsListener);
@@ -4560,7 +4580,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
         adminsListener = new ValueEventListener() {
             public void onDataChange(@NonNull DataSnapshot sn) {
-                boolean foundAdmin = false;
+                boolean adm = false;
                 adminNamesMap.clear();
                 for (DataSnapshot c : sn.getChildren()) {
                     String aid = c.getKey();
@@ -4568,13 +4588,12 @@ public class VoiceRoomActivity extends AppCompatActivity {
                     boolean active = Boolean.TRUE.equals(c.getValue(Boolean.class))
                         || Boolean.TRUE.equals(c.child("active").getValue(Boolean.class));
                     if (active) {
-                        String aname = c.child("name").getValue(String.class);
-                        if (!TextUtils.isEmpty(aname)) adminNamesMap.put(aid, aname);
-                        if (isSameUser(myId, aid)) foundAdmin = true;
+                        String an = c.child("name").getValue(String.class);
+                        adminNamesMap.put(aid, TextUtils.isEmpty(an) ? aid : an);
+                        if (isSameUser(myId, aid)) adm = true;
                     }
                 }
-                amIAdmin = foundAdmin;
-                updateSeatsUI();
+                amIAdmin = adm;
                 rebuildFilteredChatList();
             }
 
@@ -4583,43 +4602,42 @@ public class VoiceRoomActivity extends AppCompatActivity {
         activeRoomRef.child("admins").addValueEventListener(adminsListener);
     }
 
-    private void promptRoomPasswordIfNeeded() {
-        if (amIOwner || passwordVerified || passwordPromptShown) return;
-        if (!isRoomLocked && TextUtils.isEmpty(roomPassword)) return;
-        passwordPromptShown = true;
+    private void loadRoomInfo() {
+        if (roomMetaListener != null && roomMetaRef != null) {
+            try {
+                roomMetaRef.removeEventListener(roomMetaListener);
+            } catch (Exception ignored) {}
+        }
+        roomMetaListener = new ValueEventListener() {
+            public void onDataChange(@NonNull DataSnapshot sn) {
+                applyRoomSnapshot(sn);
+            }
 
-        EditText et = new EditText(this);
-        et.setHint("Enter Room Password");
-        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            public void onCancelled(@NonNull DatabaseError e) {}
+        };
+        roomMetaRef.addValueEventListener(roomMetaListener);
 
-        AlertDialog dlg = new AlertDialog.Builder(this)
-            .setTitle("🔒 Locked Room")
-            .setMessage("This room is locked by the Owner. Please enter the room password to join.")
-            .setView(et)
-            .setCancelable(false)
-            .setPositiveButton("Enter", null)
-            .setNegativeButton("Exit", (d, w) -> exitRoom(false))
-            .create();
+        if (activeRoomMetaListener != null && activeRoomRef != null) {
+            try {
+                activeRoomRef.removeEventListener(activeRoomMetaListener);
+            } catch (Exception ignored) {}
+        }
+        activeRoomMetaListener = new ValueEventListener() {
+            public void onDataChange(@NonNull DataSnapshot sn) {
+                applyRoomSnapshot(sn);
+            }
 
-        dlg.setOnShowListener(dialogInterface -> {
-            Button pos = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
-            pos.setOnClickListener(v -> {
-                String entered = et.getText().toString().trim();
-                if (!TextUtils.isEmpty(roomPassword) && roomPassword.equals(entered)) {
-                    passwordVerified = true;
-                    dlg.dismiss();
-                    Toast.makeText(this, "Room unlocked!", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Wrong password! Try again.", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-        dlg.show();
+            public void onCancelled(@NonNull DatabaseError e) {}
+        };
+        activeRoomRef.addValueEventListener(activeRoomMetaListener);
     }
 
     private void applyRoomSnapshot(@NonNull DataSnapshot sn) {
         if (!sn.exists()) return;
         long remoteTs = getLong(sn, "updatedAt");
+        if (remoteTs > 0 && lastLocalRoomUpdateTs > 0 && remoteTs < lastLocalRoomUpdateTs) {
+            return;
+        }
         if (remoteTs > lastLocalRoomUpdateTs) {
             lastLocalRoomUpdateTs = remoteTs;
         }
@@ -4683,272 +4701,128 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (rn != null && !rn.isEmpty()) saveCache(rn, currentRoomPhotoUrl);
     }
 
-    private void loadRoomInfo() {
-        if (activeRoomMetaListener != null && activeRoomRef != null) {
-            try {
-                activeRoomRef.removeEventListener(activeRoomMetaListener);
-            } catch (Exception ignored) {}
-        }
-        activeRoomMetaListener = new ValueEventListener() {
-            public void onDataChange(@NonNull DataSnapshot sn) {
-                if (sn.exists()) {
-                    applyRoomSnapshot(sn);
-                } else {
-                    roomMetaRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                        public void onDataChange(@NonNull DataSnapshot ms) {
-                            if (ms.exists()) applyRoomSnapshot(ms);
-                        }
-
-                        public void onCancelled(@NonNull DatabaseError e) {}
-                    });
-                }
+    private void promptRoomPasswordIfNeeded() {
+        if (amIOwner || passwordVerified || passwordPromptShown) return;
+        if (!isRoomLocked || TextUtils.isEmpty(roomPassword)) return;
+        passwordPromptShown = true;
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("🔒 Room Password Required");
+        b.setCancelable(false);
+        EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        et.setHint("Enter room password");
+        b.setView(et);
+        b.setPositiveButton("Enter", (dlg, w) -> {
+            String typed = et.getText().toString().trim();
+            if (typed.equals(roomPassword.trim())) {
+                passwordVerified = true;
+                Toast.makeText(this, "Unlocked", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Wrong password", Toast.LENGTH_SHORT).show();
+                exitRoom();
             }
-
-            public void onCancelled(@NonNull DatabaseError e) {}
-        };
-        activeRoomRef.addValueEventListener(activeRoomMetaListener);
-
-        if (roomMetaListener != null && roomMetaRef != null) {
-            try {
-                roomMetaRef.removeEventListener(roomMetaListener);
-            } catch (Exception ignored) {}
-        }
-        roomMetaListener = new ValueEventListener() {
-            public void onDataChange(@NonNull DataSnapshot ms) {
-                if (ms.exists()) applyRoomSnapshot(ms);
-            }
-
-            public void onCancelled(@NonNull DatabaseError e) {}
-        };
-        roomMetaRef.addValueEventListener(roomMetaListener);
+        });
+        b.setNegativeButton("Leave", (dlg, w) -> exitRoom());
+        b.show();
     }
 
     private void syncPhoto() {
-        resolveKey(myId, rk -> {
-            if (rk == null || rk.isEmpty()) return;
-            FirebaseDatabase.getInstance().getReference("users").child(rk).get().addOnSuccessListener(s -> {
-                if (!s.exists()) return;
-                String[] ks = {"photo", "photoUrl", "profilePhoto", "avatar", "imageUrl", "userPhoto"};
-                for (String k : ks) {
-                    String v = s.child(k).getValue(String.class);
-                    if (v != null && !v.trim().isEmpty() && !v.equals("null")) {
-                        myPhoto = v.trim();
-                        if (prefs != null) prefs.edit().putString("USER_PHOTO", myPhoto).apply();
-                        break;
-                    }
-                }
-                String un = s.child("name").getValue(String.class);
-                if (un != null && !un.trim().isEmpty()) {
-                    myName = un.trim();
-                    if (prefs != null) prefs.edit().putString("USER_NAME", myName).apply();
-                }
-                String gd = s.child("gender").getValue(String.class);
-                if (gd != null && !gd.trim().isEmpty()) {
-                    myGender = gd.trim();
-                    if (prefs != null) prefs.edit().putString("USER_GENDER", myGender).apply();
-                }
-                Object ageObj = s.child("age").getValue();
-                if (ageObj != null && !String.valueOf(ageObj).trim().isEmpty()) {
-                    myAge = String.valueOf(ageObj).trim();
-                    if (prefs != null) prefs.edit().putString("USER_AGE", myAge).apply();
-                }
-                Object lvObj = s.child("level").getValue();
-                if (lvObj != null && !String.valueOf(lvObj).trim().isEmpty()) {
-                    myLevel = String.valueOf(lvObj).trim();
-                    if (prefs != null) prefs.edit().putString("USER_LEVEL", myLevel).apply();
-                }
-                if (activeRoomRef != null && myId != null && !myId.isEmpty()) {
-                    Map<String, Object> u = new HashMap<>();
-                    u.put("name", myName);
-                    u.put("photo", myPhoto);
-                    u.put("photoUrl", myPhoto);
-                    u.put("gender", myGender == null ? "" : myGender);
-                    u.put("age", myAge == null ? "22" : myAge);
-                    u.put("level", myLevel);
-                    DatabaseReference userOnlineRef = activeRoomRef.child("online_users").child(myId);
-                    userOnlineRef.updateChildren(u);
-                    userOnlineRef.onDisconnect().removeValue();
-                }
-            });
-        });
+        String ph = getMyPhoto();
+        if (ph == null || ph.isEmpty()) return;
+        myPhoto = ph;
+        Map<String, Object> u = new HashMap<>();
+        u.put("photo", ph);
+        u.put("photoUrl", ph);
+        activeRoomRef.child("online_users").child(myId).updateChildren(u);
+        for (int i = 0; i < MAX_SEATS; i++) if (isSameUser(myId, seatUserId.get("seat_" + i))) {
+            seatUserPhoto.put("seat_" + i, ph);
+            activeRoomRef.child("seats").child("seat_" + i).child("photo").setValue(ph);
+        }
+        updateSeatsUI();
     }
 
     private void openGameList() {
-        BottomSheetDialog d = new BottomSheetDialog(this);
-        LinearLayout lay = new LinearLayout(this);
-        lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(30, 30, 30, 30);
-        String[] g = {"🎰 Lucky Wheel", "🎲 Dice Roll", "🪙 Coin Flip", "🎯 Spin & Win"};
-        for (String s : g) {
-            Button b = new Button(this);
-            b.setText(s);
-            b.setOnClickListener(v -> {
-                d.dismiss();
-                playGame(s);
-            });
-            lay.addView(b);
-        }
-        d.setContentView(lay);
-        d.show();
-    }
-
-    private void playGame(String g) {
-        int bet = 50;
-        resolveKey(myId, senderKey -> {
-            if (senderKey == null || senderKey.isEmpty()) {
-                Toast.makeText(this, "Wallet not found", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            DatabaseReference sr = FirebaseDatabase.getInstance().getReference("users").child(senderKey);
-            sr.addListenerForSingleValueEvent(new ValueEventListener() {
-                public void onDataChange(@NonNull DataSnapshot ss) {
-                    long real = readWallet(ss);
-                    if (real < bet) {
-                        Toast.makeText(VoiceRoomActivity.this, "Need " + bet + " Coins to play!", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    boolean win = Math.random() < 0.45;
-                    long delta = win ? bet : -bet;
-                    long fin = Math.max(0L, real + delta);
-                    Map<String, Object> up = new HashMap<>();
-                    up.put("coins", fin);
-                    up.put("coinBalance", fin);
-                    up.put("walletCoins", fin);
-                    up.put("sendingCoins", fin);
-                    sr.updateChildren(up);
-                    myWalletBalance = fin;
-                    String msg = win
-                        ? ("🎮 " + myName + " won " + bet + " Coins in " + g + " 🎉")
-                        : ("🎮 " + myName + " tried " + g + " (" + bet + " Coins)");
-                    Map<String, Object> gm = new HashMap<>();
-                    gm.put("roomId", roomId);
-                    gm.put("roomOwnerId", roomOwnerId);
-                    gm.put("senderId", myId);
-                    gm.put("senderName", myName);
-                    gm.put("senderPhoto", getMyPhoto());
-                    gm.put("senderCountry", myCountry);
-                    gm.put("senderGender", myGender == null ? "" : myGender);
-                    gm.put("senderAge", myAge == null ? "22" : myAge);
-                    gm.put("senderLevel", myLevel);
-                    gm.put("category", "Game");
-                    gm.put("msg", msg);
-                    gm.put("time", System.currentTimeMillis());
-                    activeRoomRef.child("chats").push().setValue(gm);
-                    Toast.makeText(VoiceRoomActivity.this, win ? ("You won +" + bet + " Coins!") : ("-" + bet + " Coins"), Toast.LENGTH_SHORT).show();
-                }
-
-                public void onCancelled(@NonNull DatabaseError e) {}
-            });
-        });
+        String[] g = {"🎲 Dice", "🎡 Lucky Wheel", "🎰 Slot Machine", "🪙 Coin Flip"};
+        new AlertDialog.Builder(this).setTitle("Games").setItems(g, (d, w) -> {
+            String res = "🎲 Dice";
+            if (w == 0) res = "🎲 Dice rolled: " + (new java.util.Random().nextInt(6) + 1);
+            else if (w == 1) res = "🎡 Lucky Wheel: " + (new java.util.Random().nextInt(100) + 1) + " Coins!";
+            else if (w == 2) res = "🎰 Slot: 7️⃣7️⃣7️⃣";
+            else res = "🪙 Coin Flip: " + (new java.util.Random().nextBoolean() ? "Heads" : "Tails");
+            Map<String, Object> m = new HashMap<>();
+            m.put("senderId", myId);
+            m.put("senderName", myName);
+            m.put("senderPhoto", getMyPhoto());
+            m.put("senderCountry", myCountry);
+            m.put("senderGender", myGender == null ? "" : myGender);
+            m.put("senderAge", myAge == null ? "22" : myAge);
+            m.put("senderLevel", myLevel);
+            m.put("category", "Game");
+            m.put("msg", "🎮 " + res);
+            m.put("time", System.currentTimeMillis());
+            activeRoomRef.child("chats").push().setValue(m);
+        }).show();
     }
 
     private void openLuckBox() {
-        playGame("🎰 Lucky Box");
+        String[] l = {"💎 Diamond Box", "👑 Royal Box", "🎁 Surprise Box"};
+        new AlertDialog.Builder(this).setTitle("Lucky Box").setItems(l, (d, w) -> {
+            int win = (new java.util.Random().nextInt(50) + 1) * 10;
+            Toast.makeText(this, l[w] + " -> +" + win + " Coins!", Toast.LENGTH_LONG).show();
+            Map<String, Object> m = new HashMap<>();
+            m.put("senderId", myId);
+            m.put("senderName", myName);
+            m.put("senderPhoto", getMyPhoto());
+            m.put("senderCountry", myCountry);
+            m.put("senderGender", myGender == null ? "" : myGender);
+            m.put("senderAge", myAge == null ? "22" : myAge);
+            m.put("senderLevel", myLevel);
+            m.put("category", "Lucky");
+            m.put("msg", "🎁 " + myName + " opened " + l[w] + " and won " + win + " Coins!");
+            m.put("time", System.currentTimeMillis());
+            activeRoomRef.child("chats").push().setValue(m);
+        }).show();
     }
 
     private void openReward() {
-        new AlertDialog.Builder(this)
-            .setTitle("🚀 Room Boost & Rewards")
-            .setMessage("Send gifts or play room games to climb the Wealth leaderboard and earn charm/wealth levels!")
-            .setPositiveButton("OK", null)
-            .show();
+        new AlertDialog.Builder(this).setTitle("🚀 Rocket Event").setMessage("Send gifts to charge the Rocket and win bonus Coins!").setPositiveButton("OK", null).show();
     }
 
     private void showPowerMenu() {
-        BottomSheetDialog d = new BottomSheetDialog(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding((int) dp(18), (int) dp(16), (int) dp(18), (int) dp(26));
-        GradientDrawable bg = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xFF282219, 0xFF151312}
-        );
-        bg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
-        root.setBackground(bg);
-
-        TextView title = new TextView(this);
-        title.setText("Room Action");
-        title.setTextColor(0xFFFFD56B);
-        title.setTextSize(16f);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, (int) dp(14));
-        root.addView(title);
-
-        TextView keepBtn = new TextView(this);
-        keepBtn.setText("📌 Keep (Minimize Room)");
-        keepBtn.setTextColor(0xFFFFFFFF);
-        keepBtn.setTextSize(15f);
-        keepBtn.setTypeface(null, Typeface.BOLD);
-        keepBtn.setGravity(Gravity.CENTER);
-        keepBtn.setPadding(0, (int) dp(13), 0, (int) dp(13));
-        keepBtn.setBackground(strokePillDrawable(0x443B2E1E, 0x88FFD56B, 1f, 15f));
-        LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        kLp.bottomMargin = (int) dp(10);
-        keepBtn.setLayoutParams(kLp);
-        keepBtn.setOnClickListener(v -> {
-            d.dismiss();
-            isExiting = false;
-            finish();
-        });
-        root.addView(keepBtn);
-
-        TextView lv = new TextView(this);
-        lv.setText("🚪 Exit Room");
-        lv.setTextColor(0xFFFFFFFF);
-        lv.setTextSize(15f);
-        lv.setTypeface(null, Typeface.BOLD);
-        lv.setGravity(Gravity.CENTER);
-        lv.setPadding(0, (int) dp(13), 0, (int) dp(13));
-        lv.setBackground(pillDrawable(0x66D32F2F, 15f));
-        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lLp.bottomMargin = (int) dp(10);
-        lv.setLayoutParams(lLp);
-        lv.setOnClickListener(v -> {
-            d.dismiss();
-            exitRoom(false);
-        });
-        root.addView(lv);
-
-        if (amIOwner) {
-            TextView cl = new TextView(this);
-            cl.setText("🔒 Close Room");
-            cl.setTextColor(0xFFFF8A80);
-            cl.setTextSize(15f);
-            cl.setTypeface(null, Typeface.BOLD);
-            cl.setGravity(Gravity.CENTER);
-            cl.setPadding(0, (int) dp(13), 0, (int) dp(13));
-            cl.setBackground(strokePillDrawable(0x444A1818, 0x88FF5252, 1f, 15f));
-            cl.setOnClickListener(v -> {
-                d.dismiss();
-                exitRoom(true);
-            });
-            root.addView(cl);
-        }
-
-        d.setContentView(root);
-        d.show();
+        String[] o = amIOwner ? new String[]{"Minimize Room", "Leave Room", "Close Room"} : new String[]{"Minimize Room", "Leave Room"};
+        new AlertDialog.Builder(this).setTitle("Room").setItems(o, (d, w) -> {
+            if (w == 0) {
+                isExiting = false;
+                finish();
+            } else if (w == 1) exitRoom();
+            else closeRoom();
+        }).show();
     }
 
-    private void exitRoom(boolean closeRoom) {
-        if (isExiting) return;
+    private void exitRoom() {
         isExiting = true;
-        int ms = mySeat();
-        if (ms != -1) leaveSeat(ms);
-        if (activeRoomRef != null && myId != null && !myId.isEmpty()) {
-            DatabaseReference uRef = activeRoomRef.child("online_users").child(myId);
-            uRef.onDisconnect().cancel();
-            uRef.removeValue();
-        }
-        if (closeRoom && amIOwner && activeRoomRef != null) {
-            activeRoomRef.removeValue();
-            roomMetaRef.child("isActive").setValue(false);
-        }
         resetLocalSessionChatOnExit();
+        int s = mySeat();
+        if (s != -1) {
+            DatabaseReference seatRef = activeRoomRef.child("seats").child("seat_" + s);
+            seatRef.onDisconnect().cancel();
+            seatRef.removeValue();
+        }
+        DatabaseReference onlineRef = activeRoomRef.child("online_users").child(myId);
+        onlineRef.onDisconnect().cancel();
+        onlineRef.removeValue();
+        finish();
+    }
+
+    private void closeRoom() {
+        isExiting = true;
+        resetLocalSessionChatOnExit();
+        if (!amIOwner) {
+            exitRoom();
+            return;
+        }
+        activeRoomRef.removeValue();
+        roomMetaRef.child("isActive").setValue(false);
         finish();
     }
 
