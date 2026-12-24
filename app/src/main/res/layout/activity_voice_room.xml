@@ -629,7 +629,7 @@
                     android:layout_height="40dp"
                     android:layout_weight="1"
                     android:background="#F3F4F6"
-                    android:hint="Type your words here!"
+                    android:hint="Let's have a chat..."
                     android:imeOptions="actionSend|flagNoExtractUi"
                     android:inputType="textCapSentences"
                     android:maxLines="1"
