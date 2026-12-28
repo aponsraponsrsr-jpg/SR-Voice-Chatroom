@@ -46,15 +46,13 @@ import java.util.Random;
 
 public class EditProfileActivity extends AppCompatActivity {
     private EditText etProfileName;
-    private TextView tvSelectedGender, tvSelectedCountry, tvPermanentId;
+    private TextView tvSelectedGender, tvSelectedCountry, tvPermanentId, titleView;
     private ImageView ivProfilePhoto;
     private Button btnSaveProfile;
     private SharedPreferences prefs;
     private DatabaseReference userRef, usersRef;
     private String firebaseUid = "", userEmail = "", selectedGender = "Male", selectedCountry = "Bangladesh";
-    private String selectedPhotoUrl = "";
-    private String selectedPhotoBase64 = "";
-    private String oldPhotoUrl = "";
+    private String selectedPhotoUrl = "", selectedPhotoBase64 = "", oldPhotoUrl = "";
     private Uri pickedImageUri = null;
     private Bitmap pickedBitmap = null;
     private boolean isLocked = false, isSaving = false, isEditMode = false;
@@ -71,15 +69,12 @@ public class EditProfileActivity extends AppCompatActivity {
                         InputStream is = getContentResolver().openInputStream(uri);
                         Bitmap bmp = BitmapFactory.decodeStream(is);
                         if (bmp == null) return;
-                        int w = bmp.getWidth(); int h = bmp.getHeight();
-                        int max = 400;
+                        int w = bmp.getWidth(); int h = bmp.getHeight(); int max = 400;
                         if (w > max || h > max) {
                             float ratio = Math.min((float)max / w, (float)max / h);
                             pickedBitmap = Bitmap.createScaledBitmap(bmp, (int)(w*ratio), (int)(h*ratio), true);
                             try { bmp.recycle(); } catch (Exception ignored) {}
-                        } else {
-                            pickedBitmap = bmp;
-                        }
+                        } else pickedBitmap = bmp;
                         Glide.with(EditProfileActivity.this).load(pickedBitmap).circleCrop().into(ivProfilePhoto);
                         selectedPhotoBase64 = bitmapToBase64(pickedBitmap);
                         Toast.makeText(this, "Photo Selected - Now Press Save", Toast.LENGTH_SHORT).show();
@@ -92,12 +87,10 @@ public class EditProfileActivity extends AppCompatActivity {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.JPEG, 60, baos);
-            byte[] data = baos.toByteArray();
-            return Base64.encodeToString(data, Base64.DEFAULT);
+            return Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT);
         } catch (Exception e) { return ""; }
     }
 
-    // FIXED - Sob 50 ta Country er Flag - Age 18 ta missing chilo
     private String getFlag(String c) {
         if (c == null) return "";
         switch (c) {
@@ -134,245 +127,267 @@ public class EditProfileActivity extends AppCompatActivity {
         usersRef = FirebaseDatabase.getInstance().getReference("users");
         userRef = usersRef.child(firebaseUid);
         isEditMode = getIntent().getBooleanExtra("EDIT_MODE", false);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(40,40,40,40); root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#1B1035"), Color.parseColor("#0A0518")}));
-        TextView title = new TextView(this);
-        title.setText(isEditMode ? "✏️ Edit Profile" : "⚙️ Complete Your Profile (Permanent)");
-        title.setTextColor(Color.parseColor("#FFD700")); title.setTextSize(18); title.setTypeface(null, android.graphics.Typeface.BOLD); title.setGravity(Gravity.CENTER); title.setPadding(0,0,0,20); root.addView(title);
-        LinearLayout photoLayout = new LinearLayout(this); photoLayout.setOrientation(LinearLayout.VERTICAL); photoLayout.setGravity(Gravity.CENTER); photoLayout.setPadding(0,0,0,10);
+        titleView = new TextView(this);
+        titleView.setText(isEditMode ? "✏️ Edit Profile" : "⚙️ Complete Your Profile (Permanent)");
+        titleView.setTextColor(Color.parseColor("#FFD700")); titleView.setTextSize(18);
+        titleView.setTypeface(null, android.graphics.Typeface.BOLD); titleView.setGravity(Gravity.CENTER);
+        titleView.setPadding(0,0,0,20); root.addView(titleView);
+
+        LinearLayout photoLayout = new LinearLayout(this); photoLayout.setOrientation(LinearLayout.VERTICAL);
+        photoLayout.setGravity(Gravity.CENTER); photoLayout.setPadding(0,0,0,10);
         ivProfilePhoto = new ImageView(this);
         ivProfilePhoto.setImageResource(android.R.drawable.ic_menu_camera);
-        ivProfilePhoto.setBackgroundColor(Color.TRANSPARENT);
-        ivProfilePhoto.setPadding(0,0,0,0);
-        ivProfilePhoto.setClipToOutline(true);
-        ivProfilePhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ivProfilePhoto.setClipToOutline(true); ivProfilePhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
         ivProfilePhoto.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setOval(0, 0, view.getWidth(), view.getHeight());
-            }
+            @Override public void getOutline(View view, Outline outline) { outline.setOval(0, 0, view.getWidth(), view.getHeight()); }
         });
-        LinearLayout.LayoutParams photoParams = new LinearLayout.LayoutParams(260,260); photoParams.setMargins(0,0,0,10); ivProfilePhoto.setLayoutParams(photoParams); ivProfilePhoto.setOnClickListener(v -> openGallery()); photoLayout.addView(ivProfilePhoto);
-        TextView tvTapPhoto = new TextView(this); tvTapPhoto.setText("📷 Tap to Select Profile Photo"); tvTapPhoto.setTextColor(Color.parseColor("#B0BEC5")); tvTapPhoto.setTextSize(13); tvTapPhoto.setGravity(Gravity.CENTER); tvTapPhoto.setOnClickListener(v -> openGallery()); photoLayout.addView(tvTapPhoto); root.addView(photoLayout);
-        tvPermanentId = new TextView(this); tvPermanentId.setText("Permanent ID: Will be generated on Save (One Time)"); tvPermanentId.setTextColor(Color.parseColor("#B0BEC5")); tvPermanentId.setTextSize(14); tvPermanentId.setPadding(0,10,0,20); tvPermanentId.setGravity(Gravity.CENTER); root.addView(tvPermanentId);
-        etProfileName = new EditText(this); etProfileName.setHint("Enter Your Name"); etProfileName.setHintTextColor(Color.parseColor("#757575")); etProfileName.setTextColor(Color.WHITE); etProfileName.setPadding(30,30,30,30); etProfileName.setBackgroundColor(Color.parseColor("#2A1B4E"));
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140); p1.setMargins(0,0,0,20); etProfileName.setLayoutParams(p1); root.addView(etProfileName);
-        tvSelectedGender = new TextView(this); tvSelectedGender.setText("Gender: Male (Click to Change)"); tvSelectedGender.setTextColor(Color.WHITE); tvSelectedGender.setTextSize(15); tvSelectedGender.setPadding(30,30,30,30); tvSelectedGender.setBackgroundColor(Color.parseColor("#2A1B4E")); tvSelectedGender.setLayoutParams(p1); tvSelectedGender.setOnClickListener(v -> showGenderPickerDialog()); root.addView(tvSelectedGender);
-        tvSelectedCountry = new TextView(this); tvSelectedCountry.setText("Country: Bangladesh 🇧🇩 (Click to Change)"); tvSelectedCountry.setTextColor(Color.WHITE); tvSelectedCountry.setTextSize(15); tvSelectedCountry.setPadding(30,30,30,30); tvSelectedCountry.setBackgroundColor(Color.parseColor("#2A1B4E")); tvSelectedCountry.setLayoutParams(p1); tvSelectedCountry.setOnClickListener(v -> showCountryPickerDialog()); root.addView(tvSelectedCountry);
-        btnSaveProfile = new Button(this); btnSaveProfile.setText(isEditMode ? "Update Name & Photo" : "Save & Enter Home"); btnSaveProfile.setTextColor(Color.WHITE); btnSaveProfile.setBackgroundColor(Color.parseColor("#FF4081"));
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140); p2.setMargins(0,30,0,0); btnSaveProfile.setLayoutParams(p2); btnSaveProfile.setOnClickListener(v -> saveProfileToFirebase()); root.addView(btnSaveProfile);
+        LinearLayout.LayoutParams photoParams = new LinearLayout.LayoutParams(260,260);
+        photoParams.setMargins(0,0,0,10); ivProfilePhoto.setLayoutParams(photoParams);
+        ivProfilePhoto.setOnClickListener(v -> openGallery()); photoLayout.addView(ivProfilePhoto);
+        TextView tvTapPhoto = new TextView(this); tvTapPhoto.setText("📷 Tap to Select Profile Photo");
+        tvTapPhoto.setTextColor(Color.parseColor("#B0BEC5")); tvTapPhoto.setTextSize(13); tvTapPhoto.setGravity(Gravity.CENTER);
+        tvTapPhoto.setOnClickListener(v -> openGallery()); photoLayout.addView(tvTapPhoto); root.addView(photoLayout);
+
+        tvPermanentId = new TextView(this); tvPermanentId.setText("Permanent ID: Will be generated on Save (One Time)");
+        tvPermanentId.setTextColor(Color.parseColor("#B0BEC5")); tvPermanentId.setTextSize(14);
+        tvPermanentId.setPadding(0,10,0,20); tvPermanentId.setGravity(Gravity.CENTER); root.addView(tvPermanentId);
+
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140);
+        p1.setMargins(0,0,0,20);
+        etProfileName = new EditText(this); etProfileName.setHint("Enter Your Name");
+        etProfileName.setHintTextColor(Color.parseColor("#757575")); etProfileName.setTextColor(Color.WHITE);
+        etProfileName.setPadding(30,30,30,30); etProfileName.setBackgroundColor(Color.parseColor("#2A1B4E"));
+        etProfileName.setLayoutParams(p1); root.addView(etProfileName);
+
+        LinearLayout.LayoutParams pGender = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140);
+        pGender.setMargins(0,0,0,20);
+        tvSelectedGender = new TextView(this); tvSelectedGender.setText("Gender: Male (Click to Change)");
+        tvSelectedGender.setTextColor(Color.WHITE); tvSelectedGender.setTextSize(15); tvSelectedGender.setPadding(30,30,30,30);
+        tvSelectedGender.setBackgroundColor(Color.parseColor("#2A1B4E")); tvSelectedGender.setLayoutParams(pGender);
+        tvSelectedGender.setOnClickListener(v -> showGenderPickerDialog()); root.addView(tvSelectedGender);
+
+        LinearLayout.LayoutParams pCountry = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140);
+        pCountry.setMargins(0,0,0,20);
+        tvSelectedCountry = new TextView(this); tvSelectedCountry.setText("Country: Bangladesh 🇧🇩 (Click to Change)");
+        tvSelectedCountry.setTextColor(Color.WHITE); tvSelectedCountry.setTextSize(15); tvSelectedCountry.setPadding(30,30,30,30);
+        tvSelectedCountry.setBackgroundColor(Color.parseColor("#2A1B4E")); tvSelectedCountry.setLayoutParams(pCountry);
+        tvSelectedCountry.setOnClickListener(v -> showCountryPickerDialog()); root.addView(tvSelectedCountry);
+
+        btnSaveProfile = new Button(this); btnSaveProfile.setText(isEditMode ? "Update Name & Photo" : "Save & Enter Home");
+        btnSaveProfile.setTextColor(Color.WHITE); btnSaveProfile.setBackgroundColor(Color.parseColor("#FF4081"));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 140);
+        p2.setMargins(0,30,0,0); btnSaveProfile.setLayoutParams(p2);
+        btnSaveProfile.setOnClickListener(v -> saveProfileToFirebase()); root.addView(btnSaveProfile);
         setContentView(root);
         checkIfAlreadyExists();
     }
-    private void openGallery() { Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI); intent.setType("image/*"); pickImageLauncher.launch(intent); }
+
+    private void openGallery() {
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        intent.setType("image/*"); pickImageLauncher.launch(intent);
+    }
+
     private void loadPhoto(String url, String base64) {
         if (url != null && !url.isEmpty() && url.startsWith("http")) {
             try { Glide.with(this).load(url).circleCrop().into(ivProfilePhoto); return; } catch (Exception ignored) {}
         }
         if (base64 != null && !base64.isEmpty()) {
-            try { byte[] bytes = Base64.decode(base64, Base64.DEFAULT); Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length); if (bmp != null) Glide.with(this).load(bmp).circleCrop().into(ivProfilePhoto); } catch (Exception ignored) {}
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp != null) Glide.with(this).load(bmp).circleCrop().into(ivProfilePhoto);
+            } catch (Exception ignored) {}
         }
     }
+
+    private String clean(Object v) { return v == null ? "" : String.valueOf(v).trim(); }
+
     private String getPermanentId(DataSnapshot s) {
         if (s != null && s.exists()) {
-            if (s.hasChild("permanentId") && s.child("permanentId").getValue() != null) return String.valueOf(s.child("permanentId").getValue());
-            if (s.hasChild("my9DigitId") && s.child("my9DigitId").getValue() != null) return String.valueOf(s.child("my9DigitId").getValue());
-            if (s.hasChild("my9Id") && s.child("my9Id").getValue() != null) return String.valueOf(s.child("my9Id").getValue());
+            String v = clean(s.child("permanentId").getValue()); if (!v.isEmpty()) return v;
+            v = clean(s.child("my9DigitId").getValue()); if (!v.isEmpty()) return v;
+            v = clean(s.child("my9Id").getValue()); if (!v.isEmpty()) return v;
         }
-        String local = prefs.getString("PERMANENT_ID", "");
-        if (local.isEmpty()) local = prefs.getString("MY_9_DIGIT_ID", "");
-        return local;
+        return "";
     }
+
     private String getDisplayId(DataSnapshot s, String permanentId) {
         if (s != null && s.exists()) {
-            if (s.hasChild("displayId") && s.child("displayId").getValue() != null && !String.valueOf(s.child("displayId").getValue()).isEmpty())
-                return String.valueOf(s.child("displayId").getValue());
-            if (s.hasChild("shortId") && s.child("shortId").getValue() != null && !String.valueOf(s.child("shortId").getValue()).isEmpty())
-                return String.valueOf(s.child("shortId").getValue());
+            String v = clean(s.child("displayId").getValue()); if (!v.isEmpty()) return v;
+            v = clean(s.child("shortId").getValue()); if (!v.isEmpty()) return v;
+            v = clean(s.child("uniqueId").getValue()); if (!v.isEmpty()) return v;
         }
-        String localDisplay = prefs.getString("DISPLAY_ID", "");
-        if (!localDisplay.isEmpty()) return localDisplay;
-        String localShort = prefs.getString("SHORT_ID", "");
-        if (!localShort.isEmpty()) return localShort;
         return permanentId;
     }
+
     private void checkIfAlreadyExists() {
-        if (firebaseUid.isEmpty()) return;
         userRef.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override public void onDataChange(DataSnapshot s) {
-                if (s.exists() && s.hasChild("my9DigitId") && s.hasChild("gender")) {
-                    String permanentId = getPermanentId(s);
+                String permanentId = getPermanentId(s);
+                if (s.exists() && !permanentId.isEmpty() && s.hasChild("gender") && s.hasChild("country")) {
+                    // Profile complete mane ei page e asha manei Edit korte asche
+                    // Age ekhane Home e pathiye dito, tai edit hoto na. Ekhon edit mode lock.
+                    isEditMode = true; isLocked = true;
+                    titleView.setText("✏️ Edit Profile");
+                    btnSaveProfile.setText("Update Name & Photo");
                     String displayId = getDisplayId(s, permanentId);
                     String n = s.child("name").getValue(String.class);
                     String g = s.child("gender").getValue(String.class);
                     String c = s.child("country").getValue(String.class);
                     String photoUrl = s.child("photoUrl").getValue(String.class);
-                    if (photoUrl == null) photoUrl = s.child("photo").getValue(String.class);
+                    if (photoUrl == null || photoUrl.isEmpty()) photoUrl = s.child("photo").getValue(String.class);
                     String base64 = s.child("photoBase64").getValue(String.class);
                     if (photoUrl != null) { oldPhotoUrl = photoUrl; selectedPhotoUrl = photoUrl; }
-                    if (isEditMode) {
-                        if (n != null) etProfileName.setText(n);
-                        if (g != null) selectedGender = g;
-                        if (c != null) selectedCountry = c;
-                        loadPhoto(photoUrl, base64);
-                        if (displayId != null) tvPermanentId.setText("ID: " + displayId + " (Locked - Cannot Change)");
-                        if (g != null) tvSelectedGender.setText("Gender: " + g + " (Locked)");
-                        if (c != null) tvSelectedCountry.setText("Country: " + c + " " + getFlag(c) + " (Locked)");
-                        isLocked = true; return;
-                    }
-                    prefs.edit()
-                        .putString("MY_9_DIGIT_ID", permanentId)
-                        .putString("PERMANENT_ID", permanentId)
-                        .putString("ORIGINAL_ID", firebaseUid)
-                        .putString("SHORT_ID", displayId)
-                        .putString("DISPLAY_ID", displayId)
-                        .putString("UNIQUE_ID", displayId)
-                        .putString("MY_ID", permanentId)
-                        .putString("USER_NAME", n).putString("USER_GENDER", g).putString("USER_COUNTRY", c).putString("USER_PHOTO", photoUrl != null ? photoUrl : "").putBoolean("IS_PROFILE_SETUP_DONE", true).apply();
-                    Intent intent = new Intent(EditProfileActivity.this, HomeActivity.class);
-                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK); startActivity(intent); finish();
-                } else if (s.exists()) {
-                    String permanentId = getPermanentId(s);
+                    if (n != null) etProfileName.setText(n);
+                    if (g != null) selectedGender = g;
+                    if (c != null) selectedCountry = c;
+                    loadPhoto(photoUrl, base64);
+                    tvPermanentId.setText("ID: " + displayId + " (Locked - Cannot Change)");
+                    if (g != null) tvSelectedGender.setText("Gender: " + g + " (Locked)");
+                    if (c != null) tvSelectedCountry.setText("Country: " + c + " " + getFlag(c) + " (Locked)");
+                    return;
+                }
+                if (s.exists() && !permanentId.isEmpty()) {
                     String displayId = getDisplayId(s, permanentId);
-                    if (!permanentId.isEmpty()) tvPermanentId.setText("ID: " + displayId + " (Locked)");
+                    tvPermanentId.setText("ID: " + displayId + " (Locked)");
                     String n = s.child("name").getValue(String.class);
-                    if (n != null && isEditMode) etProfileName.setText(n);
+                    if (n != null) etProfileName.setText(n);
+                    String g = s.child("gender").getValue(String.class);
+                    String c = s.child("country").getValue(String.class);
+                    if (g != null && !g.isEmpty()) { selectedGender = g; tvSelectedGender.setText("Gender: " + g + " (Locked)"); }
+                    if (c != null && !c.isEmpty()) { selectedCountry = c; tvSelectedCountry.setText("Country: " + c + " " + getFlag(c) + " (Locked)"); }
+                    if (g != null && c != null) isLocked = true;
                 }
             }
             @Override public void onCancelled(DatabaseError e) {}
         });
     }
+
     private void showGenderPickerDialog() {
         if (isLocked) { Toast.makeText(this, "Gender is Permanent - Cannot Change", Toast.LENGTH_SHORT).show(); return; }
         String[] genders = {"Male","Female"};
-        AlertDialog.Builder b = new AlertDialog.Builder(this); b.setTitle("Select Gender (Permanent)");
-        b.setItems(genders, (d,w) -> { selectedGender = genders[w]; tvSelectedGender.setText("Gender: " + selectedGender + " (Locked)"); }); b.show();
+        new AlertDialog.Builder(this).setTitle("Select Gender (Permanent)")
+            .setItems(genders, (d,w) -> { selectedGender = genders[w]; tvSelectedGender.setText("Gender: " + selectedGender); }).show();
     }
+
     private void showCountryPickerDialog() {
         if (isLocked) { Toast.makeText(this, "Country is Permanent - Cannot Change", Toast.LENGTH_SHORT).show(); return; }
         String[] display = new String[countriesList.length];
         for (int i=0;i<countriesList.length;i++) display[i] = countriesList[i] + " " + getFlag(countriesList[i]);
-        AlertDialog.Builder b = new AlertDialog.Builder(this); b.setTitle("Select Your Country (Permanent)");
-        b.setItems(display, (d,w) -> { selectedCountry = countriesList[w]; tvSelectedCountry.setText("Country: " + selectedCountry + " " + getFlag(selectedCountry) + " (Locked)"); }); b.show();
+        new AlertDialog.Builder(this).setTitle("Select Your Country (Permanent)")
+            .setItems(display, (d,w) -> { selectedCountry = countriesList[w]; tvSelectedCountry.setText("Country: " + selectedCountry + " " + getFlag(selectedCountry)); }).show();
     }
+
+    // Premium ID: baje pattern bad, jemon 111111111, 123456789, 100000000
+    private String generatePremiumId() {
+        Random r = new Random();
+        while (true) {
+            String id = String.valueOf(100000000 + r.nextInt(900000000));
+            if (id.matches("(.)\\1{8}")) continue;
+            if (id.equals("123456789") || id.equals("987654321")) continue;
+            if (id.contains("0000") || id.contains("1111") || id.contains("9999")) continue;
+            return id;
+        }
+    }
+
+    // ID age id_mapping e reserve hobe, tai ek ID duijon pabe na
     private void generateUniqueIdAndSave(String name) {
-        String newId = String.valueOf(100000000 + new Random().nextInt(900000000));
-        usersRef.orderByChild("my9DigitId").equalTo(newId).addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override public void onDataChange(DataSnapshot s) { if (s.exists()) generateUniqueIdAndSave(name); else doTransactionSave(name, newId); }
-            @Override public void onCancelled(DatabaseError e) { doTransactionSave(name, newId); }
+        String newId = generatePremiumId();
+        DatabaseReference mapRef = FirebaseDatabase.getInstance().getReference("id_mapping").child(newId);
+        mapRef.runTransaction(new Transaction.Handler() {
+            @Override public Transaction.Result doTransaction(MutableData currentData) {
+                Object existingUid = currentData.child("uid").getValue();
+                if (existingUid != null && !String.valueOf(existingUid).equals(firebaseUid)) {
+                    return Transaction.abort();
+                }
+                currentData.child("uid").setValue(firebaseUid);
+                currentData.child("permanentId").setValue(newId);
+                currentData.child("displayId").setValue(newId);
+                currentData.child("shortId").setValue(newId);
+                return Transaction.success(currentData);
+            }
+            @Override public void onComplete(DatabaseError error, boolean committed, DataSnapshot s) {
+                if (error == null && committed) doTransactionSave(name, newId);
+                else generateUniqueIdAndSave(name);
+            }
         });
     }
+
     private void saveProfileToFirebase() {
         if (isSaving) return;
         String name = etProfileName.getText().toString().trim();
         if (name.isEmpty()) { Toast.makeText(this, "Please enter your name!", Toast.LENGTH_SHORT).show(); return; }
-        if (firebaseUid.isEmpty()) { Toast.makeText(this, "Login error, please login again", Toast.LENGTH_SHORT).show(); return; }
         isSaving = true; btnSaveProfile.setEnabled(false); btnSaveProfile.setText("Saving... Please Wait");
-        if (pickedBitmap != null) {
-            uploadPhotoThenSave(name);
-        } else {
-            userRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                @Override public void onDataChange(DataSnapshot s) {
-                    if (s.exists() && s.hasChild("my9DigitId")) doTransactionSave(name, null);
-                    else generateUniqueIdAndSave(name);
-                }
-                @Override public void onCancelled(DatabaseError e) { doTransactionSave(name, null); }
-            });
-        }
+        if (pickedBitmap != null) uploadPhotoThenSave(name);
+        else proceedToSave(name);
     }
+
     private void uploadPhotoThenSave(String name) {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             pickedBitmap.compress(Bitmap.CompressFormat.JPEG, 60, baos);
-            byte[] data = baos.toByteArray();
             StorageReference ref = FirebaseStorage.getInstance().getReference("profile_photos/" + firebaseUid + ".jpg");
-            UploadTask task = ref.putBytes(data);
+            UploadTask task = ref.putBytes(baos.toByteArray());
             task.addOnSuccessListener(t -> ref.getDownloadUrl().addOnSuccessListener(uri -> {
-                selectedPhotoUrl = uri.toString();
-                selectedPhotoBase64 = "";
-                proceedToSave(name);
+                selectedPhotoUrl = uri.toString(); selectedPhotoBase64 = ""; proceedToSave(name);
             }).addOnFailureListener(e -> proceedToSave(name)));
-            task.addOnFailureListener(e -> {
-                selectedPhotoUrl = oldPhotoUrl;
-                proceedToSave(name);
-            });
+            task.addOnFailureListener(e -> { selectedPhotoUrl = oldPhotoUrl; proceedToSave(name); });
         } catch (Exception e) { proceedToSave(name); }
     }
+
     private void proceedToSave(String name) {
         userRef.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override public void onDataChange(DataSnapshot s) {
-                if (s.exists() && s.hasChild("my9DigitId")) doTransactionSave(name, null);
+                if (!getPermanentId(s).isEmpty()) doTransactionSave(name, null);
                 else generateUniqueIdAndSave(name);
             }
             @Override public void onCancelled(DatabaseError e) { doTransactionSave(name, null); }
         });
     }
-    private void saveFailed() {
-        isSaving = false; btnSaveProfile.setEnabled(true);
-        btnSaveProfile.setText(isEditMode ? "Update Name & Photo" : "Save & Enter Home");
-        Toast.makeText(this, "Photo Upload Failed, Try Again", Toast.LENGTH_LONG).show();
-    }
+
     private void doTransactionSave(String name, String preGeneratedId) {
         userRef.runTransaction(new Transaction.Handler() {
             @Override public Transaction.Result doTransaction(MutableData currentData) {
                 if (currentData.getValue() == null) {
+                    String newId = preGeneratedId != null ? preGeneratedId : generatePremiumId();
                     Map<String,Object> map = new HashMap<>();
-                    map.put("uid", firebaseUid);
-                    map.put("originalId", firebaseUid);
-                    map.put("email", userEmail);
-                    String newId = preGeneratedId != null ? preGeneratedId : String.valueOf(100000000 + new Random().nextInt(900000000));
-                    map.put("permanentId", newId);
-                    map.put("my9DigitId", newId);
-                    map.put("my9Id", newId);
-                    map.put("shortId", newId);
-                    map.put("displayId", newId);
-                    map.put("uniqueId", newId);
+                    map.put("uid", firebaseUid); map.put("originalId", firebaseUid); map.put("email", userEmail);
+                    map.put("permanentId", newId); map.put("my9DigitId", newId); map.put("my9Id", newId);
+                    map.put("shortId", newId); map.put("displayId", newId); map.put("uniqueId", newId);
                     map.put("name", name); map.put("gender", selectedGender); map.put("country", selectedCountry);
-                    if (selectedPhotoUrl != null && !selectedPhotoUrl.isEmpty()) {
-                        map.put("photoUrl", selectedPhotoUrl);
-                        map.put("photo", selectedPhotoUrl);
-                    }
-                    if (selectedPhotoBase64 != null && !selectedPhotoBase64.isEmpty()) {
-                        map.put("photoBase64", selectedPhotoBase64);
-                    }
-                    map.put("coins", 0L);
-                    map.put("totalReceivedCoins", 0L);
+                    if (!selectedPhotoUrl.isEmpty()) { map.put("photoUrl", selectedPhotoUrl); map.put("photo", selectedPhotoUrl); }
+                    if (!selectedPhotoBase64.isEmpty()) map.put("photoBase64", selectedPhotoBase64);
+                    map.put("coins", 0L); map.put("totalReceivedCoins", 0L);
                     map.put("followCount","0"); map.put("fansCount","0"); map.put("visitorCount","0");
                     currentData.setValue(map);
                 } else {
-                    Object existingPermanent = currentData.child("permanentId").getValue();
-                    if (existingPermanent == null) existingPermanent = currentData.child("my9DigitId").getValue();
-                    if (existingPermanent == null) existingPermanent = currentData.child("my9Id").getValue();
-                    String permanentId = existingPermanent != null ? String.valueOf(existingPermanent) : (preGeneratedId != null ? preGeneratedId : String.valueOf(100000000 + new Random().nextInt(900000000)));
+                    String permanentId = clean(currentData.child("permanentId").getValue());
+                    if (permanentId.isEmpty()) permanentId = clean(currentData.child("my9DigitId").getValue());
+                    if (permanentId.isEmpty()) permanentId = clean(currentData.child("my9Id").getValue());
+                    if (permanentId.isEmpty()) permanentId = preGeneratedId != null ? preGeneratedId : generatePremiumId();
                     currentData.child("permanentId").setValue(permanentId);
                     currentData.child("my9DigitId").setValue(permanentId);
                     currentData.child("my9Id").setValue(permanentId);
                     currentData.child("originalId").setValue(firebaseUid);
                     currentData.child("uid").setValue(firebaseUid);
                     if (currentData.child("shortId").getValue() == null) currentData.child("shortId").setValue(permanentId);
-                    if (currentData.child("displayId").getValue() == null) {
-                        Object s = currentData.child("shortId").getValue();
-                        currentData.child("displayId").setValue(s != null ? String.valueOf(s) : permanentId);
-                    }
-                    if (currentData.child("uniqueId").getValue() == null) {
-                        Object s = currentData.child("shortId").getValue();
-                        currentData.child("uniqueId").setValue(s != null ? String.valueOf(s) : permanentId);
-                    }
-                    if (!isEditMode) {
-                        currentData.child("gender").setValue(selectedGender);
-                        currentData.child("country").setValue(selectedCountry);
-                    }
+                    if (currentData.child("displayId").getValue() == null) currentData.child("displayId").setValue(clean(currentData.child("shortId").getValue()));
+                    if (currentData.child("uniqueId").getValue() == null) currentData.child("uniqueId").setValue(clean(currentData.child("shortId").getValue()));
+                    // Gender/Country ekbar save hole ajibon lock, kokhono overwrite hobe na
+                    if (currentData.child("gender").getValue() == null) currentData.child("gender").setValue(selectedGender);
+                    if (currentData.child("country").getValue() == null) currentData.child("country").setValue(selectedCountry);
+                    // Name/Photo jokhon tokhon change hobe
                     currentData.child("name").setValue(name);
-                    if (selectedPhotoUrl != null && !selectedPhotoUrl.isEmpty()) {
+                    if (!selectedPhotoUrl.isEmpty()) {
                         currentData.child("photoUrl").setValue(selectedPhotoUrl);
                         currentData.child("photo").setValue(selectedPhotoUrl);
                     }
-                    if (selectedPhotoBase64 != null && !selectedPhotoBase64.isEmpty()) {
-                        currentData.child("photoBase64").setValue(selectedPhotoBase64);
-                    } else if (selectedPhotoUrl != null && !selectedPhotoUrl.isEmpty()) {
-                        currentData.child("photoBase64").setValue(null);
-                    }
+                    if (!selectedPhotoBase64.isEmpty()) currentData.child("photoBase64").setValue(selectedPhotoBase64);
+                    else if (!selectedPhotoUrl.isEmpty()) currentData.child("photoBase64").setValue(null);
                 }
                 return Transaction.success(currentData);
             }
@@ -382,59 +397,58 @@ public class EditProfileActivity extends AppCompatActivity {
                     btnSaveProfile.setText(isEditMode ? "Update Name & Photo" : "Save & Enter Home");
                     Toast.makeText(EditProfileActivity.this, "Failed, Try Again", Toast.LENGTH_LONG).show(); return;
                 }
-                String permanentId = s.child("permanentId").getValue(String.class);
-                if (permanentId == null) permanentId = s.child("my9DigitId").getValue(String.class);
-                String displayId = s.child("displayId").getValue(String.class);
-                if (displayId == null || displayId.isEmpty()) displayId = s.child("shortId").getValue(String.class);
-                if (displayId == null || displayId.isEmpty()) displayId = permanentId;
-                String finalGender = s.child("gender").getValue(String.class);
-                String finalCountry = s.child("country").getValue(String.class);
-                String finalPhoto = s.child("photoUrl").getValue(String.class);
-                if (finalPhoto == null || finalPhoto.isEmpty()) finalPhoto = s.child("photoBase64").getValue(String.class);
-                if (finalPhoto == null) finalPhoto = selectedPhotoUrl;
-                if (finalPhoto == null) finalPhoto = selectedPhotoBase64;
-                SharedPreferences.Editor e = prefs.edit();
-                e.putString("FIREBASE_UID", firebaseUid);
-                e.putString("MY_9_DIGIT_ID", permanentId != null ? permanentId : "");
-                e.putString("PERMANENT_ID", permanentId != null ? permanentId : "");
-                e.putString("ORIGINAL_ID", firebaseUid);
-                e.putString("SHORT_ID", displayId != null ? displayId : "");
-                e.putString("DISPLAY_ID", displayId != null ? displayId : "");
-                e.putString("UNIQUE_ID", displayId != null ? displayId : "");
-                e.putString("MY_ID", permanentId != null ? permanentId : "");
-                e.putString("USER_NAME", name); e.putString("USER_GENDER", finalGender != null ? finalGender : selectedGender);
-                e.putString("USER_COUNTRY", finalCountry != null ? finalCountry : selectedCountry); e.putString("USER_EMAIL", userEmail);
-                if (finalPhoto != null && !finalPhoto.isEmpty()) { e.putString("USER_PHOTO", finalPhoto); e.putString("PROFILE_PHOTO", finalPhoto); }
-                e.putBoolean("IS_PROFILE_SETUP_DONE", true); e.apply();
-                if (permanentId != null && !permanentId.isEmpty()) {
+                String permanentId = clean(s.child("permanentId").getValue());
+                if (permanentId.isEmpty()) permanentId = clean(s.child("my9DigitId").getValue());
+                String displayId = clean(s.child("displayId").getValue());
+                if (displayId.isEmpty()) displayId = clean(s.child("shortId").getValue());
+                if (displayId.isEmpty()) displayId = permanentId;
+                String finalGender = clean(s.child("gender").getValue());
+                String finalCountry = clean(s.child("country").getValue());
+                String finalPhoto = clean(s.child("photoUrl").getValue());
+                if (finalPhoto.isEmpty()) finalPhoto = clean(s.child("photoBase64").getValue());
+                if (finalPhoto.isEmpty()) finalPhoto = selectedPhotoUrl;
+                if (finalPhoto.isEmpty()) finalPhoto = selectedPhotoBase64;
+
+                prefs.edit()
+                    .putString("FIREBASE_UID", firebaseUid)
+                    .putString("MY_9_DIGIT_ID", permanentId).putString("PERMANENT_ID", permanentId)
+                    .putString("ORIGINAL_ID", firebaseUid)
+                    .putString("SHORT_ID", displayId).putString("DISPLAY_ID", displayId).putString("UNIQUE_ID", displayId)
+                    .putString("MY_ID", permanentId)
+                    .putString("USER_NAME", name)
+                    .putString("USER_GENDER", finalGender.isEmpty() ? selectedGender : finalGender)
+                    .putString("USER_COUNTRY", finalCountry.isEmpty() ? selectedCountry : finalCountry)
+                    .putString("USER_EMAIL", userEmail)
+                    .putString("USER_PHOTO", finalPhoto).putString("PROFILE_PHOTO", finalPhoto)
+                    .putBoolean("IS_PROFILE_SETUP_DONE", true).apply();
+
+                if (!permanentId.isEmpty()) {
                     DatabaseReference mapRef = FirebaseDatabase.getInstance().getReference("id_mapping");
-                    mapRef.child(permanentId).child("uid").setValue(firebaseUid);
-                    mapRef.child(permanentId).child("permanentId").setValue(permanentId);
-                    if (displayId != null && !displayId.isEmpty() && !displayId.equals(permanentId)) {
-                        mapRef.child(displayId).child("uid").setValue(firebaseUid);
-                        mapRef.child(displayId).child("permanentId").setValue(permanentId);
-                        mapRef.child(displayId).child("shortId").setValue(displayId);
-                    }
+                    Map<String,Object> data = new HashMap<>();
+                    data.put("uid", firebaseUid); data.put("permanentId", permanentId);
+                    data.put("displayId", displayId); data.put("shortId", displayId);
+                    mapRef.child(permanentId).updateChildren(data);
+                    if (!displayId.isEmpty() && !displayId.equals(permanentId)) mapRef.child(displayId).updateChildren(data);
                 }
+
                 Intent broadcast = new Intent("com.sr.voicechat.PROFILE_UPDATED");
-                broadcast.putExtra("NEW_PHOTO", finalPhoto != null ? finalPhoto : "");
-                broadcast.putExtra("NEW_NAME", name);
+                broadcast.putExtra("NEW_PHOTO", finalPhoto); broadcast.putExtra("NEW_NAME", name);
                 sendBroadcast(broadcast);
+
                 if (isEditMode) {
                     Toast.makeText(EditProfileActivity.this, "Profile Updated!", Toast.LENGTH_LONG).show();
-                    Intent back = new Intent();
-                    back.putExtra("NEW_PHOTO", finalPhoto != null ? finalPhoto : "");
-                    setResult(RESULT_OK, back);
-                    finish();
-                }
-                else {
+                    Intent back = new Intent(); back.putExtra("NEW_PHOTO", finalPhoto); back.putExtra("NEW_NAME", name);
+                    setResult(RESULT_OK, back); finish();
+                } else {
                     Toast.makeText(EditProfileActivity.this, "Profile Saved! Your ID: " + displayId, Toast.LENGTH_LONG).show();
                     Intent intent = new Intent(EditProfileActivity.this, HomeActivity.class);
-                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK); startActivity(intent); finish();
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent); finish();
                 }
             }
         });
     }
+
     @Override public void onBackPressed() {
         if (isEditMode) super.onBackPressed();
         else Toast.makeText(this, "Please complete your profile setup first!", Toast.LENGTH_SHORT).show();
