@@ -86,47 +86,99 @@ public class LoginActivity extends AppCompatActivity {
         });
     }
 
-    // ============ RESTORE LOCK - Same Gmail = Same Data ============
-    // Google er same Gmail hole Firebase UID o same thake.
-    // UID same thakle users/{uid} theke ager Permanent ID + sob data firiye anbo.
-    // Notun ID / Notun Edit kokhono hobe na.
+    // ============ PERMANENT ID SYSTEM ============
+    // UID = server er asol chabi, kokhono bodlabe na
+    // Permanent ID = prothom din paoa 9/10 digit ID, ajibon same
+    // Display/Short ID = shudhu show korar jonno, VIP hole choto hote pare
+    // id_mapping/{jekono ID} -> uid + permanentId
+    // Tai Admin short ID diye coin dileo asol UID tei jabe
+
+    private String clean(Object v) {
+        if (v == null) return "";
+        String s = String.valueOf(v).trim();
+        return s.equals("null") ? "" : s;
+    }
+
     private String getPermanentId(DataSnapshot s) {
         if (s != null && s.exists()) {
-            if (s.hasChild("permanentId") && s.child("permanentId").getValue() != null) return String.valueOf(s.child("permanentId").getValue());
-            if (s.hasChild("my9DigitId") && s.child("my9DigitId").getValue() != null) return String.valueOf(s.child("my9DigitId").getValue());
-            if (s.hasChild("my9Id") && s.child("my9Id").getValue() != null) return String.valueOf(s.child("my9Id").getValue());
+            String v = clean(s.child("permanentId").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("my9DigitId").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("my9Id").getValue());
+            if (!v.isEmpty()) return v;
         }
         return "";
     }
 
     private String getDisplayId(DataSnapshot s, String permanentId) {
-        // Official Short ID thakle oitai dekhabe, na thakle Permanent ID dekhabe
         if (s != null && s.exists()) {
-            if (s.hasChild("displayId") && s.child("displayId").getValue() != null && !String.valueOf(s.child("displayId").getValue()).isEmpty())
-                return String.valueOf(s.child("displayId").getValue());
-            if (s.hasChild("shortId") && s.child("shortId").getValue() != null && !String.valueOf(s.child("shortId").getValue()).isEmpty())
-                return String.valueOf(s.child("shortId").getValue());
-            if (s.hasChild("uniqueId") && s.child("uniqueId").getValue() != null && !String.valueOf(s.child("uniqueId").getValue()).isEmpty())
-                return String.valueOf(s.child("uniqueId").getValue());
+            String v = clean(s.child("displayId").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("shortId").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("uniqueId").getValue());
+            if (!v.isEmpty()) return v;
         }
-        String localDisplay = prefs.getString("DISPLAY_ID", "");
-        if (!localDisplay.isEmpty()) return localDisplay;
-        String localShort = prefs.getString("SHORT_ID", "");
-        if (!localShort.isEmpty()) return localShort;
+        // Server e na thakle local theke nibo na, karon onno account er ID lege jete pare
         return permanentId;
     }
 
     private String getPhoto(DataSnapshot s) {
-        // PhotoUrl age, tarpor Base64 - 2 tar jekono ekta thaklei photo firbe
         if (s != null && s.exists()) {
-            if (s.hasChild("photoUrl") && s.child("photoUrl").getValue() != null && !String.valueOf(s.child("photoUrl").getValue()).isEmpty())
-                return String.valueOf(s.child("photoUrl").getValue());
-            if (s.hasChild("photo") && s.child("photo").getValue() != null && !String.valueOf(s.child("photo").getValue()).isEmpty())
-                return String.valueOf(s.child("photo").getValue());
-            if (s.hasChild("photoBase64") && s.child("photoBase64").getValue() != null && !String.valueOf(s.child("photoBase64").getValue()).isEmpty())
-                return String.valueOf(s.child("photoBase64").getValue());
+            String v = clean(s.child("photoUrl").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("photo").getValue());
+            if (!v.isEmpty()) return v;
+            v = clean(s.child("photoBase64").getValue());
+            if (!v.isEmpty()) return v;
         }
         return "";
+    }
+
+    private void saveLocalIds(String firebaseUid, String permanentId, String displayId) {
+        prefs.edit()
+            .putString("FIREBASE_UID", firebaseUid)
+            .putString("ORIGINAL_ID", firebaseUid)
+            .putString("MY_9_DIGIT_ID", permanentId)
+            .putString("PERMANENT_ID", permanentId)
+            .putString("MY_ID", permanentId)
+            .putString("SHORT_ID", displayId)
+            .putString("DISPLAY_ID", displayId)
+            .putString("UNIQUE_ID", displayId)
+            .apply();
+    }
+
+    private void ensureIdMapping(String firebaseUid, String permanentId, String displayId) {
+        if (firebaseUid == null || firebaseUid.isEmpty() || permanentId == null || permanentId.isEmpty()) return;
+        DatabaseReference mapRef = FirebaseDatabase.getInstance().getReference("id_mapping");
+        Map<String, Object> data = new HashMap<>();
+        data.put("uid", firebaseUid);
+        data.put("permanentId", permanentId);
+        data.put("displayId", displayId);
+        data.put("shortId", displayId);
+        // Permanent ID diye khujleo pabe
+        mapRef.child(permanentId).updateChildren(data);
+        // Short/Display ID diye khujleo eki UID pabe
+        if (displayId != null && !displayId.isEmpty() && !displayId.equals(permanentId)) {
+            mapRef.child(displayId).updateChildren(data);
+        }
+    }
+
+    private void fixUserFields(DatabaseReference ref, String firebaseUid, String permanentId, String displayId, String email) {
+        if (permanentId == null || permanentId.isEmpty()) return;
+        Map<String, Object> fix = new HashMap<>();
+        fix.put("uid", firebaseUid);
+        fix.put("originalId", firebaseUid);
+        fix.put("permanentId", permanentId);
+        fix.put("my9DigitId", permanentId);
+        fix.put("my9Id", permanentId);
+        fix.put("shortId", displayId);
+        fix.put("displayId", displayId);
+        fix.put("uniqueId", displayId);
+        if (email != null && !email.isEmpty()) fix.put("email", email);
+        // Coin / Wallet / VIP / Target e ekhane hat deoa hobe na
+        ref.updateChildren(fix);
     }
 
     private void checkUserInFirebase(String firebaseUid, String email) {
@@ -134,26 +186,18 @@ public class LoginActivity extends AppCompatActivity {
         DatabaseReference ref = FirebaseDatabase.getInstance().getReference("users").child(firebaseUid);
         ref.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override public void onDataChange(DataSnapshot s) {
-                // CASE 1 - Purano User: Profile complete ache - Sob data restore kore Home
-                if (s.exists() && s.hasChild("my9DigitId") && s.hasChild("gender") && s.hasChild("country")) {
-                    String permanentId = getPermanentId(s);
-                    String displayId = getDisplayId(s, permanentId);
+                String permanentId = getPermanentId(s);
+                String displayId = getDisplayId(s, permanentId);
+
+                // CASE 1 - Purano User: Profile complete
+                if (s.exists() && !permanentId.isEmpty() && s.hasChild("gender") && s.hasChild("country")) {
                     String name = s.child("name").getValue(String.class);
                     String gender = s.child("gender").getValue(String.class);
                     String country = s.child("country").getValue(String.class);
                     String photo = getPhoto(s);
-                    if (photo == null) photo = "";
 
-                    // Local e 3 ta ID e save - Permanent kokhono bodlabe na
+                    saveLocalIds(firebaseUid, permanentId, displayId);
                     prefs.edit()
-                        .putString("FIREBASE_UID", firebaseUid)
-                        .putString("ORIGINAL_ID", firebaseUid)
-                        .putString("MY_9_DIGIT_ID", permanentId)
-                        .putString("PERMANENT_ID", permanentId)
-                        .putString("MY_ID", permanentId)
-                        .putString("SHORT_ID", displayId)
-                        .putString("DISPLAY_ID", displayId)
-                        .putString("UNIQUE_ID", displayId)
                         .putString("USER_NAME", name != null ? name : "")
                         .putString("USER_GENDER", gender != null ? gender : "")
                         .putString("USER_COUNTRY", country != null ? country : "")
@@ -162,61 +206,31 @@ public class LoginActivity extends AppCompatActivity {
                         .putString("PROFILE_PHOTO", photo)
                         .putBoolean("IS_PROFILE_SETUP_DONE", true).apply();
 
-                    // Firebase e missing field thakle puron kore dao - kintu Permanent ID / Coin / Target e hat dibo na
-                    Map<String, Object> fix = new HashMap<>();
-                    fix.put("uid", firebaseUid);
-                    fix.put("originalId", firebaseUid);
-                    fix.put("permanentId", permanentId);
-                    fix.put("my9DigitId", permanentId);
-                    fix.put("my9Id", permanentId);
-                    fix.put("shortId", displayId);
-                    fix.put("displayId", displayId);
-                    fix.put("uniqueId", displayId);
-                    if (email != null && !email.isEmpty()) fix.put("email", email);
-                    ref.updateChildren(fix);
-
-                    // id_mapping refresh - Short + Permanent 2 ta diyei asol UID pabe
-                    DatabaseReference mapRef = FirebaseDatabase.getInstance().getReference("id_mapping");
-                    if (!permanentId.isEmpty()) {
-                        mapRef.child(permanentId).child("uid").setValue(firebaseUid);
-                        mapRef.child(permanentId).child("permanentId").setValue(permanentId);
-                        mapRef.child(permanentId).child("shortId").setValue(displayId);
-                    }
-                    if (!displayId.isEmpty() && !displayId.equals(permanentId)) {
-                        mapRef.child(displayId).child("uid").setValue(firebaseUid);
-                        mapRef.child(displayId).child("permanentId").setValue(permanentId);
-                        mapRef.child(displayId).child("shortId").setValue(displayId);
-                    }
-
+                    fixUserFields(ref, firebaseUid, permanentId, displayId, email);
+                    ensureIdMapping(firebaseUid, permanentId, displayId);
                     goHome();
                     return;
                 }
 
-                // CASE 2 - Half Profile: Ager ID ache kintu Gender/Country nai - Edit e jabe kintu ID eki thakbe
-                if (s.exists() && s.hasChild("my9DigitId")) {
-                    String permanentId = getPermanentId(s);
-                    String displayId = getDisplayId(s, permanentId);
+                // CASE 2 - Half Profile: ID ache, Gender/Country nai
+                if (s.exists() && !permanentId.isEmpty()) {
                     String name = s.child("name").getValue(String.class);
                     String photo = getPhoto(s);
-                    // Ager ID local e save kore rakhi - EditProfile e notun ID banabe na
+                    saveLocalIds(firebaseUid, permanentId, displayId);
                     prefs.edit()
-                        .putString("FIREBASE_UID", firebaseUid)
-                        .putString("ORIGINAL_ID", firebaseUid)
-                        .putString("MY_9_DIGIT_ID", permanentId)
-                        .putString("PERMANENT_ID", permanentId)
-                        .putString("MY_ID", permanentId)
-                        .putString("SHORT_ID", displayId)
-                        .putString("DISPLAY_ID", displayId)
-                        .putString("UNIQUE_ID", displayId)
                         .putString("USER_NAME", name != null ? name : "")
                         .putString("USER_EMAIL", email != null ? email : "")
-                        .putString("USER_PHOTO", photo != null ? photo : "")
+                        .putString("USER_PHOTO", photo)
                         .putBoolean("IS_PROFILE_SETUP_DONE", false).apply();
+
+                    fixUserFields(ref, firebaseUid, permanentId, displayId, email);
+                    ensureIdMapping(firebaseUid, permanentId, displayId);
                     goToEdit(firebaseUid, email);
                     return;
                 }
 
-                // CASE 3 - Ekdom Notun User: Kokhono aseni - Edit e jabe, okhane ekbar e 9-Digit banabe
+                // CASE 3 - Ekdom Notun User
+                // Premium Permanent ID EditProfile e ekbar banabe, UID er sathe lock hobe
                 goToEdit(firebaseUid, email);
             }
             @Override public void onCancelled(DatabaseError e) { isNavigating = false; Toast.makeText(LoginActivity.this, "Database Error, Try Again", Toast.LENGTH_SHORT).show(); }
@@ -225,9 +239,9 @@ public class LoginActivity extends AppCompatActivity {
 
     private void goToEdit(String firebaseUid, String email) {
         if (isNavigating) return; isNavigating = true;
-        // Ager ID thakle muche felbo na - EditProfile oitai use korbe
         SharedPreferences.Editor e = prefs.edit();
         e.putString("FIREBASE_UID", firebaseUid);
+        e.putString("ORIGINAL_ID", firebaseUid);
         e.putString("USER_EMAIL", email != null ? email : "");
         e.putBoolean("IS_PROFILE_SETUP_DONE", false);
         e.apply();
@@ -235,6 +249,7 @@ public class LoginActivity extends AppCompatActivity {
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(i); finish();
     }
+
     private void goHome() {
         if (isNavigating) return; isNavigating = true;
         Intent i = new Intent(LoginActivity.this, HomeActivity.class);
