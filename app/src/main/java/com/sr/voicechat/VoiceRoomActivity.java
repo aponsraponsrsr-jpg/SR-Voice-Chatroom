@@ -78,6 +78,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
     private String roomId, roomOwnerId, myId, myName, myGender, myAge = "22", myCountry, myPhoto, myLevel = "1";
     private boolean amIOwner, amIAdmin, isExiting, entryShowing, passwordPromptShown, passwordVerified;
+    private boolean isSpeakerMuted = false;
+    private String lastAppliedBgKey = "";
     private TextView tvRoomName, roomTitleText, roomInfoText, textRankingTotalCoins, textRoomRankNumber, txtEntryName, txtEntryVipName, roomNoticeBarText;
     private ImageView roomHeaderProfileImg, roomHeaderHeadwearImg, imgRoomBackground, imgEntryVip;
     private Button btnRoomSet, btnRoomEdit;
@@ -656,6 +658,14 @@ public class VoiceRoomActivity extends AppCompatActivity {
         imgRoomBackground.setVisibility(View.VISIBLE);
         imgRoomBackground.setAlpha(1f);
 
+        final String bgKey = "Custom Theme".equals(selectedTheme) && !TextUtils.isEmpty(customThemeBase64)
+            ? "CUSTOM:" + customThemeBase64.hashCode()
+            : "URL:" + themeUrl(selectedTheme);
+        if (bgKey.equals(lastAppliedBgKey) && imgRoomBackground.getDrawable() != null) {
+            return;
+        }
+        lastAppliedBgKey = bgKey;
+
         imgRoomBackground.post(() -> {
             if (isFinishing() || isDestroyed() || imgRoomBackground == null) return;
             try {
@@ -700,20 +710,29 @@ public class VoiceRoomActivity extends AppCompatActivity {
         View onlinePill = findViewById(R.id.layoutOnlinePill);
         if (onlinePill != null) onlinePill.setBackground(strokePillDrawable(0x661C1B22, 0x44FFFFFF, 0.8f, 13f));
 
+        if (bottomBarContainer != null) {
+            bottomBarContainer.setBackground(strokePillDrawable(0xDD241910, 0xE6D4AF37, 2f, 22f));
+        }
+
         View openChat = findViewById(R.id.btnOpenChat);
-        if (openChat != null) openChat.setBackground(strokePillDrawable(0x66222026, 0x44FFFFFF, 0.8f, 19f));
+        if (openChat != null) openChat.setBackground(strokePillDrawable(0x884A3716, 0x99FFD56B, 1f, 18f));
+
+        int[] barIconIds = {R.id.btnQuickEmojiBar, R.id.btnSpeakerToggle, R.id.btnMicToggle, R.id.btnQuickChat, R.id.btnRoomTools};
+        for (int id : barIconIds) {
+            View v = findViewById(id);
+            if (v != null) v.setBackground(strokePillDrawable(0x991E1610, 0xCCFFD56B, 1.1f, 18f));
+        }
 
         View giftBox = findViewById(R.id.btnGiftBox);
-        if (giftBox != null) giftBox.setBackground(gradientPillDrawable(0xFFFF3D57, 0xFFFF7B54, 20f));
+        if (giftBox != null) giftBox.setBackground(strokePillDrawable(0xAA4D2A0D, 0xFFFFD56B, 1.4f, 19f));
+
+        View floatGamepad = findViewById(R.id.btnFloatGamepad);
+        if (floatGamepad != null) floatGamepad.setBackground(strokePillDrawable(0xAA3A2611, 0xFFFFD56B, 1.5f, 22f));
 
         View gameBtn = findViewById(R.id.btnGame);
-        if (gameBtn != null) gameBtn.setBackground(strokePillDrawable(0x66222026, 0x44FFD56B, 0.8f, 19f));
-
-        View roomTools = findViewById(R.id.btnRoomTools);
-        if (roomTools != null) roomTools.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
-
-        View micToggle = findViewById(R.id.btnMicToggle);
-        if (micToggle != null) micToggle.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
+        if (gameBtn != null && gameBtn.getVisibility() == View.VISIBLE) {
+            gameBtn.setBackground(strokePillDrawable(0x66222026, 0x44FFD56B, 0.8f, 19f));
+        }
 
         View floatReward = findViewById(R.id.btnFloatReward);
         if (floatReward != null) floatReward.setBackground(strokePillDrawable(0x88381E12, 0xBBFFD56B, 1f, 21f));
@@ -915,6 +934,27 @@ public class VoiceRoomActivity extends AppCompatActivity {
         View oc = findViewById(R.id.btnOpenChat);
         if (oc != null) oc.setOnClickListener(v -> showChatPopupInstant());
 
+        View quickEmojiBar = findViewById(R.id.btnQuickEmojiBar);
+        if (quickEmojiBar != null) {
+            quickEmojiBar.setOnClickListener(v -> {
+                showChatPopupInstant();
+                View bEmoji = findViewById(R.id.btnQuickEmoji);
+                if (bEmoji != null) bEmoji.performClick();
+            });
+        }
+
+        TextView speakerBtn = findViewById(R.id.btnSpeakerToggle);
+        if (speakerBtn != null) {
+            speakerBtn.setOnClickListener(v -> {
+                isSpeakerMuted = !isSpeakerMuted;
+                speakerBtn.setText(isSpeakerMuted ? "🔇" : "🔊");
+                Toast.makeText(this, isSpeakerMuted ? "Speaker Muted" : "Speaker Unmuted", Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        View quickChatBtn = findViewById(R.id.btnQuickChat);
+        if (quickChatBtn != null) quickChatBtn.setOnClickListener(v -> showChatPopupInstant());
+
         View ol = findViewById(R.id.btnOnlineList);
         View tc = findViewById(R.id.textOnlineCount);
         View op = findViewById(R.id.layoutOnlinePill);
@@ -946,6 +986,8 @@ public class VoiceRoomActivity extends AppCompatActivity {
         if (fReward != null) fReward.setOnClickListener(v -> openWealthLeaderboard());
         View fWheel = findViewById(R.id.btnFloatLuckyWheel);
         if (fWheel != null) fWheel.setOnClickListener(v -> openLuckBox());
+        View fGamepad = findViewById(R.id.btnFloatGamepad);
+        if (fGamepad != null) fGamepad.setOnClickListener(v -> openGameList());
         View fRocket = findViewById(R.id.btnFloatRocket);
         if (fRocket != null) fRocket.setOnClickListener(v -> openReward());
 
@@ -1081,11 +1123,11 @@ public class VoiceRoomActivity extends AppCompatActivity {
         int s = mySeat();
         if (s == -1) {
             mt.setText("🎙");
-            mt.setBackground(strokePillDrawable(0x66222026, 0x66FFD56B, 0.9f, 19f));
+            mt.setBackground(strokePillDrawable(0x991E1610, 0xCCFFD56B, 1.1f, 18f));
         } else {
             boolean muted = Boolean.TRUE.equals(seatMuted.get("seat_" + s));
             mt.setText(muted ? "🔇" : "🎙");
-            mt.setBackground(pillDrawable(muted ? 0x99FF5252 : 0x9900C853, 19f));
+            mt.setBackground(pillDrawable(muted ? 0x99FF5252 : 0x9900C853, 18f));
         }
     }
 
@@ -2182,7 +2224,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             acts.add(() -> openGiftDialog(fo, fn));
         }
         showSeatActionSheet("Seat " + (idx + 1) + " - " + fn, opts, acts);
-    }
+     }
 
     private void takeSeat(int idx) {
         String key = "seat_" + idx;
@@ -3912,7 +3954,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         if (selected) {
             TextView checkBadge = new TextView(this);
-            FrameLayout.LayoutParams chLp = new FrameLayout.LayoutParams((int) dp(18), (int) dp(18));
+            FrameLayout.LayoutParams chLp = new LinearLayout.LayoutParams((int) dp(18), (int) dp(18));
             chLp.gravity = Gravity.TOP | Gravity.END;
             checkBadge.setLayoutParams(chLp);
             checkBadge.setGravity(Gravity.CENTER);
@@ -4331,7 +4373,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
                 if (isSel) {
                     TextView chk = new TextView(this);
-                    FrameLayout.LayoutParams chLp = new FrameLayout.LayoutParams((int) dp(20), (int) dp(20));
+                    FrameLayout.LayoutParams chLp = new LinearLayout.LayoutParams((int) dp(20), (int) dp(20));
                     chLp.gravity = Gravity.TOP | Gravity.END;
                     chLp.topMargin = (int) dp(5);
                     chLp.rightMargin = (int) dp(5);
@@ -4879,3 +4921,4 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 }
+   
