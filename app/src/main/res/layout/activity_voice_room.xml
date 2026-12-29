@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:app="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootRoomFrame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#120E1D">
+    android:background="#120E1D"
+    tools:ignore="NamespaceTypo">
 
     <!-- Room Theme Background -->
     <ImageView
@@ -29,9 +31,9 @@
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="140dp"
+        android:layout_height="150dp"
         android:layout_gravity="bottom"
-        android:background="#28000000" />
+        android:background="#38000000" />
 
     <LinearLayout
         android:id="@+id/rootRoomContent"
@@ -40,7 +42,7 @@
         android:clipChildren="false"
         android:clipToPadding="false"
         android:orientation="vertical"
-        android:paddingBottom="62dp">
+        android:paddingBottom="74dp">
 
         <!-- 1. Top Header Row -->
         <LinearLayout
@@ -512,6 +514,18 @@
                     android:textSize="21sp" />
 
                 <TextView
+                    android:id="@+id/btnFloatGamepad"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="#992A1E12"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="🎮"
+                    android:textSize="22sp" />
+
+                <TextView
                     android:id="@+id/btnFloatRocket"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
@@ -525,43 +539,102 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- 7. Bottom Action Bar (Always docked at bottom) -->
+    <!-- 7. Royal Golden-Black Bottom Bar -->
     <LinearLayout
         android:id="@+id/bottomBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="#990C0A12"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="6dp"
+        android:background="#CC1A130D"
         android:elevation="24dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="10dp"
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
         android:translationZ="24dp">
 
         <TextView
             android:id="@+id/btnOpenChat"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1"
-            android:background="#44000000"
+            android:layout_height="36dp"
+            android:layout_weight="1.15"
+            android:background="#883D2D12"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp"
-            android:text="Say Hi"
-            android:textColor="#E5E5E5"
-            android:textSize="13sp" />
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp"
+            android:text="Say something..."
+            android:textColor="#F5E6C8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnQuickEmojiBar"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="5dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="😊"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/btnSpeakerToggle"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="🔊"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/btnMicToggle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="🎙"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/btnQuickChat"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="💬"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/btnRoomTools"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="⊞"
+            android:textColor="#FFD56B"
+            android:textSize="19sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btnGiftBox"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:background="#88FF3D57"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="5dp"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
@@ -570,44 +643,12 @@
 
         <TextView
             android:id="@+id/btnGame"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="8dp"
-            android:background="#55222026"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="🎮"
-            android:textSize="18sp" />
-
-        <TextView
-            android:id="@+id/btnRoomTools"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="6dp"
-            android:background="#55222026"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="⊞"
-            android:textColor="#FFD700"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnMicToggle"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="6dp"
-            android:background="#66FFD700"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="🎤"
-            android:textSize="18sp" />
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 8. Inline Chat Input Popup (Floats cleanly above keyboard, never clipped by 20 seats) -->
+    <!-- 8. Inline Chat Input Popup -->
     <LinearLayout
         android:id="@+id/chatPopupBar"
         android:layout_width="match_parent"
