@@ -2224,7 +2224,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
             acts.add(() -> openGiftDialog(fo, fn));
         }
         showSeatActionSheet("Seat " + (idx + 1) + " - " + fn, opts, acts);
-     }
+    }
 
     private void takeSeat(int idx) {
         String key = "seat_" + idx;
@@ -3954,7 +3954,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
         if (selected) {
             TextView checkBadge = new TextView(this);
-            FrameLayout.LayoutParams chLp = new LinearLayout.LayoutParams((int) dp(18), (int) dp(18));
+            FrameLayout.LayoutParams chLp = new FrameLayout.LayoutParams((int) dp(18), (int) dp(18));
             chLp.gravity = Gravity.TOP | Gravity.END;
             checkBadge.setLayoutParams(chLp);
             checkBadge.setGravity(Gravity.CENTER);
@@ -4373,7 +4373,7 @@ public class VoiceRoomActivity extends AppCompatActivity {
 
                 if (isSel) {
                     TextView chk = new TextView(this);
-                    FrameLayout.LayoutParams chLp = new LinearLayout.LayoutParams((int) dp(20), (int) dp(20));
+                    FrameLayout.LayoutParams chLp = new FrameLayout.LayoutParams((int) dp(20), (int) dp(20));
                     chLp.gravity = Gravity.TOP | Gravity.END;
                     chLp.topMargin = (int) dp(5);
                     chLp.rightMargin = (int) dp(5);
@@ -4921,4 +4921,3 @@ public class VoiceRoomActivity extends AppCompatActivity {
         }
     }
 }
-   
