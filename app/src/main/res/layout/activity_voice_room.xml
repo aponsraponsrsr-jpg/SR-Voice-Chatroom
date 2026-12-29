@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootRoomFrame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#120E1D"
-    tools:ignore="NamespaceTypo">
+    tools:ignore="NamespaceTypo,UnusedAttribute">
 
     <!-- Room Theme Background -->
     <ImageView
@@ -85,6 +85,7 @@
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_gravity="center"
+                            app:cardBackgroundColor="#FFD9A0"
                             app:cardCornerRadius="20dp"
                             app:cardElevation="0dp">
 
@@ -92,7 +93,6 @@
                                 android:id="@+id/roomHeaderProfileImg"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:background="#FFD9A0"
                                 android:contentDescription="@string/app_name"
                                 android:scaleType="centerCrop"
                                 android:src="@mipmap/ic_launcher" />
@@ -299,7 +299,8 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp">
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
 
                 <TextView
                     android:id="@+id/textOnlineCount"
@@ -374,8 +375,10 @@
             android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="4dp"
             android:visibility="gone">
 
             <TextView
@@ -408,7 +411,8 @@
                 android:layout_marginEnd="16dp"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingVertical="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
                 android:text="All"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
@@ -421,7 +425,8 @@
                 android:layout_marginEnd="16dp"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingVertical="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
                 android:text="Chat"
                 android:textColor="#B0B3BE"
                 android:textSize="13.5sp" />
@@ -433,7 +438,8 @@
                 android:layout_marginEnd="16dp"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingVertical="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
                 android:text="Lucky"
                 android:textColor="#B0B3BE"
                 android:textSize="13.5sp" />
@@ -444,7 +450,8 @@
                 android:layout_height="wrap_content"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingVertical="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
                 android:text="Game"
                 android:textColor="#B0B3BE"
                 android:textSize="13.5sp" />
@@ -682,7 +689,8 @@
                 android:imeOptions="actionSend|flagNoExtractUi"
                 android:inputType="textCapSentences"
                 android:maxLines="1"
-                android:paddingHorizontal="14dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:textColor="#1A1A1A"
                 android:textColorHint="#A0A5B1"
                 android:textSize="13.5sp" />
